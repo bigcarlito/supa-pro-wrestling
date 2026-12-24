@@ -62,6 +62,8 @@ export function resolveLockup(a, b) { const x = a?.hit ? a.total : 0, y = b?.hit
 // ------------------------------------------------------------------ damage and pins
 export const DMG = { jab: 1.8, heavyStrike: 4, stomp: 2.1, ground: 4.4, running: 5.4, dive: 12, light: 5.6, heavy: 10.4, finisher: 25, backdrop: 8, counter: 6, crash: 6 };
 export function damage(kind, att, def, boost = 1, scale = 1) { return DMG[kind] * scale * (0.82 + att.power * 0.035) * (1.14 - def.stamina * 0.024) * boost; }
+/** Long matches wear both wrestlers down, so nothing drags. */
+export const fatigue = (clock) => 1 + clamp((clock - 75) / 110) * 0.8;
 export const COUNT_TIME = 1.0;
 /** Half-width of the kick-out zone. Healthy wrestlers pop out; after a finisher it is a sliver. */
 export function kickoutHalf({ hp, count, after = 'none', edge = 0, falls = 0 }) {

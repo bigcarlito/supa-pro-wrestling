@@ -54,7 +54,7 @@ export const ROSTER = [
   {
     id: 'graves', name: 'MORTIMER GRAVES', short: 'GRAVES', nick: 'Your Final Appointment', from: 'Hollow Creek', ht: `6'10"`, wt: 312, align: 'villain',
     color: '#9be04a', color2: '#5b5470', style: 'Unstoppable Ghoul',
-    stats: { power: 8, speed: 4, stamina: 10, tech: 5, hype: 7 }, scale: 1.10,
+    stats: { power: 8, speed: 4, stamina: 9, tech: 5, hype: 6 }, scale: 1.10,
     moves: { light: ['headbutt', 'bodyslam', 'kneelift'], heavy: ['piledriver', 'backbreaker', 'suplex'], finisher: 'chokeslam', finisherName: 'SIX FEET DOWN', ground: 'legdrop', running: 'bigboot', dive: 'divingelbow', heavyStrike: 'throatthrust' },
     promo: ['I have already... dug the hole. I have already... carved the stone. All that is missing... is you.', 'Every bell tolls for someone. Tonight... it tolls three times.'],
     theme: { key: 38, bpm: 76, mode: 'phrygian', feel: 'doom' },
@@ -76,7 +76,7 @@ export const ROSTER = [
   {
     id: 'kodiak', name: 'KING KODIAK', short: 'KODIAK', nick: 'The Frozen Mountain', from: 'Glacier Bay, Alaska', ht: `7'1"`, wt: 468, align: 'villain',
     color: '#5cc3ff', color2: '#7a4a22', style: 'Super-Heavyweight Monster',
-    stats: { power: 10, speed: 3, stamina: 9, tech: 3, hype: 6 }, scale: 1.15,
+    stats: { power: 10, speed: 4, stamina: 9, tech: 3, hype: 6 }, scale: 1.15,
     moves: { light: ['bodyslam', 'headbutt', 'hiptoss'], heavy: ['backbreaker', 'powerslam', 'chokeslam'], finisher: 'powerbomb', finisherName: 'HIBERNATION', ground: 'splash', running: 'shoulderblock', dive: 'divingsplash', heavyStrike: 'doubleaxe' },
     promo: ['Kodiak not sleep through winter. Kodiak IS winter.', 'Little men come to mountain. Mountain falls on little men. Always same story.'],
     theme: { key: 36, bpm: 92, mode: 'minor', feel: 'stomp' },
@@ -99,7 +99,7 @@ export const ROSTER = [
   {
     id: 'gideon', name: 'GORGEOUS GIDEON GOLD', short: 'GIDEON', nick: '24-Karat Perfection', from: 'Beverly Hills, California', ht: `6'1"`, wt: 238, align: 'villain',
     color: '#ff7ac0', color2: '#e8b83a', style: 'Conceited Showboat',
-    stats: { power: 5, speed: 7, stamina: 6, tech: 8, hype: 10 }, scale: .985,
+    stats: { power: 6, speed: 7, stamina: 6, tech: 8, hype: 10 }, scale: .985,
     moves: { light: ['armdrag', 'kneelift', 'hiptoss'], heavy: ['suplex', 'germansuplex', 'piledriver'], finisher: 'ddt', finisherName: 'THE GOLD STANDARD', ground: 'elbowdrop', running: 'dropkick', dive: 'divingelbow', heavyStrike: 'superkick' },
     promo: ["Darling, get a good look. This is the closest you'll ever come to anything this expensive.", "My barber costs more than your house. My finishing move? Oh, that's complimentary."],
     theme: { key: 43, bpm: 112, mode: 'major', feel: 'strut' },
@@ -120,7 +120,7 @@ export const ROSTER = [
   {
     id: 'cometa', name: 'EL COMETA', short: 'COMETA', nick: 'La Estrella Fugaz', from: 'Guadalajara, Mexico', ht: `5'9"`, wt: 196, align: 'hero',
     color: '#ff6a1a', color2: '#2a4be0', style: 'Masked High-Flyer',
-    stats: { power: 4, speed: 10, stamina: 6, tech: 8, hype: 8 }, scale: .935,
+    stats: { power: 5, speed: 10, stamina: 6, tech: 8, hype: 8 }, scale: .935,
     moves: { light: ['armdrag', 'hiptoss', 'kneelift'], heavy: ['ddt', 'suplex', 'germansuplex'], finisher: 'cutter', finisherName: 'COLA DE COMETA', ground: 'splash', running: 'dropkick', dive: 'moonsault', heavyStrike: 'spinkick' },
     promo: ['¡Mira arriba! Look up, amigo! By the time you see the comet... it has already landed!', 'They ask why I wear the mask. So you will not see me smile on the way down!'],
     theme: { key: 40, bpm: 148, mode: 'phrygianDom', feel: 'surf' },

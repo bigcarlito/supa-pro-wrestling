@@ -28,8 +28,9 @@ export class Arena {
     const at = apronTexture(); for (let i = 0; i < 4; i++) { const p = new THREE.Mesh(new THREE.PlaneGeometry(S * 2, 1.10), lam({ map: at })); const a = i * Math.PI / 2; p.position.set(Math.sin(a) * S, -.57, Math.cos(a) * S); p.rotation.y = a; g.add(p); const lip = new THREE.Mesh(new THREE.BoxGeometry(S * 2 + .06, .07, .07), lam({ color: '#0f2c9a' })); lip.position.set(Math.sin(a) * S, -.02, Math.cos(a) * S); lip.rotation.y = a; g.add(lip); }
     // posts & pads
     const steel = toon({ color: '#aab4cc', ao: false, spec: .8 }), padC = ['#e01f2d', '#f4f6ff', '#1746d1'];
+    this.corners = []; const ring = g;
     for (const [x, z] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
-      const p = new THREE.Mesh(new THREE.CylinderGeometry(.07, .08, 2.65, 16), steel); p.position.set(x * R.post, .22, z * R.post); p.castShadow = true; g.add(p); const cap = new THREE.Mesh(new THREE.SphereGeometry(.095, 16, 10), toon({ color: '#ffc61a', ao: false, spec: .8 })); cap.position.set(x * R.post, 1.56, z * R.post); g.add(cap);
+      const g = new THREE.Group(); g.userData = { x: x * R.post, z: z * R.post }; ring.add(g); this.corners.push(g); const p = new THREE.Mesh(new THREE.CylinderGeometry(.07, .08, 2.65, 16), steel); p.position.set(x * R.post, .22, z * R.post); p.castShadow = true; g.add(p); const cap = new THREE.Mesh(new THREE.SphereGeometry(.095, 16, 10), toon({ color: '#ffc61a', ao: false, spec: .8 })); cap.position.set(x * R.post, 1.56, z * R.post); g.add(cap);
       R.heights.forEach((h, i) => { const b = new THREE.Mesh(new THREE.BoxGeometry(.17, .27, .11), toon({ color: padC[2 - i], ao: false, spec: .25 })); b.position.set(x * (R.ropes - .08), h, z * (R.ropes - .08)); b.rotation.y = Math.atan2(x, z); b.castShadow = true; g.add(b); const st = new THREE.Mesh(new THREE.CylinderGeometry(.018, .018, .26, 6), steel); st.position.set(x * (R.ropes + .05), h, z * (R.ropes + .05)); st.rotation.set(Math.PI / 2, 0, -Math.atan2(x, z) * 1, 'YXZ'); st.rotation.order = 'YXZ'; st.rotation.set(Math.PI / 2, Math.atan2(x, z), 0); g.add(st); });
     }
     // ropes: four sides, each with its own spring
@@ -43,7 +44,7 @@ export class Arena {
     for (const [x, z, a] of [[-1, 1, Math.PI / 4 * 0], [1, -1, 0]]) { const s = new THREE.Group(); [[.9, .75], [.45, .38]].forEach(([d, h], i) => { const b = new THREE.Mesh(new THREE.BoxGeometry(.95, h, .45), steel); b.position.set(0, h / 2, i * .45); s.add(b); }); s.position.set(x * 3.0, R.floor, z * 3.75); s.rotation.y = z > 0 ? 0 : Math.PI; g.add(s); }
   }
   /** Fade the ropes between a close camera and the action. */
-  clearRopes(cam, close, dt) { const c = [cam.z, cam.x, -cam.z, -cam.x]; this.ropes.forEach((r, i) => { const want = close && c[i] > RING.ropes - .25 ? 0 : 1; r.a = (r.a ?? 1) + (want - (r.a ?? 1)) * Math.min(1, dt * 11); if (Math.abs(want - r.a) < .02) r.a = want; if (r.a === r.sa) return; r.sa = r.a; for (const m of r.side.children) { m.visible = r.a > .02; m.material.transparent = r.a < 1; m.material.opacity = r.a; } }); }
+  clearRopes(cam, dt) { for (const k of this.corners) k.visible = Math.hypot(cam.x - k.userData.x, cam.z - k.userData.z) > 2.1; const c = [cam.z, cam.x, -cam.z, -cam.x]; this.ropes.forEach((r, i) => { const want = c[i] > RING.ropes - .25 && c[i] < 5.5 ? 0 : 1; r.a = (r.a ?? 1) + (want - (r.a ?? 1)) * Math.min(1, dt * 11); if (Math.abs(want - r.a) < .02) r.a = want; if (r.a === r.sa) return; r.sa = r.a; for (const m of r.side.children) { m.visible = r.a > .02; m.material.transparent = r.a < 1; m.material.opacity = r.a; } }); }
   /** World-space rope contact: pushes the nearest side outward. */
   pushRope(x, z, amt) { const ax = Math.abs(x), az = Math.abs(z), i = az > ax ? (z > 0 ? 0 : 2) : (x > 0 ? 1 : 3), r = this.ropes[i]; r.p = Math.max(-2.7, Math.min(2.7, i === 0 ? x : i === 2 ? -x : i === 1 ? -z : z)); r.target = amt; r.hold = .06; }
   floor() {

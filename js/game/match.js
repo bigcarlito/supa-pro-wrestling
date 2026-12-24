@@ -2,7 +2,7 @@
 import { Fighter, wrap, turn, LIMIT, CAN_ACT, DOWNED, fitAnchor, SOLO, MOVES, RING, emptyPad } from './fighter.js';
 import { LOCKUP, PIN } from '../anim/clips.js';
 import { posePair } from '../anim/pair.js';
-import { marker, scorePress, resolveLockup, zoneHalf, damage, kickoutHalf, COUNT_TIME, clamp, DMG, SWEEPS } from './rules.js';
+import { marker, scorePress, resolveLockup, zoneHalf, damage, kickoutHalf, fatigue, COUNT_TIME, clamp, DMG, SWEEPS } from './rules.js';
 import { Brain } from './ai.js';
 import { Referee } from './referee.js';
 
@@ -30,18 +30,18 @@ export class Match {
     this.f.forEach((f, i) => { const live = this.phase === 'live'; f.pad = !live ? emptyPad() : this.brains[i] ? this.brains[i].think(dt) : pads?.[i] || emptyPad(); });
     if (this.lock) this.updateLock(dt); if (this.move) this.updateMove(dt); if (this.pin) this.updatePin(dt);
     for (const f of this.f) this.updateFighter(f, dt); this.separate();
-    for (const f of this.f) { f.sinceHit += dt; f.lastBigT += dt; f.comboT -= dt; f.stun = Math.max(0, f.stun - dt * 5); if (f.sinceHit > 4 && f.hp > 0 && this.phase === 'live') f.hp = Math.min(100, f.hp + dt * .7); if (this.phase === 'live' && !this.move && f.mom.tick(dt)) this.emit('supaEnd', { f }); }
+    for (const f of this.f) { f.sinceHit += dt; f.lastBigT += dt; f.comboT -= dt; f.stun = Math.max(0, f.stun - dt * 5); if (f.sinceHit > 4 && f.hp > 0 && this.phase === 'live' && this.clock < 80) f.hp = Math.min(100, f.hp + dt * .7); if (this.phase === 'live' && !this.move && f.mom.tick(dt)) this.emit('supaEnd', { f }); }
     // pose
     if (this.move) posePair(this.move.clip, this.move.t, this.move.a.rig, this.move.v.rig, this.move.anchor, dt); else if (this.lock) posePair(LOCKUP, this.lock.t, this.lock.a.rig, this.lock.v.rig, this.lock.anchor, dt);
     else if (this.pin) this.posePin(dt); for (const f of this.f) if (!['move', 'lock', 'pin', 'pinned'].includes(f.st)) f.animate(dt);
     this.ref.update(dt); for (const f of this.f) { f.w.secondary(dt); this.glow(f); this.look(f); } this.ref.w.secondary(dt);
   }
-  glow(f) { const s = f.mom.supa > 0, tier = f.mom.tier; f.glowA = (f.glowA || 0) + ((s ? .42 + Math.sin(this.time * 9) * .16 : tier === 3 ? .12 : 0) - (f.glowA || 0)) * .12; f.w.setGlow(f.def.color, f.glowA); f.flash = Math.max(0, (f.flash || 0) - this.real * 7); f.w.setFlash(f.flash * .7); }
+  glow(f) { const s = f.mom.supa > 0, tier = f.mom.tier; f.glowA = (f.glowA || 0) + ((s ? .42 + Math.sin(this.time * 9) * .16 : tier === 3 ? .12 : 0) - (f.glowA || 0)) * .12; f.w.setGlow(f.def.color, f.glowA); f.flash = Math.max(0, (f.flash || 0) - this.real * 7); f.w.setFlash(f.flash * .42); }
   look(f) { f.rig.headLook = CAN_ACT.has(f.st) && f.dist(f.opp) < 5 ? { x: DOWNED.has(f.opp.st) ? 26 : 0, y: clamp(wrap(f.angTo(f.opp) - f.yaw) * 57.3, -60, 60) } : null; }
 
   // ---------------------------------------------------------------- damage
   hurt(f, by, kind, { scale = 1, name, big = false, pos, quiet } = {}) {
-    const boost = by ? by.mom.boost.damage : 1, d = by ? damage(kind, by.stats, f.stats, boost, scale) : DMG[kind] * scale;
+    const boost = by ? by.mom.boost.damage : 1, d = (by ? damage(kind, by.stats, f.stats, boost, scale) : DMG[kind] * scale) * fatigue(this.clock);
     f.hp = Math.max(0, f.hp - d); f.sinceHit = 0; f.flash = 1; f.lastBig = kind === 'finisher' ? 'finisher' : big ? (kind === 'dive' ? 'dive' : 'heavy') : f.lastBigT > 3 ? 'none' : f.lastBig; if (big || kind === 'finisher') f.lastBigT = 0;
     const broken = f.mom.taken(d); let lit = false;
     if (by) { by.tally.damage += d; if (d > by.tally.biggest) { by.tally.biggest = d; by.tally.biggestName = name || MOVE_NAMES[kind] || by.tally.biggestName; } if (kind !== 'finisher') lit = by.mom.dealt(d); const lead = this.f[0].hp > this.f[1].hp ? 0 : 1; if (Math.abs(this.f[0].hp - this.f[1].hp) > 4 && lead !== this.leader) { if (this.leader >= 0) this.stats.leadChanges++; this.leader = lead; } }

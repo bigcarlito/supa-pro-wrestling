@@ -3,6 +3,8 @@ import { MOVE_NAMES } from '../game/match.js';
 const R = (n) => 1 + ((Math.random() * n) | 0);
 export class Broadcast {
   constructor(app, { demo = false, human = [true, false] } = {}) { this.app = app; this.demo = demo; this.human = human; this.best = [null, null]; this.aura = 0; }
+  /** SUPA MODE takes over the arena speakers with that wrestler's own theme. */
+  theme(f) { if (!this.demo) this.app.audio.music(f ? f.def.id : 'title', { v: f ? .85 : .34, fade: f ? .15 : .8 }); this.themeOf = f; }
   rumble(i, a, ms) { if (!this.human[i] || this.app.input.device[i] !== 'gamepad') return; const g = [...(navigator.getGamepads?.() || [])].filter(Boolean)[this.app.input.two && i ? 1 : 0]; g?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: a, weakMagnitude: a * .6 }).catch?.(() => {}); }
   pan(x) { return Math.max(-.6, Math.min(.6, x / 4)); }
   /** Impact on the mat. */
@@ -17,8 +19,8 @@ export class Broadcast {
         if (d >= 8) sfx('ooh', { v: .35 + power * .3, vary: .1 });
         if (e.broken >= 18) say('broken', 4, { chance: .7 }); else if (by && by.mom.streak > 22 && by.mom.streak - d <= 22) say('streak', 4); else if (kind === 'heavyStrike') say('strike', 2, { chance: .3 }); else if (kind === 'running') say('running', 4, { chance: .75 }); if (f.hp < 25 && f.hp + d >= 25) com.then('low', 3, 1.4); break;
       }
-      case 'supa': sfx('supa'); sfx('pop', { delay: .15 }); fx.sparks(e.f.x, .1, e.f.z, 60, e.f.def.color, 6, 5); fx.shock(e.f.x, e.f.z, 2); if (!demo) hud.callout('SUPA MODE!', { sub: `${e.f.def.short}'S FINISHER IS READY`, color: '#ffc61a', life: 1.8 }); post.punch = .9; say('supa', 7); break;
-      case 'supaEnd': sfx('bad', { v: .4 }); break;
+      case 'supa': sfx('supa'); sfx('pop', { delay: .15 }); fx.sparks(e.f.x, .1, e.f.z, 60, e.f.def.color, 6, 5); fx.shock(e.f.x, e.f.z, 2); if (!demo) hud.callout('SUPA MODE!', { sub: `${e.f.def.short}'S FINISHER IS READY`, color: '#ffc61a', life: 1.8 }); post.punch = .9; say('supa', 7); this.theme(e.f); break;
+      case 'supaEnd': sfx('bad', { v: .4 }); this.theme(null); break;
       case 'slam': this.slam(e.x, e.z, e.p, e.main); if (e.main && e.M.finisher) { fx.sparks(e.x, .1, e.z, 90, e.M.a.def.color, 7, 6); post.punch = 1.1; } break;
       case 'thud': this.slam(e.x, e.z, e.p * .9); break;
       case 'finisher': sfx('pop', { v: 1 }); arena.roar(1); com.then('finisher', 8, 1.1); break;
@@ -57,6 +59,7 @@ export class Broadcast {
   update(dt) {
     const { app } = this, m = app.match; if (this.flash > 0 && (this.flash -= dt) <= 0) app.arena.flashRate = 1; if (this.back > 0 && (this.back -= dt) <= 0 && !m.move && !m.lock) app.director.set({ k: 'hard' });
     if (this.dive && app.tape.t > this.dive.at) { const d = this.dive; this.dive = null; if (!m.move && !m.lock && !m.pin) app.director.set({ k: 'hard' }, false); if (d.f.opp.sinceHit < 2.2) this.keep(d.f.idx, 2, d.from, app.tape.t, d.name, d.f.opp.idx); }
+    if (this.themeOf && this.themeOf.mom.supa <= 0 && !m.move && m.phase === 'live') this.theme(null);
     for (const f of m.f) if (f.mom.supa > 0 && f.w.root.visible && Math.random() < dt * 34) app.fx.aura(f.w.boneWorld('chest'), Math.random() < .5 ? f.def.color : '#ffd23e');
     if (m.phase === 'live') app.arena.hypeTarget = .22 + Math.max(...m.f.map((f) => (f.mom.supa > 0 ? .5 : f.mom.tier * .1))) + (1 - Math.min(m.f[0].hp, m.f[1].hp) / 100) * .25; void MOVE_NAMES;
   }

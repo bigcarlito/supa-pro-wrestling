@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { Momentum, TIERS, SUPA_TIME, GRADES, marker, SWEEPS, scorePress, resolveLockup, zoneHalf, kickoutHalf, damage, starRating } from '../js/game/rules.js';
+import { Momentum, TIERS, SUPA_TIME, GRADES, marker, SWEEPS, scorePress, resolveLockup, zoneHalf, kickoutHalf, damage, starRating, fatigue } from '../js/game/rules.js';
 const press = (o) => scorePress({ center: .5, half: zoneHalf(o.grade), ...o });
 
 test('unanswered damage snowballs momentum', () => { const a = new Momentum(), first = (a.dealt(6), a.v); a.dealt(6); assert.ok(a.v - first > first, 'second hit is worth more than the first'); assert.equal(a.streak, 12); });
@@ -19,3 +19,7 @@ test('marker sweeps back and forth, faster each pass, then expires', () => { ass
 test('kick-outs: easy when fresh, a sliver after a finisher', () => { const fresh = kickoutHalf({ hp: 90, count: 0 }), hurt = kickoutHalf({ hp: 20, count: 2, after: 'heavy' }), done = kickoutHalf({ hp: 5, count: 2, after: 'finisher' }); assert.ok(fresh > .3 && hurt < .16 && done < .04 && done >= .016); });
 test('power hurts more, stamina absorbs, momentum multiplies', () => { const p = { power: 10, stamina: 5 }, q = { power: 3, stamina: 5 }, tank = { power: 5, stamina: 10 }; assert.ok(damage('heavy', p, q) > damage('heavy', q, q)); assert.ok(damage('heavy', p, tank) < damage('heavy', p, q)); assert.ok(damage('heavy', p, q, 1.38) > damage('heavy', p, q) * 1.3); });
 test('star rating stays on the scale', () => { assert.equal(starRating({ time: 5, moves: 0, nearFalls: 0, leadChanges: 0, finishers: 0, reversals: 0 }), 1); assert.equal(starRating({ time: 200, moves: 40, nearFalls: 9, leadChanges: 9, finishers: 4, reversals: 9 }), 5); });
+
+test('long matches wear both wrestlers down, short ones are untouched', () => {
+  assert.equal(fatigue(30), 1); assert.ok(fatigue(130) > 1.2); assert.ok(fatigue(999) <= 1.8);
+});

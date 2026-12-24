@@ -5,7 +5,7 @@ import { REFEREE } from '../data/roster.js';
 import { SOLO, turn } from './fighter.js';
 export class Referee {
   constructor(scene, match) { this.m = match; this.w = new Wrestler(REFEREE); this.rig = new Rig(this.w); scene.add(this.w.root); this.x = 0; this.z = -1.9; this.yaw = 0; this.st = 'idle'; this.t = 0; this.ph = 0; this.sp = 0; }
-  call(what, o) { this.t = 0; this.st = what; this.o = o; this.rig.fade(what === 'pin' ? .22 : .18); }
+  call(what, o) { if (what === 'pin') { const s = Math.sin(o.yaw), q = Math.cos(o.yaw), lx = 2.05, lz = .75; this.x = Math.max(-2.6, Math.min(2.6, o.x + lx * q + lz * s)); this.z = Math.max(-2.6, Math.min(2.6, o.z - lx * s + lz * q)); this.yaw = o.yaw + Math.PI + .95; } this.t = 0; this.st = what; this.o = o; this.rig.fade(what === 'pin' ? .22 : .18); }
   slap() { this.slapT = 0; }
   update(dt) {
     const m = this.m, r = this.rig, c = r.ch; this.t += dt; r.feetMode = 'anchor'; r.headLook = null; const [a, b] = m.f, mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2; let tx = this.x, tz = this.z, clip = null, ct = 0, sp = 2.1;
