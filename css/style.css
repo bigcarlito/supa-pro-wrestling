@@ -241,25 +241,18 @@ kbd{flex:none;display:inline-grid;place-items:center;min-width:2.7rem;height:2.7
 .meter .ready.no{color:#ff8a8a;animation:no .18s linear}
 @keyframes no{25%{transform:translateX(-.8rem)}75%{transform:translateX(.8rem)}}
 
-/* the grapple meter sits above the wrestlers: your bar glows green, theirs red */
+/* the grapple meter sits above the wrestlers: your marker is green, theirs red */
 .meter.lock{top:10.4rem;bottom:auto}
 .meter.lock .track{height:7.4rem;border:0;background:none;box-shadow:none;overflow:visible}
-.meter.lock .lane{overflow:hidden;border:.3rem solid var(--g);border-radius:.5rem;box-shadow:0 0 0 .25rem var(--ink),0 0 1.4rem .3rem var(--g),0 0 3.4rem .6rem var(--g);animation:glow .5s infinite alternate ease-in-out}
-.meter.lock .lane.a{--g:#2bff6a;height:55%;background:#04240f}.meter.lock .lane.b{--g:#ff2b3f;height:37%;background:#2a0509}
+.meter.lock .lane{overflow:hidden;border:.3rem solid #fff;border-radius:.5rem;box-shadow:0 0 0 .3rem var(--ink);background:#141a3c}
+.meter.lock .lane.a{height:55%}.meter.lock .lane.b{height:37%}
 .meter.lock.even .lane.a,.meter.lock.even .lane.b{height:46%}
-@keyframes glow{to{box-shadow:0 0 0 .25rem var(--ink),0 0 2rem .5rem var(--g),0 0 5rem 1rem var(--g)}}
-.meter.lock .ttl span:first-child{color:#7dffa0}.meter.lock .ttl span:last-child{color:#ff8490}
-.meter.lock .lane.a .z,.how .demo .z{border-color:#04240f}
-.lane.a .whip,.demo .whip{background:#1b6a3a}.lane.a .light,.demo .light{background:linear-gradient(#2fd267,#14963f)}.lane.a .heavy,.demo .heavy{background:linear-gradient(#c4ff9a,#5cf06a)}
-.meter.lock .lane.b .z{border-color:#2a0509}
-.lane.b .whip{background:#6d1c28}.lane.b .light{background:linear-gradient(#e63a4c,#a8182a)}.lane.b .heavy{background:linear-gradient(#ffb3a0,#ff6a5c)}
-.lane .finisher,.demo .finisher{background:#fff}
-.meter.lock .pin1{height:55%}.meter.lock .pin2{height:37%}.meter.lock.even .pin1,.meter.lock.even .pin2{height:46%}
-.meter.lock .chip.k-whip{--k:#2a8a4e}.meter.lock .chip.k-light{--k:#22b957}.meter.lock .chip.k-heavy{--k:#8dff80}.meter.lock .chip.k-finisher{--k:#fff}
-.meter.lock.even .c1 .k-whip{--k:#8a2836}.meter.lock.even .c1 .k-light{--k:#d82c40}.meter.lock.even .c1 .k-heavy{--k:#ff8a78}
+.meter.lock .ttl{position:relative;z-index:2}.meter.lock .ttl span:first-child{color:#4dff7c}.meter.lock .ttl span:last-child{color:#ff5a68}
+.meter.lock .mark,.meter.lock .pin1,.meter.lock .pin2{width:1.1rem;margin-left:-.55rem;border-radius:.3rem;box-shadow:0 0 0 .3rem var(--ink),0 0 1.4rem .7rem var(--g);background:var(--g)}
+.meter.lock .mark.a,.meter.lock .pin1{--g:#19ff5a;color:#8dffac;top:-.5rem;bottom:auto;height:calc(55% + .7rem)}
+.meter.lock .mark.b,.meter.lock .pin2{--g:#ff1830;color:#ff98a2;top:auto;bottom:-.5rem;height:calc(37% + .7rem)}
+.meter.lock.even .mark,.meter.lock.even .pin1,.meter.lock.even .pin2{height:calc(46% + .7rem)}
 .meter.lock .ready{bottom:45%;font-size:2.6rem}
-.meter.lock .ttl{position:relative;z-index:2;text-shadow:0 0 .5rem var(--ink),0 0 .5rem var(--ink)}
 .meter.lock .tip{position:absolute;top:50.5rem;left:0;right:0;margin:0}
 .score{width:24.4rem}
 .is-touch.playing .meter.lock{bottom:auto}html:has(.meter.lock) #pausebtn{visibility:hidden}
-@media (prefers-reduced-motion:reduce){.meter.lock .lane{animation:none}}
