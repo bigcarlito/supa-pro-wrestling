@@ -1,7 +1,7 @@
 // Paints each wrestler's skin, gear and face onto projection textures.
 // Coordinates are metres in the bind pose, so art lines up with the sculpt.
 import * as THREE from 'three';
-import { DIM, BIND } from './skeleton.js';
+import { BASE as DIM, BIND } from './skeleton.js';
 
 export const BODY_BOUNDS = [-0.86, -0.02, 1.72, 1.72];
 export const HEAD_BOUNDS = [-0.145, -0.075, 0.29, 0.34];
@@ -61,15 +61,15 @@ function anatomy(p, L) {
   const ln = (pts, w = 0.007, a = 0.55) => p.line(pts, rgba(d, a * m), w);
   if (!back) {
     for (const s of [1, -1]) {
-      p.soft(s * .09, 1.415, .10, .06, h, .42); p.soft(s * .10, 1.335, .11, .035, d, .55 * m);
-      ln([[s * .008, 1.345], [s * .10, 1.315, s * .172, 1.40]], .009);
+      p.soft(s * .085, 1.425, .12, .07, h, .34); p.soft(s * .135, 1.318, .06, .022, d, .30 * m);
+      ln([[s * .085, 1.312], [s * .150, 1.314, s * .186, 1.372]], .006, .42);
       ln([[s * .03, 1.485], [s * .12, 1.50, s * .19, 1.515]], .006, .4);
-      p.ell(s * .105, 1.375, .011, .009, mixHex(d, '#6a2a22', .4)); 
+      p.ell(s * .122, 1.347, .0095, .0075, mixHex(d, '#6a2a22', .4)); 
       ln([[s * .115, 1.10], [s * .135, 1.02, s * .09, .955]], .008);
       ln([[s * .13, 1.29], [s * .118, 1.18, s * .115, 1.10]], .006, .35);
       for (let i = 0; i < 3; i++) { ln([[s * .152, 1.285 - i * .036], [s * .135, 1.262 - i * .036, s * .122, 1.268 - i * .036]], .006, .4); }
     }
-    ln([[0, 1.45], [0, 1.33]], .008); ln([[0, 1.31], [0, 1.02]], .007, .6);
+    ln([[0, 1.44], [0, 1.335]], .006, .38); ln([[0, 1.29], [0, 1.02]], .006, .5);
     if (!L.belly || L.belly < .05) for (const y of [1.255, 1.195, 1.135]) { ln([[-.068, y], [0, y - .014, .068, y]], .007, .55); for (const s of [1, -1]) p.soft(s * .036, y - .028, .03, .022, h, .32); }
     p.ell(0, 1.075, .008, .011, d);
   } else {

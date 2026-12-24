@@ -1,6 +1,6 @@
 // Assembles a playable character: skinned body, swappable faces and hands, hair, gear.
 import * as THREE from 'three';
-import { BONES, B, buildSkeleton, setBind } from './skeleton.js';
+import { BONES, B, buildSkeleton, setBind, shapeOf, reshape } from './skeleton.js';
 import { sculptBody, sculptHead, sculptHand, sculptHair, sculptBeard, furMod } from './sculpt.js';
 import { paintBody, paintHead, mixHex } from './paint.js';
 import { toon, inkMaterial } from './toon.js';
@@ -18,8 +18,8 @@ function assetsFor(def) {
   let mod = null;
   if (L.fur === 1) mod = furMod([(x, y) => Math.abs(x) < .45 ? sm(.42, .39, y) * sm(.10, .14, y) : 0, (x, y, z) => { const e = z > 0 ? lineDist(x, y, -.13, 1.21, .14, 1.55) : lineDist(x, y, -.13, 1.21, .14, 1.55); return y > 1.17 && y < 1.6 ? sm(.055, .03, e) * .0 : 0; }]);
   if (L.fur === 2) mod = furMod([(x, y) => Math.abs(x) < .45 ? sm(.425, .40, y) * sm(.325, .345, y) : 0], .013);
-  const a = {
-    body: sculptBody({ ...L, mod }), head: sculptHead({ ...(L.head || {}), }), hair: sculptHair(L.hair.kind), beard: L.beard ? sculptBeard(L.beard.kind) : null,
+  const shape = shapeOf(L.build), a = {
+    shape, body: reshape(sculptBody({ ...L, mod }), L.shoulder ?? 1, shape), head: sculptHead({ ...(L.head || {}), }), hair: sculptHair(L.hair.kind), beard: L.beard ? sculptBeard(L.beard.kind) : null,
     bodyTex: paintBody(L, L.shoulder ?? 1), headTex: paintHead(L),
   };
   geoCache.set(def.id, a); return a;
@@ -61,12 +61,12 @@ class Cape {
     const A = new THREE.Mesh(g, toon({ color, side: THREE.FrontSide, ao: false, spec: .12 })), C = new THREE.Mesh(g, toon({ color: lining, side: THREE.BackSide, ao: false, spec: .12 }));
     for (const m of [A, C]) { m.frustumCulled = false; m.castShadow = true; this.group.add(m); }
   }
-  pin(i, out) { const u = i / (this.nx - 1) * 2 - 1, a = u * 1.5; return out.set(Math.sin(a) * .20 * (this.w.def.look.shoulder || 1), .262 - Math.abs(u) * .035, -Math.cos(a) * .125 - .005).applyMatrix4(this.w.bones[B.chest].matrixWorld); }
+  pin(i, out) { const u = i / (this.nx - 1) * 2 - 1, a = u * 1.5; return out.set(Math.sin(a) * .20 * (this.w.def.look.shoulder || 1), .262 - Math.abs(u) * .035, -Math.cos(a) * .125 - .005).multiply(_v2.fromArray(this.w.shape.chest)).applyMatrix4(this.w.bones[B.chest].matrixWorld); }
   update(dt) {
     const { nx, ny, p, o } = this, s = this.w.scale, seg = this.len * s * 1.12 / (ny - 1);
     if (!this.init) { for (let i = 0; i < nx; i++) { this.pin(i, _v); for (let j = 0; j < ny; j++) { const k = (i + j * nx) * 3; p[k] = o[k] = _v.x; p[k + 1] = o[k + 1] = _v.y - j * seg; p[k + 2] = o[k + 2] = _v.z; } } this.init = true; }
     const steps = 3, h = Math.min(dt, .04) / steps, base = this.w.root.position.y;
-    const spheres = [['chest', 0, .07, 0, .19], ['hips', 0, .0, 0, .185], ['spine', 0, 0, 0, .165], ['thighL', 0, -.18, 0, .115], ['thighR', 0, -.18, 0, .115], ['shinL', 0, -.1, 0, .09], ['shinR', 0, -.1, 0, .09], ['armL', 0, -.05, 0, .09], ['armR', 0, -.05, 0, .09]].map(([b, x, y, z, r]) => { const c = new THREE.Vector3(x, y, z).applyMatrix4(this.w.bones[B[b]].matrixWorld); return [c.x, c.y, c.z, r * s * 1.08]; });
+    const spheres = [['chest', 0, .07, 0, .19], ['hips', 0, .0, 0, .185], ['spine', 0, 0, 0, .165], ['thighL', 0, -.18, 0, .115], ['thighR', 0, -.18, 0, .115], ['shinL', 0, -.1, 0, .09], ['shinR', 0, -.1, 0, .09], ['armL', 0, -.05, 0, .09], ['armR', 0, -.05, 0, .09]].map(([b, x, y, z, r]) => { const c = new THREE.Vector3(x, y, z).applyMatrix4(this.w.bones[B[b]].matrixWorld); return [c.x, c.y, c.z, r * s * 1.08 * this.w.shape[b][2]]; });
     for (let st = 0; st < steps; st++) {
       for (let k = nx * 3; k < p.length; k += 3) { for (let c = 0; c < 3; c++) { const v = (p[k + c] - o[k + c]) * .985; o[k + c] = p[k + c]; p[k + c] += v; } p[k + 1] -= 9.8 * h * h; }
       for (let i = 0; i < nx; i++) { this.pin(i, _v); p[i * 3] = _v.x; p[i * 3 + 1] = _v.y; p[i * 3 + 2] = _v.z; }
@@ -103,15 +103,15 @@ export function buildOpenBelt() {
 
 export class Wrestler {
   constructor(def, { ink = true } = {}) {
-    this.def = def; const L = def.look, a = assetsFor(def); this.scale = def.scale; this.assets = a; this.mats = [];
+    this.def = def; const L = def.look, a = assetsFor(def); this.scale = def.scale; this.assets = a; this.shape = a.shape; this.mats = [];
     this.root = new THREE.Group(); this.root.name = def.id;
     const rig = this.rig = new THREE.Group(); rig.scale.setScalar(def.scale); this.root.add(rig);
-    this.bones = buildSkeleton(L.shoulder ?? 1); rig.add(this.bones[0]); setBind(this.bones); rig.updateMatrixWorld(true);
+    this.bones = buildSkeleton(L.shoulder ?? 1, a.shape); rig.add(this.bones[0]); setBind(this.bones); rig.updateMatrixWorld(true);
     const skel = new THREE.Skeleton(this.bones);
     const mk = (o) => { const m = toon(o); this.mats.push(m); return m; };
     const skinSpec = .20, addInk = (mesh, geo, w = 1) => { if (!ink) return; const m = new THREE.Mesh(geo, inkMaterial(0x0a0610, w)); mesh.add(m); };
     // body
-    const body = this.body = new THREE.SkinnedMesh(a.body, mk({ proj: a.bodyTex, spec: skinSpec }));
+    const body = this.body = new THREE.SkinnedMesh(a.body, mk({ proj: a.bodyTex, spec: skinSpec, rest: true }));
     rig.add(body); body.bind(skel, new THREE.Matrix4().copy(rig.matrixWorld)); body.castShadow = body.receiveShadow = true; body.frustumCulled = false;
     if (ink) { const o = new THREE.SkinnedMesh(a.body, inkMaterial(0x0a0610, 1)); rig.add(o); o.bind(skel, body.bindMatrix); o.frustumCulled = false; this.inkBody = o; }
     // head
@@ -125,12 +125,12 @@ export class Wrestler {
     // hands
     this.hands = {};
     for (const [n, s] of [['L', 1], ['R', -1]]) {
-      const g = new THREE.Group(); g.scale.setScalar(Math.sqrt(L.girth ?? 1) * 1.10); this.bones[B['hand' + n]].add(g); const set = {}, mat = mk({ color: L.glove || L.skin, spec: L.glove ? .1 : skinSpec });
+      const g = new THREE.Group(); g.scale.setScalar(Math.sqrt(L.girth ?? 1) * 1.02 * (1 + (a.shape.foreL[0] - 1) * .75)); this.bones[B['hand' + n]].add(g); const set = {}, mat = mk({ color: L.glove || L.skin, spec: L.glove ? .1 : skinSpec });
       for (const k of ['open', 'fist', 'grip']) { const geo = handGeo(k, s), m = new THREE.Mesh(geo, mat); addInk(m, geo, .8); m.visible = k === 'open'; g.add(m); set[k] = m; }
       this.hands[n] = { set, cur: 'open' };
     }
     // signature gear
-    if (L.tassels) for (const n of ['L', 'R']) for (let i = 0; i < 6; i++) { const len = .15 + (i % 3) * .035, geo = new THREE.CylinderGeometry(.0085, .004, len, 5); geo.translate(0, -len / 2, 0); const m = new THREE.Mesh(geo, mk({ color: L.tassels[i % 3], ao: false })); const an = i / 6 * 6.28; m.position.set(Math.cos(an) * .046, -.108, Math.sin(an) * .046); this.bones[B['arm' + n]].add(m); this.dangles.push(new Dangle(m, this.bones[B['arm' + n]], len, { limit: 2.6, damp: .93 })); }
+    if (L.tassels) for (const n of ['L', 'R']) for (let i = 0; i < 6; i++) { const len = .15 + (i % 3) * .035, geo = new THREE.CylinderGeometry(.0085, .004, len, 5); geo.translate(0, -len / 2, 0); const m = new THREE.Mesh(geo, mk({ color: L.tassels[i % 3], ao: false })); const an = i / 6 * 6.28; m.position.set(Math.cos(an) * .046, -.108, Math.sin(an) * .046).multiply(new THREE.Vector3(...a.shape.armL)); this.bones[B['arm' + n]].add(m); this.dangles.push(new Dangle(m, this.bones[B['arm' + n]], len, { limit: 2.6, damp: .93 })); }
     if (L.braids) for (const x of [1, -1]) { const g = new THREE.Group(), mat = mk({ color: L.braids, spec: .15, shade: hairShade, ao: false }); for (let i = 0; i < 8; i++) { const geo = new THREE.SphereGeometry(.0245 - i * .0014, 10, 8); const m = new THREE.Mesh(geo, mat); m.scale.set(1, 1.05, .85); m.position.set((i % 2 ? 1 : -1) * .005, -.028 * i, 0); g.add(m); if (ink) m.add(new THREE.Mesh(geo, inkMaterial(0x0a0610, .8))); } const b = new THREE.Mesh(new THREE.CylinderGeometry(.017, .017, .02, 10), mk({ color: '#e0a040', ao: false, spec: .5 })); b.position.y = -.21; g.add(b); g.position.set(x * .078, .055, -.005); H.add(g); this.dangles.push(new Dangle(g, H, .24, { stiff: .06, rest: new THREE.Vector3(x * .22, -1, .18).normalize(), limit: 1.3 })); }
     this.entrance = new THREE.Group(); H.add(this.entrance); this.entrance.visible = false;
     if (L.hat) { const mat = mk({ color: '#191722', ao: false, spec: .08 }), pts = [[0, .115], [.07, .118], [.092, .10], [.097, .01], [.12, .004], [.21, -.004], [.215, -.012], [.12, -.008], [.09, 0]].map((p) => new THREE.Vector2(p[0], p[1])); mat.side = THREE.DoubleSide; const g = new THREE.LatheGeometry(pts, 40), m = new THREE.Mesh(g, mat); m.position.set(0, .172, -.012); m.rotation.x = .10; const band = new THREE.Mesh(new THREE.CylinderGeometry(.0985, .1005, .024, 32), mk({ color: '#9be04a', ao: false })); band.position.y = .022; m.add(band); this.entrance.add(m); }
@@ -142,13 +142,13 @@ export class Wrestler {
     this.entrance.visible = on;
     if (this.def.look.cape) { if (on && !this.cape) { this.cape = new Cape(this, this.def.look.cape); } if (this.cape) { if (on) { this.cape.init = false; this.root.parent?.add(this.cape.group); } else this.cape.group.removeFromParent(); this.capeOn = on; } }
   }
-  setBelt(on) { if (on && !this.belt) { this.belt = buildBelt(); this.belt.position.y = .055; this.belt.scale.setScalar(1.02 * (this.def.look.waist ?? 1) * Math.max(1, (this.def.look.belly || 0) * 3.4 + 1)); this.bones[B.hips].add(this.belt); } if (this.belt) this.belt.visible = on; }
+  setBelt(on) { if (on && !this.belt) { this.belt = buildBelt(); const [bx, , bz] = this.shape.hips, k = 1.02 * (this.def.look.waist ?? 1) * Math.max(1, (this.def.look.belly || 0) * 3.4 + 1); this.belt.position.y = .055; this.belt.scale.set(k * bx, k * 1.05, k * bz); this.bones[B.hips].add(this.belt); } if (this.belt) this.belt.visible = on; }
   setFace(i) { if (this.face === i) return; this.face = i; this.headMat.userData.u.uFront.value.x = i * .25; }
   setHand(n, k) { const h = this.hands[n]; if (h.cur === k) return; h.set[h.cur].visible = false; h.set[k].visible = true; h.cur = k; }
   setGlow(color, amt) { for (const m of this.mats) { if (color) m.userData.u.uGlow.value.set(color); m.userData.u.uGlowAmt.value = amt; } }
   setFlash(v) { for (const m of this.mats) m.userData.u.uFlash.value = v; }
   secondary(dt) { for (const d of this.dangles) d.update(dt); if (this.capeOn && this.cape) this.cape.update(dt); }
-  boneWorld(name, out = new THREE.Vector3(), off) { const b = this.bones[B[name]]; return off ? out.set(off[0], off[1], off[2]).applyMatrix4(b.matrixWorld) : out.setFromMatrixPosition(b.matrixWorld); }
+  boneWorld(name, out = new THREE.Vector3(), off) { const b = this.bones[B[name]]; const s = this.shape[name]; return off ? out.set(off[0] * s[0], off[1] * s[1], off[2] * s[2]).applyMatrix4(b.matrixWorld) : out.setFromMatrixPosition(b.matrixWorld); }
   dispose() { this.root.removeFromParent(); this.cape?.group.removeFromParent(); }
 }
 export const preload = (def) => assetsFor(def);

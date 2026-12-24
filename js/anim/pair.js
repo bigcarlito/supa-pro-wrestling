@@ -1,6 +1,5 @@
 // Plays a two-man clip on a pair of Rigs, including grips between them.
 import * as THREE from 'three';
-import { B } from '../model/skeleton.js';
 const v = new THREE.Vector3();
 /** Pose both rigs at time t. `anchor` = {x,z,yaw,y}. */
 export function posePair(clip, t, A, V, anchor, dt) {
@@ -15,7 +14,7 @@ export function posePair(clip, t, A, V, anchor, dt) {
   for (const g of clip.grips || []) {
     if (t < g.t0 - .12 || t > g.t1 + .14) continue; const w = Math.min(1, (t - g.t0 + .12) / .12, (g.t1 + .14 - t) / .14);
     const me = g.who === 'v' ? V : A, ot = g.who === 'v' ? A : V;
-    v.set(...g.off).applyMatrix4(ot.w.bones[B[g.bone]].matrixWorld); me.reach(g.h, v.clone(), w);
+    ot.w.boneWorld(g.bone, v, g.off); me.reach(g.h, v.clone(), w);
   }
   A.ground(anchor.y); V.ground(anchor.y);
 }

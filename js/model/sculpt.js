@@ -10,18 +10,21 @@ export function sculptBody(o, cell = 0.0165) {
   s.k = 0.03;
   // pelvis
   at('hips').ell([0, 0, 0], [.158 * hip * Math.sqrt(g), .115, .108 * g]).ell([0, -.10, .012], [.07, .06, .07]);
-  for (const x of [1, -1]) s.ell([x * .08 * hip, -.055, -.062], [.086 * hip, .092, .076 * g], null, .025);
+  for (const x of [1, -1]) s.ell([x * .078 * hip, -.050, -.052], [.084 * hip, .092, .070 * g], null, .03);
   // waist + belly
   at('spine').ell([0, .03, 0], [.142 * waist * g, .15, .098 * g]);
-  if (belly) s.ell([0, .03, .035 + belly * .35], [.145 + belly * .75, .17 + belly * .35, .105 + belly * .8], null, .05);
+  if (belly) s.ell([0, .055, .030 + belly * .22], [.150 + belly * .62, .175 + belly * .62, .110 + belly * .62], [6, 0, 0], .085);
   else if (!fem) for (const x of [1, -1]) for (let i = 0; i < 3; i++) s.ell([x * .034, .085 - i * .06, .083 * g], [.034, .029, .02], null, .012);
   for (const x of [1, -1]) s.ell([x * .112 * waist * g, .035, .012], [.045, .105, .072], [0, 0, x * -8], .025);
   // ribcage, pecs, lats, traps
   at('chest').ell([0, .06, -.002], [.172 * g, .17, .118 * g]);
   const sh = shoulder;
   for (const x of [1, -1]) {
-    if (fem) { s.ell([x * .078, .085, .085], [.078, .068, .062], [10, x * 10, 0], .022); }
-    else s.ell([x * .088 * sh, .112, .078 * g], [.098 * sh, .066 * pecs, .050 * pecs * g], [-8, x * 14, x * 12], .013);
+    if (fem) { s.ell([x * .078, .085, .085], [.078, .066, .056], [10, x * 10, 0], .034); }
+    else { // a broad slab from collarbone to armpit, square along the bottom
+      s.ell([x * .086 * sh, .128, .066 * g], [.120 * sh, .088, .050 * pecs * g], [-10, x * 16, x * 20], .034).cone([x * .10 * sh, .150, .052 * g], [x * .185 * sh, .165, .012], .044 * g, .040 * g, .034);
+      s.ell([x * .100 * sh, .078, .080 * g], [.080 * sh, .036 * pecs, .032 * pecs * g], [4, x * 20, x * 10], .026);
+    }
     s.ell([x * .150 * sh * g, .045, -.032], [.055 * g, .15, .070 * g], [0, 0, x * -13], .02);
     s.ell([x * .082 * sh, .13, -.078 * g], [.088, .11, .045], [0, 0, x * 12], .02);
     if (belly > .1) s.ell([x * .075, .06, .1], [.08, .07, .06], null, .03);
@@ -29,8 +32,8 @@ export function sculptBody(o, cell = 0.0165) {
   at('neck').cone([0, -.03, 0], [0, .10, .014], (fem ? .054 : .072) * Math.sqrt(g), (fem ? .050 : .068) * Math.sqrt(g), .035);
   for (const [cl, ar, fo, th, si, ft, x] of [['clavL', 'armL', 'foreL', 'thighL', 'shinL', 'footL', 1], ['clavR', 'armR', 'foreR', 'thighR', 'shinR', 'footR', -1]]) {
     const u = fem ? .84 : 1;
-    at(cl).cone([-x * .02, .045, -.028], [x * .135 * sh, .018, -.012], .052 * g * u, .046 * g * u, .03);
-    at(ar).ell([x * .008, -.028, 0], [.076 * g * u, .094 * g * u, .078 * g * u], [0, 0, x * -8], .018);
+    at(cl).cone([-x * .022, .072, -.024], [x * .128 * sh, .022, -.012], .054 * g * u, .048 * g * u, .035);
+    at(ar).ell([x * .008, -.028, 0], [.076 * g * u, .094 * g * u, .078 * g * u], [0, 0, x * -8], .028);
     s.cone([0, -.02, 0], [0, -.29, 0], .048 * g * u, .040 * g * u, .02);
     s.ell([x * .004, -.158, .024 * g], [.045 * g * u, .080, .043 * g * u], null, .012).ell([x * .010, -.145, -.026 * g], [.046 * g * u, .094, .044 * g * u], null, .014);
     at(fo).cone([0, 0, 0], [0, -.265, 0], .042 * g * u, .031 * g * u, .02).ell([x * .010, -.075, .006], [.046 * g * u, .088, .046 * g * u], null, .016);

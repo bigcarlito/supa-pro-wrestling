@@ -54,7 +54,7 @@ const FRAG_OUT = /* glsl */`
 `;
 
 export function toon(opts = {}) {
-  const { color = 0xffffff, proj = null, spec = 0, rim = 0.55, shade = [0.34, 0.24, 0.40], rimCol = [0.75, 0.88, 1.0], ao = true, map = null, side = THREE.FrontSide, emissive = 0, transparent = false } = opts;
+  const { color = 0xffffff, proj = null, spec = 0, rim = 0.55, shade = [0.34, 0.24, 0.40], rimCol = [0.75, 0.88, 1.0], ao = true, rest = false, map = null, side = THREE.FrontSide, emissive = 0, transparent = false } = opts;
   const m = new THREE.MeshLambertMaterial({ color, map, side, emissive, transparent });
   const u = m.userData.u = {
     uShade: { value: new THREE.Vector3(...shade) }, uRimCol: { value: new THREE.Vector3(...rimCol) }, uRim: { value: rim }, uSpec: { value: spec },
@@ -64,15 +64,15 @@ export function toon(opts = {}) {
     u.uTex = { value: proj.tex }; u.uBounds = { value: new THREE.Vector4(...proj.bounds) };
     u.uFront = { value: new THREE.Vector4(...proj.front) }; u.uBack = { value: new THREE.Vector4(...proj.back) };
   }
-  m.defines = { ...(proj ? { TOON_PROJ: 1 } : {}), ...(ao ? { TOON_AO: 1 } : {}) };
+  m.defines = { ...(proj ? { TOON_PROJ: 1 } : {}), ...(ao ? { TOON_AO: 1 } : {}), ...(rest ? { TOON_REST: 1 } : {}) };
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vRest; varying vec3 vRestN; varying float vAo;\n#ifdef TOON_AO\nattribute float ao;\n#endif')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = position; vRestN = normal;\n#ifdef TOON_AO\nvAo = ao;\n#else\nvAo = 1.0;\n#endif');
+      .replace('#include <common>', '#include <common>\nvarying vec3 vRest; varying vec3 vRestN; varying float vAo;\n#ifdef TOON_AO\nattribute float ao;\n#endif\n#ifdef TOON_REST\nattribute vec3 rest;\n#endif')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n\n#ifdef TOON_REST\nvRest = rest;\n#else\nvRest = position;\n#endif\nvRestN = normal;\n#ifdef TOON_AO\nvAo = ao;\n#else\nvAo = 1.0;\n#endif');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', FRAG_HEAD).replace('#include <color_fragment>', FRAG_COLOR).replace('#include <opaque_fragment>', FRAG_OUT);
   };
-  m.customProgramCacheKey = () => 'toon' + (proj ? 'P' : '') + (ao ? 'A' : '');
+  m.customProgramCacheKey = () => 'toon' + (proj ? 'P' : '') + (ao ? 'A' : '') + (rest ? 'R' : '');
   return m;
 }
 

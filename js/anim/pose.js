@@ -1,7 +1,7 @@
 // Pose = 47 scalar channels. Clips interpolate channels with monotone cubics so motion
 // flows through keys, then poses are applied to bones with foot/hand IK on top.
 import * as THREE from 'three';
-import { B, BONES, DIM } from '../model/skeleton.js';
+import { B, BONES, DIM, hipHeight } from '../model/skeleton.js';
 
 export const NCH = 47;
 const MAP = { p: 0, r: 3, sp: 6, ch: 9, hd: 12, aL: 15, eL: 18, wL: 19, aR: 20, eR: 23, wR: 24, lL: 25, kL: 28, nL: 29, lR: 30, kR: 33, nR: 34, fL: 35, iL: 39, qL: 40, fR: 41, iR: 45, qR: 46 };
@@ -94,7 +94,7 @@ export class Rig {
     for (let i = 0; i < 3; i++) { this.flinchV[i] += (-this.flinch[i] * 190 - this.flinchV[i] * 15) * dt; this.flinch[i] += this.flinchV[i] * dt; }
     const F = this.flinch, t = this.time, fl = this.flail, n = (k, a) => fl ? Math.sin(t * (11 + k * 1.7) + k * 2.1) * a * fl : 0, br = Math.sin(t * 2.2) * 1.2 * (1 - fl);
     const hips = b[0];
-    hips.position.set(c[0] * this.kx, c[1] * this.ky, c[2] * this.kx); eul(hips.quaternion, c[3], c[4], c[5]);
+    hips.position.set(c[0] * this.kx, hipHeight(c[1]) * this.ky, c[2] * this.kx); eul(hips.quaternion, c[3], c[4], c[5]);
     eul(b[B.spine].quaternion, c[6] + F[0] * .4 + br * .4, c[7] + F[1] * .4, c[8] + F[2] * .4 + n(5, 6));
     eul(b[B.chest].quaternion, c[9] + F[0] * .6 - br, c[10] + F[1] * .6, c[11] + F[2] * .6);
     const lk = this.look; if (this.headLook) { lk.x += (this.headLook.x - lk.x) * Math.min(1, dt * 8); lk.y += (this.headLook.y - lk.y) * Math.min(1, dt * 8); } else lk.multiplyScalar(Math.max(0, 1 - dt * 8));
@@ -133,7 +133,7 @@ export class Rig {
   /** Keep hands, feet, head and knees above the canvas. */
   ground(floorY) {
     const b = this.b, s = this.w.scale; let push = 0;
-    for (const [i, r] of [[0, .10], [2, .10], [4, .07], [14, .05], [17, .05]]) { const y = b[i].matrixWorld.elements[13]; push = Math.max(push, floorY + r * s - y); }
+    for (const [i, r] of [[0, .10 * this.w.shape.hips[2]], [2, .10 * this.w.shape.chest[2]], [4, .07], [14, .05 * this.w.shape.shinL[2]], [17, .05 * this.w.shape.shinL[2]]]) { const y = b[i].matrixWorld.elements[13]; push = Math.max(push, floorY + r * s - y); }
     if (push > .001) { b[0].position.y += push / s; this.w.root.updateMatrixWorld(true); }
     for (const [n, i] of [['L', 8], ['R', 12]]) { const e = b[i].matrixWorld.elements; const tipY = e[13] - e[5] * .10; const low = Math.min(e[13], tipY); if (low < floorY + .035 * s) { vT.set(e[12], e[13] + (floorY + .035 * s - low), e[14]); this.reach(n, vT.clone(), 1, new THREE.Vector3(0, .8, 0).add(new THREE.Vector3(n === 'L' ? .4 : -.4, 0, -.2).applyQuaternion(b[2].getWorldQuaternion(q2)))); } }
     for (const [th, sh, ft, sg] of [[13, 14, 15, 1], [16, 17, 18, -1]]) { const e = b[ft].matrixWorld.elements; const toe = e[13] - e[5] * .07 * s + Math.min(0, e[9]) * .15 * s, low = Math.min(e[13] - .05 * s, toe); if (low < floorY - .004) { vT.set(e[12], e[13] + (floorY - low), e[14]); const pole = new THREE.Vector3(sg * .1, 0, 1).applyQuaternion(b[th].getWorldQuaternion(q2)); b[ft].getWorldQuaternion(q3); const keep = q3.clone(); twoBone(b, th, sh, DIM.thigh * s, DIM.shin * s, vT.clone(), pole, 1, 1); b[sh].getWorldQuaternion(q2); b[ft].quaternion.copy(q2.invert().multiply(keep)); b[ft].updateMatrixWorld(true); } }

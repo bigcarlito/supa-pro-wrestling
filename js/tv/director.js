@@ -17,7 +17,7 @@ export class Director {
       else if (k === 'lock') {
         // Side-on to the pair, so neither hides the other, with player 1 on the left to match the meter unless that means shooting from the entrance side.
         const d = 4.35 * wide, ax = Bp.x - A.x, az = Bp.z - A.z, n = Math.hypot(ax, az) || 1; let sx = -az / n, sz = ax / n; if (sz < -.3) { sx = -sx; sz = -sz; }
-        const w = Math.sin(this.t * .35) * .11; p.set(mx + (sx + sz * w) * d, 1.45, mz + (sz - sx * w) * d); l.set(mx, .78, mz); fov = 33; ease = 5; m.view = [sx, sz];
+        const w = Math.sin(this.t * .35) * .11; p.set(mx + (sx + sz * w) * d, 1.45, mz + (sz - sx * w) * d); l.set(mx, .72, mz); fov = 32; ease = 5; m.view = [sx, sz];
       }
       else if (k === 'move') {
         const an = s.M.anchor, cx = (A.x + Bp.x) / 2, cz = (A.z + Bp.z) / 2, y = Math.max(.75, Math.min(1.6, my + .1)); const f = [Math.sin(an.yaw), Math.cos(an.yaw)]; let side = [f[1], -f[0]]; if (side[1] < 0) side = [-side[0], -side[1]]; if (Math.abs(side[1]) < .2) side[1] = .2; const u = this.t; let ang = 0, d = 4.3, h = 1.25;
@@ -26,7 +26,7 @@ export class Director {
       }
       else if (k === 'pin') { const an = s.P.anchor, f = [Math.sin(an.yaw), Math.cos(an.yaw)], sx = [f[1], -f[0]]; const dz = 1, u = this.t; const sd = -.55 + u * .10; p.set(an.x + f[0] * 2.75 * dz * wide + sx[0] * sd, .80 + u * .02, an.z + f[1] * 2.75 * dz * wide + sx[1] * sd); l.set(an.x + sx[0] * .36, .30, an.z + sx[1] * .36); fov = 37; ease = 6; }
       else if (k === 'dive') { const f = s.f, ax = s.tx, az = s.tz, dx = ax - s.x0, dz = az - s.z0, n = Math.hypot(dx, dz) || 1; let sx = -dz / n, sz = dx / n; if (sz < 0) { sx = -sx; sz = -sz; } p.set(Math.max(-3.7, Math.min(3.7, ax + sx * 3.0 + dx / n * 1.4)), .62, Math.max(-3.7, Math.min(3.9, az + sz * 3.0 + dz / n * 1.4))); const H = f.w.boneWorld('chest'); l.set(H.x * .5 + ax * .5, Math.max(.6, (H.y + .1) * .5), H.z * .5 + az * .5); fov = 54; ease = 9; if (!s.placed) { s.placed = p.clone(); } p.copy(s.placed); }
-      else if (k === 'win') { const w = m.winner, u = this.t; const a2 = -.5 + u * .16; p.set(w.x + Math.sin(a2) * 3.3 * wide, 1.05 + u * .05, w.z + Math.cos(a2) * 3.3 * wide); l.set(w.x + .1, 1.22 * w.scale, w.z); if (s.off) { l.x -= Math.cos(a2) * s.off; l.z += Math.sin(a2) * s.off; } fov = 38; ease = 4; }
+      else if (k === 'win') { const w = m.winner, u = this.t; const a2 = -.5 + u * .16; p.set(w.x + Math.sin(a2) * 3.3 * wide, 1.05 + u * .05, w.z + Math.cos(a2) * 3.3 * wide); l.set(w.x + .1, 1.06 * w.scale, w.z); if (s.off) { l.x -= Math.cos(a2) * s.off; l.z += Math.sin(a2) * s.off; } fov = 38; ease = 4; }
     }
     if (this.snap) { this.pos.copy(p); this.look.copy(l); this.fov = fov; this.snap = false; } else { const e = 1 - Math.exp(-dt * ease); this.pos.lerp(p, e); this.look.lerp(l, e); this.fov += (fov - this.fov) * e; }
     this.trauma = Math.max(0, this.trauma - dt * 1.9); const q = this.trauma * this.trauma; this.n += dt * 34; const n = (i) => Math.sin(this.n * (1 + i * .31) + i * 9) * Math.sin(this.n * .57 + i * 3);
