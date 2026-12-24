@@ -5,7 +5,7 @@ export const ROSTER = [
   {
     id: 'steele', name: 'TITAN TOMMY STEELE', short: 'STEELE', nick: 'The Iron Idol', from: 'Pittsburgh, Pennsylvania', ht: `6'0"`, wt: 286, align: 'hero',
     color: '#ffc61a', color2: '#d81e2c', style: 'All-American Powerhouse',
-    stats: { power: 8, speed: 6, stamina: 8, tech: 6, hype: 8 }, scale: 1.05,
+    stats: { power: 8, speed: 6, stamina: 9, tech: 6, hype: 8 }, scale: 1.05,
     moves: { light: ['bodyslam', 'armdrag', 'kneelift'], heavy: ['suplex', 'backbreaker', 'powerbomb'], finisher: 'powerslam', finisherName: 'STEEL CURTAIN', ground: 'elbowdrop', running: 'clothesline', dive: 'divingelbow', heavyStrike: 'haymaker' },
     promo: ["Forty thousand people in this building and every one of 'em forged in steel, brother... so what's that make YOU?", 'I eat iron, I sleep iron, and tonight I am dropping the Steel Curtain on your whole career!'],
     theme: { key: 40, bpm: 126, mode: 'major', feel: 'anthem' },
@@ -28,7 +28,7 @@ export const ROSTER = [
   {
     id: 'voltage', name: 'VOLTAGE', short: 'VOLTAGE', nick: 'The Human Overload', from: 'Parts Unplugged', ht: `5'10"`, wt: 268, align: 'hero',
     color: '#19e6d2', color2: '#ff2fa0', style: 'High-Octane Berserker',
-    stats: { power: 9, speed: 8, stamina: 6, tech: 4, hype: 10 }, scale: 1.02,
+    stats: { power: 9, speed: 8, stamina: 7, tech: 4, hype: 10 }, scale: 1.02,
     moves: { light: ['headbutt', 'bodyslam', 'hiptoss'], heavy: ['powerslam', 'suplex', 'airplane'], finisher: 'gorillapress', finisherName: 'TOTAL BLACKOUT', ground: 'splash', running: 'shoulderblock', dive: 'divingsplash', heavyStrike: 'doubleaxe' },
     promo: ['TEN THOUSAND VOLTS! Running through these VEINS! And you, little fuse... YOU ARE ABOUT TO BLOW!', "Unplug the phones! Unplug the lights! You CANNOT unplug... VOLTAGE!"],
     theme: { key: 45, bpm: 158, mode: 'minor', feel: 'speed' },
@@ -155,7 +155,7 @@ export const ROSTER = [
   {
     id: 'arashi', name: 'KAITO ARASHI', short: 'ARASHI', nick: 'The Osaka Storm', from: 'Osaka, Japan', ht: `5'9"`, wt: 232, align: 'hero',
     color: '#f0f4ff', color2: '#d4142a', style: 'Strong-Style Technician',
-    stats: { power: 6, speed: 7, stamina: 8, tech: 10, hype: 5 }, scale: 1.00,
+    stats: { power: 6, speed: 7, stamina: 6, tech: 9, hype: 5 }, scale: 1.00,
     moves: { light: ['armdrag', 'kneelift', 'bodyslam'], heavy: ['suplex', 'powerbomb', 'ddt'], finisher: 'germansuplex', finisherName: 'TYPHOON SUPLEX', ground: 'stompbig', running: 'dropkick', dive: 'divingsplash', heavyStrike: 'spinkick' },
     promo: ['A storm does not hate the house it takes. It only passes through. Tonight, I pass through you.', 'You study my moves. Good. Study them from the mat.'],
     theme: { key: 45, bpm: 138, mode: 'japan', feel: 'drive' },

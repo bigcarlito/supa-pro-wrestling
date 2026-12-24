@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { Momentum, TIERS, SUPA_TIME, GRADES, marker, SWEEPS, scorePress, resolveLockup, zoneHalf, kickoutHalf, damage, starRating, fatigue, blockHit, comboEnder, aimWhip, PARRY } from '../js/game/rules.js';
+import { Momentum, TIERS, SUPA_TIME, GRADES, marker, SWEEPS, scorePress, resolveLockup, zoneHalf, kickoutHalf, damage, starRating, fatigue, blockHit, comboEnder, pickStrike, STRING, aimWhip, PARRY } from '../js/game/rules.js';
 const press = (o) => scorePress({ center: .5, half: zoneHalf(o.grade), ...o });
 
 test('unanswered damage snowballs momentum', () => { const a = new Momentum(), first = (a.dealt(6), a.v); a.dealt(6); assert.ok(a.v - first > first, 'second hit is worth more than the first'); assert.equal(a.streak, 12); });
@@ -15,7 +15,7 @@ test('at equal timing the easier move beats the harder one', () => { assert.equa
 test('momentum can overturn slightly worse timing', () => { assert.equal(resolveLockup(press({ grade: 'heavy', x: .53, edge: 16 }), press({ grade: 'heavy', x: .52 })), 0); });
 test('missing your own zone loses even to a sloppy light move', () => { const a = press({ grade: 'finisher', x: .58 }), b = press({ grade: 'light', x: .60 }); assert.equal(a.hit, false); assert.equal(resolveLockup(a, b), 1); });
 test('nobody hits: stalemate', () => { assert.equal(resolveLockup(null, press({ grade: 'heavy', x: .9 })), -1); assert.equal(resolveLockup(null, null), -1); });
-test('marker sweeps back and forth, faster each pass, then expires', () => { assert.equal(marker(0).x, 0); assert.ok(Math.abs(marker(SWEEPS[0] - 1e-6).x - 1) < 1e-3); assert.equal(marker(SWEEPS[0] + .01).pass, 1); assert.ok(marker(SWEEPS[0] + .1).x < 1); assert.equal(marker(9).pass, -1); assert.ok(SWEEPS[0] > SWEEPS[1] && SWEEPS[1] > SWEEPS[2]); });
+test('the marker crosses once, in under a second, then expires', () => { assert.equal(marker(0).x, 0); assert.ok(Math.abs(marker(SWEEPS[0] - 1e-6).x - 1) < 1e-3); assert.equal(marker(SWEEPS[0] + .01).pass, -1); assert.ok(SWEEPS.reduce((a, b) => a + b) < 1); });
 test('kick-outs: easy when fresh, a sliver after a finisher', () => { const fresh = kickoutHalf({ hp: 90, count: 0 }), hurt = kickoutHalf({ hp: 20, count: 2, after: 'heavy' }), done = kickoutHalf({ hp: 5, count: 2, after: 'finisher' }); assert.ok(fresh > .3 && hurt < .16 && done < .04 && done >= .016); });
 test('power hurts more, stamina absorbs, momentum multiplies', () => { const p = { power: 10, stamina: 5 }, q = { power: 3, stamina: 5 }, tank = { power: 5, stamina: 10 }; assert.ok(damage('heavy', p, q) > damage('heavy', q, q)); assert.ok(damage('heavy', p, tank) < damage('heavy', p, q)); assert.ok(damage('heavy', p, q, 1.38) > damage('heavy', p, q) * 1.3); });
 test('star rating stays on the scale', () => { assert.equal(starRating({ time: 5, moves: 0, nearFalls: 0, leadChanges: 0, finishers: 0, reversals: 0 }), 1); assert.equal(starRating({ time: 200, moves: 40, nearFalls: 9, leadChanges: 9, finishers: 4, reversals: 9 }), 5); });
@@ -29,6 +29,11 @@ test('a late block parries, an early one costs guard, too many break it', () => 
   assert.ok(blockHit({ kind: 'running', guard: 100, since: 1 }).guard < b.guard, 'big hits cost more'); let g = 100, n = 0; for (; n < 20; n++) { const r = blockHit({ kind: 'heavyStrike', guard: g, since: 1 }); if (r.result === 'break') break; g = r.guard; } assert.ok(n >= 2 && n <= 3);
 });
 test('the stick picks the combo ender', () => { assert.equal(comboEnder(null), 'big'); assert.equal(comboEnder(.2), 'big'); assert.equal(comboEnder(-Math.PI), 'sweep'); assert.equal(comboEnder(Math.PI / 2), 'gutkick'); assert.equal(comboEnder(-Math.PI / 2), 'gutkick'); });
+test('punches and kicks mix freely, then the fourth hit is big', () => {
+  const pick = (o) => pickStrike({ button: 1, n: 0, rel: null, signature: 'haymaker', ...o }); for (const button of [1, 2]) for (let n = 0; n < STRING; n++) assert.equal(pick({ button, n }).strong, false);
+  assert.equal(pick({ n: STRING }).id, 'haymaker'); assert.equal(pick({ n: STRING, button: 2 }).id, 'roundhouse'); assert.equal(pick({ n: STRING, signature: 'superkick' }).id, 'haymaker'); assert.equal(pick({ n: STRING, button: 2, signature: 'superkick' }).id, 'superkick');
+  assert.equal(pick({ rel: Math.PI }).id, 'uppercut'); assert.equal(pick({ rel: Math.PI, button: 2 }).id, 'sweep'); assert.equal(pick({ n: STRING, button: 2, rel: Math.PI / 2 }).id, 'gutkick');
+});
 test('whips aimed near a corner find the buckles, others hit the ropes', () => {
   const q = aimWhip(0, 0, Math.PI / 4 + .1); assert.deepEqual(q.corner, { cx: 1, cz: 1 }); assert.ok(Math.abs(q.a - Math.PI / 4) < 1e-6); assert.equal(aimWhip(0, 0, 0).corner, null); assert.equal(aimWhip(0, 0, Math.PI / 2).corner, null); assert.deepEqual(aimWhip(1, 1, -Math.PI * .75).corner, { cx: -1, cz: -1 }); assert.equal(aimWhip(2.4, 2.4, Math.PI / 4).corner, null, 'no room to run');
 });

@@ -20,12 +20,12 @@ export class Fighter {
     this.x = idx ? 1.1 : -1.1; this.z = 0; this.y = 0; this.yaw = idx ? -Math.PI / 2 : Math.PI / 2; this.vx = 0; this.vz = 0; this.phase = 0; this.pad = emptyPad();
     this.reset(); this.setState('idle');
   }
-  reset() { this.hp = 100; this.mom = new Momentum(this.stats.hype); this.stun = 0; this.combo = 0; this.comboT = 0; this.sinceHit = 9; this.falls = 0; this.guardV = 100; this.guardAt = -9; this.blockT = 9; this.lastBig = 'none'; this.lastBigT = 9; this.wind = true; this.tally = { damage: 0, moves: 0, strikes: 0, reversals: 0, finishers: 0, biggest: 0, biggestName: '—', lockWins: 0, perfects: 0 }; }
-  get standing() { return !['down', 'getup', 'pinned', 'pin', 'move', 'dive', 'perch', 'climb', 'fall'].includes(this.st); }
-  get speed() { return (1.55 + this.stats.speed * .11) * this.mom.boost.speed * (.82 + .18 * clamp(this.hp / 60)); }
-  get runSpeed() { return (3.9 + this.stats.speed * .20) * this.mom.boost.speed; }
+  reset() { this.hp = 100; this.mom = new Momentum(this.stats.hype); this.stun = 0; this.combo = 0; this.comboT = 0; this.sinceHit = 9; this.falls = 0; this.guardV = 100; this.guardAt = -9; this.blockT = 9; this.lastBig = 'none'; this.lastBigT = 9; this.wind = true; this.vy = 0; this.hits = 0; this.buf = null; this.counterT = 0; this.tally = { damage: 0, moves: 0, strikes: 0, reversals: 0, finishers: 0, biggest: 0, biggestName: '—', lockWins: 0, perfects: 0 }; }
+  get standing() { return !['down', 'getup', 'pinned', 'pin', 'move', 'dive', 'perch', 'climb', 'fall', 'air'].includes(this.st); }
+  get speed() { return (2.15 + this.stats.speed * .15) * this.mom.boost.speed * (.82 + .18 * clamp(this.hp / 60)); }
+  get runSpeed() { return (4.6 + this.stats.speed * .22) * this.mom.boost.speed; }
   get tired() { return 1 - clamp(this.hp / 70); }
-  setState(s, o = {}) { this.prev = this.st; this.st = s; this.t = 0; this.o = o; }
+  setState(s, o = {}) { if (s !== 'idle' && s !== 'hit') this.buf = null; this.prev = this.st; this.st = s; this.t = 0; this.o = o; }
   play(name, { fade = .1, speed = 1 } = {}) { this.clip = typeof name === 'string' ? SOLO[name] : name; this.clipName = name; this.ct = 0; this.cs = speed; this.rig.fade(fade); }
   dist(o) { return Math.hypot(o.x - this.x, o.z - this.z); }
   angTo(o) { return Math.atan2(o.x - this.x, o.z - this.z); }

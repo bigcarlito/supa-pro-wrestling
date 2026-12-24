@@ -2,8 +2,10 @@
 import * as THREE from 'three';
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 export class Director {
-  constructor(cam) { this.cam = cam; this.pos = V(0, 3, 9); this.look = V(0, 1, 0); this.fov = 34; this.shot = { k: 'hard' }; this.t = 0; this.trauma = 0; this.n = 0; this.free = null; }
-  shake(v) { this.trauma = Math.min(1, this.trauma + v); }
+  constructor(cam) { this.cam = cam; this.pos = V(0, 3, 9); this.look = V(0, 1, 0); this.fov = 34; this.shot = { k: 'hard' }; this.t = 0; this.trauma = 0; this.n = 0; this.free = null; this.amount = 1; this.b = 0; this.bv = 0; this.punch = 0; }
+  shake(v) { this.trauma = Math.min(1, this.trauma + v * this.amount); }
+  /** One hard bounce: the picture drops, kicks in towards the action and springs back. */
+  jolt(v) { v *= this.amount; this.bv = Math.max(-3.2, this.bv - v * 2.2); this.punch = Math.max(this.punch, Math.min(1.3, v)); }
   set(shot, cut = true) { this.shot = shot; this.t = 0; this.snap = cut; }
   /** Absolute shot used by entrances, menus and replays. */
   manual(pos, look, fov = 40, ease = 0) { this.free = { pos: V(...pos), look: V(...look), fov, ease }; if (!ease) { this.pos.copy(this.free.pos); this.look.copy(this.free.look); this.fov = fov; } }
@@ -13,7 +15,7 @@ export class Director {
     if (this.free) { p.copy(this.free.pos); l.copy(this.free.look); fov = this.free.fov; ease = this.free.ease || 99; }
     else if (m) {
       const [a, b] = m.f, A = a.w.boneWorld('hips'), Bp = b.w.boneWorld('hips'), mx = (A.x + Bp.x) / 2, mz = (A.z + Bp.z) / 2, my = (A.y + Bp.y) / 2, spread = Math.hypot(A.x - Bp.x, (A.z - Bp.z) * .8), s = this.shot, k = s.k;
-      if (k === 'hard') { const d = (5.9 + Math.max(0, spread - 1.2) * .92) * Math.pow(wide, .85); p.set(mx * .62, 2.05 + d * .115 + Math.max(0, Math.max(A.y, Bp.y) - 1.3) * .4, mz * .45 + d); l.set(mx * .86, .92 + (my - .9) * .35, mz * .5 - .25); ease = 4.2; fov = 35; }
+      if (k === 'hard') { const d = (5.35 + Math.max(0, spread - 1.2) * .92) * Math.pow(wide, .85) * (s.zoom || 1); p.set(mx * .62, 2.05 + d * .115 + Math.max(0, Math.max(A.y, Bp.y) - 1.3) * .4, mz * .45 + d); l.set(mx * .86, .92 + (my - .9) * .35, mz * .5 - .25); ease = 6; fov = 35; }
       else if (k === 'lock') {
         // Side-on to the pair, so neither hides the other, with player 1 on the left to match the meter unless that means shooting from the entrance side.
         const d = 4.35 * wide, ax = Bp.x - A.x, az = Bp.z - A.z, n = Math.hypot(ax, az) || 1; let sx = -az / n, sz = ax / n; if (sz < -.3) { sx = -sx; sz = -sz; }
@@ -29,7 +31,8 @@ export class Director {
       else if (k === 'win') { const w = m.winner, u = this.t; const a2 = -.5 + u * .16; p.set(w.x + Math.sin(a2) * 3.3 * wide, 1.05 + u * .05, w.z + Math.cos(a2) * 3.3 * wide); l.set(w.x + .1, 1.06 * w.scale, w.z); if (s.off) { l.x -= Math.cos(a2) * s.off; l.z += Math.sin(a2) * s.off; } fov = 38; ease = 4; }
     }
     if (this.snap) { this.pos.copy(p); this.look.copy(l); this.fov = fov; this.snap = false; } else { const e = 1 - Math.exp(-dt * ease); this.pos.lerp(p, e); this.look.lerp(l, e); this.fov += (fov - this.fov) * e; }
-    this.trauma = Math.max(0, this.trauma - dt * 1.9); const q = this.trauma * this.trauma; this.n += dt * 34; const n = (i) => Math.sin(this.n * (1 + i * .31) + i * 9) * Math.sin(this.n * .57 + i * 3);
-    this.cam.position.set(this.pos.x + n(1) * q * .16, this.pos.y + n(2) * q * .20, this.pos.z + n(3) * q * .10); this.cam.lookAt(this.look.x + n(4) * q * .08, this.look.y + n(5) * q * .10, this.look.z); this.cam.rotation.z += n(6) * q * .025; if (Math.abs(this.cam.fov - this.fov) > .01) { this.cam.fov = this.fov; this.cam.updateProjectionMatrix(); }
+    this.trauma = Math.max(0, this.trauma - dt * 1.8);
+    for (let h = Math.min(dt, .05), i = 0; i < 2; i++) { this.bv += (-this.b * 520 - this.bv * 17) * h / 2; this.b += this.bv * h / 2; } this.punch *= Math.exp(-dt * 9); const zoom = this.fov * (1 - this.punch * .075); const q = this.trauma * this.trauma; this.n += dt * 42; const n = (i) => Math.sin(this.n * (1 + i * .31) + i * 9) * Math.sin(this.n * .57 + i * 3);
+    this.cam.position.set(this.pos.x + n(1) * q * .26, this.pos.y + n(2) * q * .32 + this.b, this.pos.z + n(3) * q * .10); this.cam.lookAt(this.look.x + n(4) * q * .13, this.look.y + n(5) * q * .16 + this.b * 1.5, this.look.z); this.cam.rotation.z += n(6) * q * .045; if (Math.abs(this.cam.fov - zoom) > .01) { this.cam.fov = zoom; this.cam.updateProjectionMatrix(); }
   }
 }

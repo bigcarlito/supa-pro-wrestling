@@ -22,7 +22,7 @@ const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ease = (u) => u 
 
 class App {
   constructor() {
-    this.byId = byId; this.moveName = moveName; this.tauntOf = tauntOf; this.portraits = {}; this.opts = { diff: 1, style: 'hd', quality: 'auto', music: .6, sfx: .9, voice: 1, hints: true, ...store.get('opts', {}) };
+    this.byId = byId; this.moveName = moveName; this.tauntOf = tauntOf; this.portraits = {}; this.opts = { diff: 1, style: 'hd', quality: 'auto', music: .6, sfx: .9, voice: 1, hints: true, shake: matchMedia('(prefers-reduced-motion: reduce)').matches ? .45 : 1, ...store.get('opts', {}) };
     this.input = new Input(); this.audio = new Audio(); this.hud = new Hud(this); this.screens = new Screens(this); this.com = new Commentary(this); this.tape = new Tape(); this.view = 'arena'; this.q = 1; this.ft = []; this.seq = null; this.wait = 0;
   }
   async boot() {
@@ -37,7 +37,7 @@ class App {
     await step('Showtime', 1); this.title(); this.last = performance.now(); requestAnimationFrame((t) => this.loop(t)); setTimeout(() => document.querySelector('#boot').classList.add('gone'), 80); window.ready = true;
   }
   // ---------------------------------------------------------------- picture
-  applyOpts(quiet) { const o = this.opts; this.post.style = o.style; this.audio.setVol('music', o.music); this.audio.setVol('sfx', o.sfx); this.audio.setVol('voice', o.voice); if (o.quality !== 'auto') this.q = o.quality === 'low' ? .55 : 1; this.post.bloom = o.quality !== 'low'; if (!quiet) store.set('opts', o); this.fit(); }
+  applyOpts(quiet) { const o = this.opts; this.post.style = o.style; this.director.amount = o.shake; this.audio.setVol('music', o.music); this.audio.setVol('sfx', o.sfx); this.audio.setVol('voice', o.voice); if (o.quality !== 'auto') this.q = o.quality === 'low' ? .55 : 1; this.post.bloom = o.quality !== 'low'; if (!quiet) store.set('opts', o); this.fit(); }
   fit(cssOnly) { const w = innerWidth, h = innerHeight; this.rem = Math.max(Math.min(w / 1280, h / 720), .46) * 10; document.documentElement.style.fontSize = this.rem + 'px'; if (cssOnly || !this.r) return; const d = Math.min(devicePixelRatio || 1, this.opts.quality === 'high' ? 2 : 1.5), cap = this.opts.quality === 'high' ? 3.7e6 : 2.3e6; let s = d * this.q; s = Math.min(s, Math.sqrt(cap / (w * h)) * this.q); const W = Math.max(2, Math.round(w * s)), H = Math.max(2, Math.round(h * s)); this.r.setPixelRatio(1); this.r.setSize(W, H, false); this.post.size(W, H); this.fx.pts.material.uniforms.h.value = H * 1.6; for (const c of [this.cam, this.studio.cam]) { c.aspect = w / h; c.updateProjectionMatrix(); } }
   /** A menu is open and owns the buttons. Passive screens are only pictures, so skipping still works over them. */
   get busy() { const c = this.screens.cur; return !!c && !c.passive; }

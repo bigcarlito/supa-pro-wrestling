@@ -38,15 +38,15 @@ export class Momentum {
 }
 
 // ------------------------------------------------------------------ the timing meter
-// One marker sweeps the bar. Each button is a move of rising difficulty with a
+// One marker crosses the bar once, fast. Each button is a move of rising difficulty with a
 // shrinking zone around the same sweet spot. Best score performs the move.
 export const GRADES = {
-  whip: { half: 0.160, cost: 0, label: 'WHIP' },
-  light: { half: 0.120, cost: 0, label: 'QUICK' },
-  heavy: { half: 0.068, cost: 7, label: 'POWER' },
-  finisher: { half: 0.040, cost: 10, label: 'FINISHER' },
+  whip: { half: 0.190, cost: 0, label: 'WHIP' },
+  light: { half: 0.150, cost: 0, label: 'QUICK' },
+  heavy: { half: 0.090, cost: 7, label: 'POWER' },
+  finisher: { half: 0.056, cost: 10, label: 'FINISHER' },
 };
-export const SWEEPS = [1.20, 1.0, 0.82];
+export const SWEEPS = [0.85];
 export function zoneHalf(grade, { zone = 1, tired = 0, stat = 5 } = {}) { return GRADES[grade].half * zone * (1 - 0.18 * tired) * (0.94 + stat * 0.012); }
 /** Marker position 0..1 at time t, plus which pass it is on (-1 once the meter has expired). */
 export function marker(t) { let i = 0; for (; i < SWEEPS.length; i++) { if (t < SWEEPS[i]) break; t -= SWEEPS[i]; } if (i >= SWEEPS.length) return { x: 1, pass: -1, left: 0 }; const u = t / SWEEPS[i]; return { x: i % 2 ? 1 - u : u, pass: i, left: SWEEPS[i] - t }; }
@@ -54,21 +54,31 @@ export function scorePress({ grade, x, center, half, edge = 0, tech = 5, initiat
   const dist = Math.abs(x - center), hit = dist <= half, timing = Math.round(100 * clamp(1 - dist / 0.22));
   if (!hit) return { grade, hit, dist, timing, difficulty: 0, momentum: 0, skill: 0, total: 0, perfect: false };
   const difficulty = -GRADES[grade].cost, skill = Math.round((tech - 5) * 1.2 + initiative - (groggy ? 26 : 0));
-  return { grade, hit, dist, timing, difficulty, momentum: edge, skill, total: Math.max(1, timing + difficulty + edge + skill), perfect: dist < 0.012 };
+  return { grade, hit, dist, timing, difficulty, momentum: edge, skill, total: Math.max(1, timing + difficulty + edge + skill), perfect: dist < 0.018 };
 }
 /** a, b are scorePress results or null (never pressed). Returns 0, 1 or -1 for a stalemate. */
 export function resolveLockup(a, b) { const x = a?.hit ? a.total : 0, y = b?.hit ? b.total : 0; if (!x && !y) return -1; if (x === y) return a.dist <= b.dist ? 0 : 1; return x > y ? 0 : 1; }
 
 // ------------------------------------------------------------------ defence
 // Blocks beat strikes, grabs beat blocks, strikes beat grabs. A block raised at the last instant is a parry.
-export const PARRY = 0.17, GUARD_COST = { jab: 13, gutkick: 26, sweep: 26, heavyStrike: 36, running: 50 }, CHIP = 0.16;
+export const PARRY = 0.17, GUARD_COST = { jab: 10, kick: 13, gutkick: 26, sweep: 26, uppercut: 32, heavyStrike: 34, running: 48 }, CHIP = 0.16;
 /** One strike landing on a raised guard. `since` is how long ago the guard went up, `guard` what is left of it (0-100). */
 export function blockHit({ kind, guard, since }) {
   if (since < PARRY) return { result: 'parry', guard: Math.min(100, guard + 15), chip: 0 };
   const g = guard - (GUARD_COST[kind] ?? 20); return g <= 0 ? { result: 'break', guard: 60, chip: CHIP } : { result: 'block', guard: g, chip: CHIP };
 }
-/** The third hit of a combo follows the stick. `rel` is the held direction measured from the opponent, null when centred. */
+/** A strong strike follows the stick. `rel` is the held direction measured from the opponent, null when centred. */
 export function comboEnder(rel) { if (rel == null) return 'big'; const a = Math.abs(rel); return a > 2.2 ? 'sweep' : a > .8 ? 'gutkick' : 'big'; }
+const PUNCHES = ['jabR', 'jabL', 'hookR'], KICKS = ['kickR', 'kickL', 'kickR'], BIG_KICKS = ['superkick', 'spinkick'];
+export const STRING = 3; // quick hits before the big one
+/** Which strike a button throws. `button` is 1 for punch and 2 for kick, `n` how many hits the combo already has, `rel` the held direction from the opponent. */
+export function pickStrike({ button, n, rel, signature }) {
+  const dir = comboEnder(rel), kick = button === 2;
+  if (dir === 'sweep') return kick ? { id: 'sweep', kind: 'sweep', strong: true } : { id: 'uppercut', kind: 'uppercut', strong: true };
+  if (n < STRING) return { id: (kick ? KICKS : PUNCHES)[n], kind: kick ? 'kick' : 'jab', strong: false };
+  if (kick && dir === 'gutkick') return { id: 'gutkick', kind: 'gutkick', strong: true };
+  return { id: BIG_KICKS.includes(signature) === kick ? signature : kick ? 'roundhouse' : 'haymaker', kind: 'heavyStrike', strong: true };
+}
 /** Where an Irish whip from (x, z) along heading `a` ends up. Close to a corner it is pulled into the buckles. */
 export function aimWhip(x, z, a, edge = 2.6, pull = 1.25) {
   const s = Math.sin(a), c = Math.cos(a), t = Math.min(s ? (Math.sign(s) * edge - x) / s : 99, c ? (Math.sign(c) * edge - z) / c : 99), ex = x + s * t, ez = z + c * t, cx = Math.sign(ex) || 1, cz = Math.sign(ez) || 1;
@@ -76,7 +86,7 @@ export function aimWhip(x, z, a, edge = 2.6, pull = 1.25) {
 }
 
 // ------------------------------------------------------------------ damage and pins
-export const DMG = { jab: 1.8, heavyStrike: 4, sweep: 3, gutkick: 2.6, corner: 3.4, stomp: 2.1, ground: 4.4, running: 5.4, dive: 12, light: 5.6, heavy: 10.4, finisher: 25, backdrop: 8, counter: 6, crash: 6 };
+export const DMG = { jab: 1.3, kick: 1.6, uppercut: 3, heavyStrike: 4, sweep: 2.8, gutkick: 2.6, corner: 3.4, stomp: 1.5, ground: 4.4, running: 5.4, dive: 12, light: 5.6, heavy: 10.4, finisher: 25, backdrop: 8, counter: 6, crash: 6 };
 export function damage(kind, att, def, boost = 1, scale = 1) { return DMG[kind] * scale * (0.82 + att.power * 0.035) * (1.14 - def.stamina * 0.024) * boost; }
 /** Long matches wear both wrestlers down, so nothing drags. */
 export const fatigue = (clock) => 1 + clamp((clock - 75) / 110) * 0.8;

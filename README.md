@@ -13,22 +13,25 @@ Then open <http://localhost:5173>. There is nothing to install and no build step
 | | One player | Player 1 (two players) | Player 2 (two players) | Gamepad |
 |---|---|---|---|---|
 | Move | WASD or arrows | WASD | Arrows | Stick or d-pad |
-| Strike | J | F | J | X / Square |
-| Grapple | K | G | K | A / Cross |
-| Run | L | H | L | B / Circle |
-| Star | I | T | I | Y / Triangle |
+| Punch | J | F | J | X / Square |
+| Kick | K | G | K | Y / Triangle |
+| Grapple | L | H | L | A / Cross |
+| Run | O or Shift | R | O | RB or RT |
+| Star | I | T | I | B / Circle |
 | Block | Space | Space | U | LB or LT |
 | Pause | Esc or P | Esc or P | Esc or P | Start |
 
-Strike, grapple, star, a click or a tap skips an entrance, promo or replay.
+Punch, kick, grapple, a click or a tap skips an entrance, promo or replay.
 
 Star does whatever fits the moment: pin a downed opponent, climb when you are in a corner, taunt anywhere else, and hit your finisher from a lock-up in SUPA MODE. Phones and tablets get an on-screen stick and buttons.
+
+Screen shake can be turned down or off in Options.
 
 Hold block to guard. Tap it with a direction to dodge.
 
 ## How a match works
 
-**Lock-ups.** One marker sweeps a bar for both wrestlers. Each button is a move: whip, quick, power, finisher. They share a centre, and harder moves have smaller zones. The best total performs the move:
+**Lock-ups.** One marker crosses a bar once, in under a second, for both wrestlers. Each button is a move: whip, quick, power, finisher. They share a centre, and harder moves have smaller zones. The best total performs the move:
 
 `timing (0-100) + difficulty (0, -7 or -10) + momentum (0 to +16) + skill`
 
@@ -36,9 +39,9 @@ Hold a direction to switch between three quick and three power moves. Hold a dir
 
 **Momentum.** Damage you deal without taking any snowballs the meter through Warmed Up, Rolling and On Fire. Each tier makes you faster, hits harder and widens your zones. Getting hit wipes most of it, and it drains if you stall. A full meter lights SUPA MODE: 13 seconds, best boosts, finisher unlocked, your theme music on the speakers.
 
-**Strikes.** Three in a row make a combo, and the stick picks the third hit: neutral or towards for the wrestler's big strike, away for a leg sweep (knockdown), sideways for a gut kick (leaves them doubled over). Grapple works straight out of a combo.
+**Strikes.** Punches and kicks chain in any mix: three quick hits, then a big one that sends them flying. Hold away for a strong strike at any time: an uppercut that launches them, or a leg sweep. Hold sideways on the fourth kick for a gut kick. A launched opponent can be hit again before they land. Presses are remembered for a moment, so early ones still count, and grapple works straight out of a combo.
 
-**Defence.** Strikes beat grabs, grabs beat blocks, blocks beat strikes. A block takes a sliver of damage and wears down a guard meter; an empty meter means a broken guard. A block raised in the last sixth of a second is a parry and stuns the attacker. A dodge avoids everything for a moment. Grapple just before a strike lands still catches it, and grapple as someone charges is a back body drop.
+**Defence.** Strikes beat grabs, grabs beat blocks, blocks beat strikes. A block takes a sliver of damage and wears down a guard meter; an empty meter means a broken guard. A block raised in the last sixth of a second is a parry and stuns the attacker. Hitting back right after a block does half as much damage again. A dodge avoids everything for a moment. Grapple just before a strike lands still catches it, and grapple as someone charges is a back body drop.
 
 **Corners.** Whip someone into the buckles and they hang there. Work them over with strikes, or run and strike for a splash.
 
