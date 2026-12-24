@@ -46,7 +46,7 @@ export class Brain {
     if (d > 3.1 && this.wait < 0 && Math.random() < dt * (.5 + f.stats.speed * .12)) { press('run'); p.x = Math.sin(f.angTo(o)); p.z = Math.cos(f.angTo(o)); this.wait = 1; return p; }
     if (d > 2.6 && f.mom.v > 55 && !hot && Math.random() < dt * .8) { press('special'); return p; }
     if (d > 1.12) { this.go(p, o, d, 1.0); const s = this.strafe * .35; const a = f.angTo(o); p.x += Math.cos(a) * s; p.z -= Math.sin(a) * s; if (Math.random() < dt * .5) this.strafe *= -1; }
-    if (d < 1.3 && this.wait < 0) { const wantG = !grip ? 0 : hot ? .85 : o.st === 'groggy' ? .40 : o.st === 'grab' ? .05 : o.st === 'guard' ? .3 + lv * .3 : .05 + (f.stats.tech - 5) * .01 + (f.stats.power - 6) * .008; if (Math.random() < wantG) press('grapple'); else { wind(); hit(); if (grip && Math.random() < .03 + lv * .03) { this.big = 0; const a = f.angTo(o) + Math.PI; p.x = Math.sin(a); p.z = Math.cos(a); } } this.wait = .10 + (1 - lv) * .6 * Math.random() + (o.st === 'groggy' ? 0 : .06); }
+    if (d < 1.3 && this.wait < 0) { const wantG = !grip ? 0 : hot ? .85 : o.st === 'groggy' ? .40 : o.st === 'grab' ? .05 : o.st === 'guard' ? .3 + lv * .3 : .05 + (f.stats.tech - 5) * .01 + (f.stats.power - 6) * .008; if (Math.random() < wantG) press('grapple'); else { if (!grip || Math.random() > .03 + lv * .03) { wind(); hit(); } else { press('grapple'); const a = f.angTo(o) + Math.PI; p.x = Math.sin(a); p.z = Math.cos(a); } } this.wait = .10 + (1 - lv) * .6 * Math.random() + (o.st === 'groggy' ? 0 : .06); }
     return p;
   }
   go(p, t, d, stop) { if (d < stop) return; const a = Math.atan2(t.x - this.f.x, t.z - this.f.z); p.x = Math.sin(a); p.z = Math.cos(a); }

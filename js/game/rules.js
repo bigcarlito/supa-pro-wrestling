@@ -77,9 +77,9 @@ export const STRING = 3; // quick hits before the big one
 /** A strike is as big as its press was long: 1 a tap, 2 a long press, 3 a full hold and release. */
 export const LONG = 0.17, FULL = 0.55, HOLD_MAX = 1.8;
 export const pressLevel = (t) => (t >= FULL ? 3 : t >= LONG ? 2 : 1);
-/** Back plus a button is a move of its own, thrown at once: a leg sweep, a lunge for a rope throw, or an uppercut mid-combo. */
+/** Back plus a strike can be a move of its own, thrown at once: a leg sweep, or an uppercut mid-combo. */
 export function pickBack({ button, rel, chained = false }) {
-  if (comboEnder(rel) !== 'sweep') return null; return button === 2 ? { id: 'sweep', kind: 'sweep', strong: true } : chained ? { id: 'uppercut', kind: 'uppercut', strong: true } : { id: 'reach', kind: 'reach', strong: false };
+  if (comboEnder(rel) !== 'sweep') return null; return button === 2 ? { id: 'sweep', kind: 'sweep', strong: true } : chained ? { id: 'uppercut', kind: 'uppercut', strong: true } : null;
 }
 /** Which strike comes out on release. `button` is 1 for punch and 2 for kick, `n` how many hits the combo already has, `rel` the held direction from the opponent. Three taps in a row earn a strong one for free. */
 export function pickStrike({ button, level = 1, n = 0, rel = null, signature }) {

@@ -47,7 +47,7 @@ Taps chain in any mix, and three in a row make the fourth a strong one. Hold awa
 
 **Defence.** Strikes beat grabs, grabs beat blocks, blocks beat strikes. A block takes a sliver of damage and wears down a guard meter; an empty meter means a broken guard. A block raised in the last sixth of a second is a parry and stuns the attacker. Hitting back right after a block does half as much damage again. A dodge avoids everything for a moment. Grapple just before a strike lands still catches it, and grapple as someone charges is a back body drop.
 
-**The ropes.** Hold away and punch to reach for a throw. They run straight past you from where they stand, or straight up, down, left or right if you hold that way, and they can't stop until they have bounced off both sides. A block shrugs it off and a quick strike beats it. At a run, punch and kick are different attacks: punches drive them back, kicks send them higher.
+**The ropes.** Hold away and grapple to reach for a throw. They run straight past you from where they stand, or straight up, down, left or right if you hold that way, and they can't stop until they have bounced off both sides. A block shrugs it off and a quick strike beats it. At a run, punch and kick are different attacks: punches drive them back, kicks send them higher.
 
 **Corners.** Hold a diagonal on a throw to send them into the buckles, where they hang. Work them over with strikes, or run and strike for a splash.
 

@@ -2,7 +2,7 @@
 import { Fighter, wrap, turn, LIMIT, CAN_ACT, DOWNED, fitAnchor, SOLO, MOVES, RING, emptyPad } from './fighter.js';
 import { LOCKUP, PIN } from '../anim/clips.js';
 import { posePair } from '../anim/pair.js';
-import { blockHit, pickStrike, pickBack, pressLevel, HOLD_MAX, GRIP, pickRunStrike, STRING, aimWhip, marker, scorePress, resolveLockup, settled, HURT, CAUGHT, zoneHalf, damage, kickoutHalf, fatigue, COUNT_TIME, clamp, DMG, SWEEPS, READY, deliberate } from './rules.js';
+import { blockHit, pickStrike, pickBack, comboEnder, pressLevel, HOLD_MAX, GRIP, pickRunStrike, STRING, aimWhip, marker, scorePress, resolveLockup, settled, HURT, CAUGHT, zoneHalf, damage, kickoutHalf, fatigue, COUNT_TIME, clamp, DMG, SWEEPS, READY, deliberate } from './rules.js';
 import { Brain } from './ai.js';
 import { Referee } from './referee.js';
 
@@ -139,10 +139,10 @@ export class Match {
   backdrop(o, f) { this.emit('reversal', { f: o, v: f, name: 'BACK BODY DROP', kind: 'backdrop' }); o.tally.reversals++; this.startMove(o, f, 'backdrop', 'backdrop'); }
 
   relTo(f) { const p = f.pad; return Math.hypot(p.x, p.z) > .35 ? wrap(Math.atan2(p.x, p.z) - f.angTo(f.opp)) : null; }
-  /** A strike button went down. Back plus a button fires at once; anything else winds up and comes out on release. */
+  /** A strike button went down. A sweep or a combo uppercut fires at once; anything else winds up and comes out on release. */
   strike(f) {
     const o = f.opp, chained = f.st === 'strike', q = DOWNED.has(o.st) || o.st === 'perch' || (o.st === 'corner' && f.hb === 2) ? null : pickBack({ button: f.hb, rel: this.relTo(f), chained });
-    if (q?.id === 'reach' && !f.grip.spent) { this.grab(f, GRIP.throw); return this.reach(f); } if (q && q.id !== 'reach') { f.holding = false; return this.swing(f, q); }
+    if (q) { f.holding = false; return this.swing(f, q); }
     f.setState('charge', { lv: 1 }); f.clip = null; f.rig.fade(.05); f.vx *= .3; f.vz *= .3; if (!f.holding) this.release(f);
   }
   charging(f, dt) {
@@ -222,7 +222,8 @@ export class Match {
   }
 
   // ---------------------------------------------------------------- the lock-up
-  grapple(f) { const o = f.opp, d = f.dist(o); if (!this.grab(f, GRIP.lock)) return; if (o.st === 'down' && d < 1.6) return this.startLock(f, o, { pickup: true }); f.setState('grab', {}); f.yaw = f.angTo(o); f.play(GRAB, { fade: .05, speed: 1.3 }); f.vx = f.vz = 0; }
+  /** Grapple ties up; back and grapple reaches for a throw into the ropes, at half the price. */
+  grapple(f) { const o = f.opp, d = f.dist(o), toss = !DOWNED.has(o.st) && comboEnder(this.relTo(f)) === 'sweep'; if (!this.grab(f, toss ? GRIP.throw : GRIP.lock)) return; if (toss) return this.reach(f); if (o.st === 'down' && d < 1.6) return this.startLock(f, o, { pickup: true }); f.setState('grab', {}); f.yaw = f.angTo(o); f.play(GRAB, { fade: .05, speed: 1.3 }); f.vx = f.vz = 0; }
   tryGrab(f) {
     const o = f.opp; if (f.dist(o) > (f.o.whip ? 1.5 : 1.32) || !f.facing(o, 1.2)) return; f.o.done = 1;
     if (o.st === 'run' || o.st === 'whip') { if (this.time - (f.lastGrapple ?? -9) < .4) return this.backdrop(f, o); }
