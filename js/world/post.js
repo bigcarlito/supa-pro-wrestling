@@ -2,16 +2,18 @@
 import * as THREE from 'three';
 const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); quad.frustumCulled = false; const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), sc = new THREE.Scene(); sc.add(quad);
 const VS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
+// One NaN or infinite pixel would be smeared across the picture by the bloom blur. The test is on the bits because drivers may optimise isnan() away.
+const SAFE = 'float ok(float x){ return (floatBitsToUint(x) & 0x7f800000u) == 0x7f800000u ? 0.0 : clamp(x, 0.0, 64.0); } vec3 ok(vec3 c){ return vec3(ok(c.r), ok(c.g), ok(c.b)); }\n';
 const mat = (u, f) => new THREE.ShaderMaterial({ uniforms: u, vertexShader: VS, fragmentShader: f, depthTest: false, depthWrite: false });
 export class Post {
   constructor(r) {
     this.r = r; this.style = 'hd'; this.bloom = true;
     const o = { type: THREE.HalfFloatType, depthBuffer: false }; this.main = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }); this.b = [0, 1, 2].map(() => [new THREE.WebGLRenderTarget(4, 4, o), new THREE.WebGLRenderTarget(4, 4, o)]);
-    this.mb = mat({ t: { value: null } }, 'uniform sampler2D t; varying vec2 vUv; void main(){ vec3 c = texture2D(t, vUv).rgb; float l = max(c.r, max(c.g, c.b)); gl_FragColor = vec4(c * smoothstep(1.02, 1.7, l), 1.0); }');
+    this.mb = mat({ t: { value: null } }, SAFE + 'uniform sampler2D t; varying vec2 vUv; void main(){ vec3 c = ok(texture2D(t, vUv).rgb); float l = max(c.r, max(c.g, c.b)); gl_FragColor = vec4(c * smoothstep(1.02, 1.7, l), 1.0); }');
     this.ml = mat({ t: { value: null }, d: { value: new THREE.Vector2() } }, 'uniform sampler2D t; uniform vec2 d; varying vec2 vUv; void main(){ vec3 c = texture2D(t, vUv).rgb * .227; c += (texture2D(t, vUv + d * 1.385).rgb + texture2D(t, vUv - d * 1.385).rgb) * .316; c += (texture2D(t, vUv + d * 3.231).rgb + texture2D(t, vUv - d * 3.231).rgb) * .0703; gl_FragColor = vec4(c, 1.0); }');
-    this.mf = mat({ t: { value: null }, b0: { value: null }, b1: { value: null }, b2: { value: null }, res: { value: new THREE.Vector2() }, px: { value: new THREE.Vector2(480, 270) }, mode: { value: 0 }, time: { value: 0 }, punch: { value: 0 }, sat: { value: 1.12 }, fade: { value: 0 }, slow: { value: 0 } }, `
+    this.mf = mat({ t: { value: null }, b0: { value: null }, b1: { value: null }, b2: { value: null }, res: { value: new THREE.Vector2() }, px: { value: new THREE.Vector2(480, 270) }, mode: { value: 0 }, time: { value: 0 }, punch: { value: 0 }, sat: { value: 1.12 }, fade: { value: 0 }, slow: { value: 0 } }, SAFE + `
       uniform sampler2D t, b0, b1, b2; uniform vec2 res, px; uniform float mode, time, punch, sat, fade, slow; varying vec2 vUv;
-      vec3 s(vec2 u){ vec3 c = texture2D(t, u).rgb; if (punch > .001) { vec2 d = (u - .5) * punch * .035; c.r = texture2D(t, u + d).r; c.b = texture2D(t, u - d).b; } return c; }
+      vec3 s(vec2 u){ vec3 c = texture2D(t, u).rgb; if (punch > .001) { vec2 d = (u - .5) * punch * .035; c.r = texture2D(t, u + d).r; c.b = texture2D(t, u - d).b; } return ok(c); }
       vec3 enc(vec3 c){ c = clamp(c, 0.0, 1.0); return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - .055, step(.0031308, c)); }
       void main(){ vec2 u = vUv; if (mode > 1.5) { vec2 p = u * 2.0 - 1.0; p *= 1.0 + .045 * vec2(p.y * p.y, p.x * p.x); u = p * .5 + .5; if (u.x < 0.0 || u.x > 1.0 || u.y < 0.0 || u.y > 1.0) { gl_FragColor = vec4(0.0,0.0,0.0,1.0); return; } }
         vec2 q = u; if (mode > .5) q = (floor(u * px) + .5) / px;

@@ -21,7 +21,7 @@ const FRAG_COLOR = /* glsl */`
   vec2 p = clamp((vRest.xy - uBounds.xy) / uBounds.zw, 0.004, 0.996);
   vec4 f = texture2D(uTex, uFront.xy + p * uFront.zw);
   vec4 b = texture2D(uTex, uBack.xy + p * uBack.zw);
-  diffuseColor.rgb *= mix(b, f, smoothstep(-0.10, 0.10, normalize(vRestN).z)).rgb;
+  diffuseColor.rgb *= mix(b, f, smoothstep(-0.10, 0.10, vRestN.z / max(length(vRestN), 1e-4))).rgb;
 }
 #endif
 `;
@@ -90,7 +90,7 @@ export function inkMaterial(color = 0x0a0610, width = 1) {
         #ifdef USE_SKINNING
           nrm = vec4(skinMatrix * vec4(nrm, 0.0)).xyz;
         #endif
-        vec3 vn = normalize(normalMatrix * nrm);
+        vec3 vn = normalMatrix * nrm; vn /= max(length(vn), 1e-5);
         float w = clamp(-mv0.z, 0.6, 30.0) * 0.0017 * uInk;
         mv0.xyz += vn * min(w, 0.03);
         vec4 mvPosition = mv0;

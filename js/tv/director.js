@@ -14,7 +14,11 @@ export class Director {
     else if (m) {
       const [a, b] = m.f, A = a.w.boneWorld('hips'), Bp = b.w.boneWorld('hips'), mx = (A.x + Bp.x) / 2, mz = (A.z + Bp.z) / 2, my = (A.y + Bp.y) / 2, spread = Math.hypot(A.x - Bp.x, (A.z - Bp.z) * .8), s = this.shot, k = s.k;
       if (k === 'hard') { const d = (5.9 + Math.max(0, spread - 1.2) * .92) * Math.pow(wide, .85); p.set(mx * .62, 2.05 + d * .115 + Math.max(0, Math.max(A.y, Bp.y) - 1.3) * .4, mz * .45 + d); l.set(mx * .86, .92 + (my - .9) * .35, mz * .5 - .25); ease = 4.2; fov = 35; }
-      else if (k === 'lock') { const d = 4.35 * wide; p.set(mx + Math.sin(this.t * .35) * .5, 1.45, mz + d); l.set(mx, .78, mz); fov = 33; ease = 5; }
+      else if (k === 'lock') {
+        // Side-on to the pair, so neither hides the other, with player 1 on the left to match the meter unless that means shooting from the entrance side.
+        const d = 4.35 * wide, ax = Bp.x - A.x, az = Bp.z - A.z, n = Math.hypot(ax, az) || 1; let sx = -az / n, sz = ax / n; if (sz < -.3) { sx = -sx; sz = -sz; }
+        const w = Math.sin(this.t * .35) * .11; p.set(mx + (sx + sz * w) * d, 1.45, mz + (sz - sx * w) * d); l.set(mx, .78, mz); fov = 33; ease = 5; m.view = [sx, sz];
+      }
       else if (k === 'move') {
         const an = s.M.anchor, cx = (A.x + Bp.x) / 2, cz = (A.z + Bp.z) / 2, y = Math.max(.75, Math.min(1.6, my + .1)); const f = [Math.sin(an.yaw), Math.cos(an.yaw)]; let side = [f[1], -f[0]]; if (side[1] < 0) side = [-side[0], -side[1]]; if (Math.abs(side[1]) < .2) side[1] = .2; const u = this.t; let ang = 0, d = 4.3, h = 1.25;
         switch (s.style) { case 'side': d = 4.2 - u * .28; h = 1.15; ang = .15; break; case 'low': d = 3.9 - u * .15; h = .38; ang = .5 - u * .06; break; case 'orbit': d = 4.4; h = 1.0 + u * .16; ang = -.65 + u * .42; break; case 'track': d = 4.4; h = .95; ang = .55 - u * .18; break; case 'close': d = 3.3 - u * .1; h = 1.35; ang = .35; break; case 'top': d = 2.3; h = 3.9; ang = .1; break; case 'face': { const H = s.M.a.w.boneWorld('head'); const q = [f[0] * .75 + side[0] * .8, f[1] * .75 + side[1] * .8]; p.set(H.x + q[0] * 1.25, H.y + .02, H.z + q[1] * 1.25); l.copy(H); fov = 36; ease = 14; } break; default: d = 4.6; h = 1.4; ang = 0; }
