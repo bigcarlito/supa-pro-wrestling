@@ -1,0 +1,102 @@
+// Arcade cel shading: banded light, hue-shifted shadows, sweat highlight, rim.
+import * as THREE from 'three';
+
+export const shared = { uRimBoost: { value: 1 } };
+
+const FRAG_HEAD = /* glsl */`
+#include <common>
+varying vec3 vRest; varying vec3 vRestN; varying float vAo;
+uniform vec3 uShade; uniform vec3 uRimCol; uniform float uRim; uniform float uSpec;
+uniform vec3 uGlow; uniform float uGlowAmt; uniform float uFlash; uniform float uTime;
+#ifdef TOON_PROJ
+uniform sampler2D uTex; uniform vec4 uBounds; uniform vec4 uFront; uniform vec4 uBack;
+#endif
+float bandStep(float e, float x){ float w = max(fwidth(x)*0.9, 0.012); return smoothstep(e-w, e+w, x); }
+`;
+
+const FRAG_COLOR = /* glsl */`
+#include <color_fragment>
+#ifdef TOON_PROJ
+{
+  vec2 p = clamp((vRest.xy - uBounds.xy) / uBounds.zw, 0.004, 0.996);
+  vec4 f = texture2D(uTex, uFront.xy + p * uFront.zw);
+  vec4 b = texture2D(uTex, uBack.xy + p * uBack.zw);
+  diffuseColor.rgb *= mix(b, f, smoothstep(-0.10, 0.10, normalize(vRestN).z)).rgb;
+}
+#endif
+`;
+
+const FRAG_OUT = /* glsl */`
+{
+  vec3 base = max(diffuseColor.rgb, vec3(0.003));
+  vec3 irr = (reflectedLight.directDiffuse + reflectedLight.indirectDiffuse) / base;
+  float L = dot(irr, vec3(0.34, 0.46, 0.20));
+  vec3 lc = mix(vec3(1.0), clamp(irr / max(L, 0.02), 0.0, 1.8), 0.55);
+  float a = mix(1.0, vAo, 0.85);
+  float s = L * a;
+  float ramp = 0.30 * bandStep(0.20, s) + 0.34 * bandStep(0.42, s) + 0.26 * bandStep(0.66, s) + 0.10 * bandStep(1.02, s);
+  ramp = mix(ramp, clamp(s, 0.0, 1.0), 0.22);
+  vec3 dark = base * uShade;
+  vec3 col = mix(dark, base * 1.12, ramp) * lc * mix(0.55, 1.0, clamp(L * 1.5, 0.0, 1.0));
+  vec3 V = normalize(vViewPosition);
+  float ndv = clamp(dot(normal, V), 0.0, 1.0);
+  vec3 H = normalize(V + normalize(vec3(-0.35, 0.95, 0.35)));
+  float sp = pow(max(dot(normal, H), 0.0), 34.0);
+  col += uSpec * bandStep(0.55, sp) * a * vec3(1.0, 0.94, 0.84) * clamp(L, 0.0, 1.0);
+  float rim = bandStep(0.62, (1.0 - ndv) * (0.6 + 0.4 * normal.y + 0.25 * abs(normal.x)));
+  col += rim * uRim * uRimCol * (0.35 + base) * clamp(L * 1.4, 0.15, 1.0);
+  float gl = pow(1.0 - ndv, 1.6);
+  col += uGlow * uGlowAmt * (gl * 1.5 + 0.06);
+  col = mix(col, vec3(1.6), uFlash);
+  outgoingLight = col + totalEmissiveRadiance;
+}
+#include <opaque_fragment>
+`;
+
+export function toon(opts = {}) {
+  const { color = 0xffffff, proj = null, spec = 0, rim = 0.55, shade = [0.34, 0.24, 0.40], rimCol = [0.75, 0.88, 1.0], ao = true, map = null, side = THREE.FrontSide, emissive = 0, transparent = false } = opts;
+  const m = new THREE.MeshLambertMaterial({ color, map, side, emissive, transparent });
+  const u = m.userData.u = {
+    uShade: { value: new THREE.Vector3(...shade) }, uRimCol: { value: new THREE.Vector3(...rimCol) }, uRim: { value: rim }, uSpec: { value: spec },
+    uGlow: { value: new THREE.Color(1, 0.6, 0.1) }, uGlowAmt: { value: 0 }, uFlash: { value: 0 }, uTime: { value: 0 },
+  };
+  if (proj) {
+    u.uTex = { value: proj.tex }; u.uBounds = { value: new THREE.Vector4(...proj.bounds) };
+    u.uFront = { value: new THREE.Vector4(...proj.front) }; u.uBack = { value: new THREE.Vector4(...proj.back) };
+  }
+  m.defines = { ...(proj ? { TOON_PROJ: 1 } : {}), ...(ao ? { TOON_AO: 1 } : {}) };
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, u);
+    s.vertexShader = s.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vRest; varying vec3 vRestN; varying float vAo;\n#ifdef TOON_AO\nattribute float ao;\n#endif')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = position; vRestN = normal;\n#ifdef TOON_AO\nvAo = ao;\n#else\nvAo = 1.0;\n#endif');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', FRAG_HEAD).replace('#include <color_fragment>', FRAG_COLOR).replace('#include <opaque_fragment>', FRAG_OUT);
+  };
+  m.customProgramCacheKey = () => 'toon' + (proj ? 'P' : '') + (ao ? 'A' : '');
+  return m;
+}
+
+/** Back-face hull that gives every silhouette its inked arcade edge. */
+export function inkMaterial(color = 0x0a0610, width = 1) {
+  const m = new THREE.MeshBasicMaterial({ color, side: THREE.BackSide });
+  m.userData.w = { value: width };
+  m.onBeforeCompile = (s) => {
+    s.uniforms.uInk = m.userData.w;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uInk;')
+      .replace('#include <project_vertex>', `
+        vec4 mv0 = vec4(transformed, 1.0);
+        mv0 = modelViewMatrix * mv0;
+        vec3 nrm = normal;
+        #ifdef USE_SKINNING
+          nrm = vec4(skinMatrix * vec4(nrm, 0.0)).xyz;
+        #endif
+        vec3 vn = normalize(normalMatrix * nrm);
+        float w = clamp(-mv0.z, 0.6, 30.0) * 0.0017 * uInk;
+        mv0.xyz += vn * min(w, 0.03);
+        vec4 mvPosition = mv0;
+        gl_Position = projectionMatrix * mvPosition;`);
+    if (!s.vertexShader.includes('#include <skinbase_vertex>')) s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', '#include <skinbase_vertex>\n#include <begin_vertex>');
+  };
+  m.customProgramCacheKey = () => 'ink';
+  return m;
+}

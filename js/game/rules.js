@@ -1,0 +1,73 @@
+// The numbers behind the match. Pure functions and small classes, no rendering,
+// so balance can be unit-tested (see tests/).
+export const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+
+// ------------------------------------------------------------------ momentum
+// Deal damage without taking any and it snowballs. Get hit and most of it is gone.
+export const TIERS = [
+  { at: 0, name: '', speed: 1, damage: 1, zone: 1, edge: 0 },
+  { at: 25, name: 'WARMED UP', speed: 1.05, damage: 1.07, zone: 1.10, edge: 3 },
+  { at: 50, name: 'ROLLING', speed: 1.10, damage: 1.15, zone: 1.22, edge: 6 },
+  { at: 75, name: 'ON FIRE', speed: 1.15, damage: 1.25, zone: 1.36, edge: 10 },
+  { at: 100, name: 'SUPA MODE', speed: 1.22, damage: 1.38, zone: 1.55, edge: 16 },
+];
+export const SUPA_TIME = 13;
+export class Momentum {
+  constructor(hype = 5) { this.v = 0; this.streak = 0; this.idle = 0; this.supa = 0; this.hype = hype; this.best = 0; }
+  get tier() { if (this.supa > 0) return 4; let t = 0; for (let i = 1; i < 4; i++) if (this.v >= TIERS[i].at) t = i; return t; }
+  get boost() { return TIERS[this.tier]; }
+  /** Returns true at the moment SUPA MODE ignites. */
+  add(n) { if (this.supa > 0) return false; this.v = clamp(this.v + n, 0, 100); if (this.v >= 100) { this.supa = SUPA_TIME; return true; } return false; }
+  dealt(dmg) {
+    this.idle = 0; this.streak += dmg; this.best = Math.max(this.best, this.streak);
+    const snowball = 1 + Math.min(this.streak, 60) / 60 * 0.9;
+    return this.add(dmg * 1.12 * snowball * (0.85 + this.hype * 0.03));
+  }
+  taken(dmg) {
+    const lost = this.streak; this.streak = 0;
+    if (this.supa > 0) { if (dmg >= 6) this.supa = Math.max(0, this.supa - dmg * 0.55); if (this.supa <= 0) this.v = 35; return lost; }
+    this.v *= 1 - clamp(dmg / 16, 0.12, 0.72); return lost;
+  }
+  spend() { this.supa = 0; this.v = 20; }
+  /** Boosts are temporary: they drain unless you keep up the pressure. Returns true when SUPA MODE runs out. */
+  tick(dt) {
+    this.idle += dt;
+    if (this.supa > 0) { this.supa -= dt; if (this.supa <= 0) { this.supa = 0; this.v = 45; this.idle = 0; return true; } return false; }
+    if (this.idle > 4.5) this.v = Math.max(0, this.v - dt * 5.5); return false;
+  }
+}
+
+// ------------------------------------------------------------------ the timing meter
+// One marker sweeps the bar. Each button is a move of rising difficulty with a
+// shrinking zone around the same sweet spot. Best score performs the move.
+export const GRADES = {
+  whip: { half: 0.160, cost: 0, label: 'WHIP' },
+  light: { half: 0.120, cost: 0, label: 'QUICK' },
+  heavy: { half: 0.068, cost: 7, label: 'POWER' },
+  finisher: { half: 0.040, cost: 10, label: 'FINISHER' },
+};
+export const SWEEPS = [1.20, 1.0, 0.82];
+export function zoneHalf(grade, { zone = 1, tired = 0, stat = 5 } = {}) { return GRADES[grade].half * zone * (1 - 0.18 * tired) * (0.94 + stat * 0.012); }
+/** Marker position 0..1 at time t, plus which pass it is on (-1 once the meter has expired). */
+export function marker(t) { let i = 0; for (; i < SWEEPS.length; i++) { if (t < SWEEPS[i]) break; t -= SWEEPS[i]; } if (i >= SWEEPS.length) return { x: 1, pass: -1, left: 0 }; const u = t / SWEEPS[i]; return { x: i % 2 ? 1 - u : u, pass: i, left: SWEEPS[i] - t }; }
+export function scorePress({ grade, x, center, half, edge = 0, tech = 5, initiative = 0, groggy = false }) {
+  const dist = Math.abs(x - center), hit = dist <= half, timing = Math.round(100 * clamp(1 - dist / 0.22));
+  if (!hit) return { grade, hit, dist, timing, difficulty: 0, momentum: 0, skill: 0, total: 0, perfect: false };
+  const difficulty = -GRADES[grade].cost, skill = Math.round((tech - 5) * 1.2 + initiative - (groggy ? 26 : 0));
+  return { grade, hit, dist, timing, difficulty, momentum: edge, skill, total: Math.max(1, timing + difficulty + edge + skill), perfect: dist < 0.012 };
+}
+/** a, b are scorePress results or null (never pressed). Returns 0, 1 or -1 for a stalemate. */
+export function resolveLockup(a, b) { const x = a?.hit ? a.total : 0, y = b?.hit ? b.total : 0; if (!x && !y) return -1; if (x === y) return a.dist <= b.dist ? 0 : 1; return x > y ? 0 : 1; }
+
+// ------------------------------------------------------------------ damage and pins
+export const DMG = { jab: 2.0, heavyStrike: 4.5, stomp: 2.4, ground: 5, running: 6, dive: 13, light: 6.5, heavy: 12, finisher: 25, backdrop: 9, counter: 7, crash: 6 };
+export function damage(kind, att, def, boost = 1, scale = 1) { return DMG[kind] * scale * (0.82 + att.power * 0.035) * (1.14 - def.stamina * 0.024) * boost; }
+export const COUNT_TIME = 1.0;
+/** Half-width of the kick-out zone. Healthy wrestlers pop out; after a finisher it is a sliver. */
+export function kickoutHalf({ hp, count, after = 'none', edge = 0, falls = 0 }) {
+  const big = after === 'finisher' ? 0.36 : after === 'heavy' || after === 'dive' ? 0.74 : 1;
+  return clamp((0.045 + 0.36 * Math.pow(clamp(hp / 100), 0.85) + edge * 0.0015) * big * (1 - count * 0.06) * Math.pow(0.93, falls), 0.016, 0.42);
+}
+export const gauss = (r = Math.random) => Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(6.28318 * r());
+/** TV-style star rating from how good the match was. */
+export function starRating({ time, moves, nearFalls, leadChanges, finishers, reversals }) { const s = 1 + Math.min(1, moves / 16) + Math.min(1, nearFalls * 0.34) + Math.min(0.8, leadChanges * 0.16) + Math.min(0.6, finishers * 0.4) + Math.min(0.4, reversals * 0.12) + (time > 60 && time < 420 ? 0.3 : 0); return Math.round(clamp(s, 0.5, 5) * 4) / 4; }

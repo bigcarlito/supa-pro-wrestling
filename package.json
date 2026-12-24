@@ -1,0 +1,11 @@
+{
+  "name": "supa-pro-wrestling",
+  "version": "0.1.0",
+  "description": "Arcade 3D pro wrestling with TV-style presentation. Runs in the browser, no build step.",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "node tools/serve.mjs",
+    "test": "node --test tests/"
+  }
+}
