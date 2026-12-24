@@ -7,7 +7,10 @@ const flip = (keys) => keys.map(([t, p, f]) => [t, mirrorPose(p), f]);
 
 // ------------------------------------------------------------------ solo
 const KICK = [[0, mk('stance')], [.08, mk('stand', { p: [0, .93, .02], r: [4, 24, 0], hd: [0, -20, 0], iR: 0, lR: [64, 24, 0], kR: 104, aL: [56, 34, 0], eL: 96, aR: [30, 50, 0], eR: 80, fL: [.08, .08, .05, -10], hL: 'fist', hR: 'fist', face: 1 })], [.17, mk('stand', { p: [.02, .94, .10], r: [-10, 52, -18], hd: [0, -46, 6], iR: 0, lR: [62, 52, 0], kR: 8, nR: -10, aL: [30, 60, 0], eL: 60, aR: [-10, 50, 0], eR: 40, fL: [.03, .08, .06, -36], hL: 'fist', hR: 'fist', face: 1 }), { hit: 1, hold: .04 }], [.30, mk('stance', { p: [0, .92, .04], r: [4, 24, 0], hd: [0, -20, 0], iR: 0, lR: [54, 16, 0], kR: 92 })], [.44, mk('stance')]];
+// haul a charging body past on the left hip, then let go
+const YANK = [[0, mk('lock', { p: [0, .86, 0] })], [.09, mk('stance', { p: [0, .85, 0], r: [12, 22, 0], ch: [8, 30, 0], hd: [-14, 10, 0], aL: [76, 60, 0], eL: 40, aR: [96, -16, 0], eR: 14, hL: 'grip', hR: 'grip', face: 3 })], [.22, mk('stance', { p: [0, .87, 0], r: [10, 44, 0], ch: [8, 46, 0], hd: [-14, 20, 0], aL: [50, 92, 0], eL: 12, aR: [92, -34, 0], eR: 8, hL: 'open', hR: 'open', face: 3 })], [.42, mk('stance')]];
 export const SOLO = {
+  yankL: C(YANK), yankR: C(flip(YANK)),
   idle: C([[0, mk('stance')], [.42, mk('stance', { p: [.015, .87, .01], aL: [56, 24, 14], aR: [49, 28, 14] })], [.84, mk('stance', { p: [0, .895, 0] })], [1.26, mk('stance', { p: [-.015, .87, .01], aL: [49, 28, 14], aR: [56, 24, 14] })], [1.68, mk('stance')]], { loop: true }),
   jabL: C([[0, mk('stance')], [.07, mk('stance', { ch: [8, -18, 0], aL: [40, 20, 0], eL: 110, hL: 'fist', hR: 'fist', face: 1 })], [.14, mk('stance', { p: [0, .88, .10], ch: [10, 26, 0], aL: [92, -4, 30], eL: 6, aR: [44, 20, 20], eR: 104, fL: [.20, .08, .30, 10], hL: 'fist' }), { hit: 1, hold: .05 }], [.36, mk('stance')]]),
   jabR: C([[0, mk('stance', { hL: 'fist', hR: 'fist' })], [.08, mk('stance', { ch: [6, 24, 0], aR: [30, 26, 0], eR: 116, face: 1, hR: 'fist', hL: 'fist' })], [.16, mk('stance', { p: [.02, .88, .14], r: [10, 12, 0], ch: [12, 34, 0], aR: [94, -8, 30], eR: 6, aL: [40, 24, 20], eL: 100, fR: [-.18, .08, .16, 14], hR: 'fist' }), { hit: 1, hold: .05 }], [.42, mk('stance')]]),
@@ -190,11 +193,6 @@ export const MOVES = {
     a: C([[0, mk('stance')], [.16, mk('squat', { p: [0, .60, .10], r: [56, 0, 0] })], [.40, mk('hoist', { p: [0, .97, 0], r: [-10, 0, 0], aL: [150, 40, 0], aR: [150, 40, 0], eL: 20, eR: 20, face: 3 })], [.9, mk('stance', { p: [0, .89, 0] })]]),
     v: C([[0, V('stance', [0, .92, .95], [16, 180, 0])], [.16, V('bent', [0, 1.05, .45], [60, 180, 0], { iL: 0, iR: 0 })], [.44, V('arch', [0, 2.25, -.35], [165, 180, 0], { lL: [20, 30, 0], lR: [-10, 30, 0] })], ...land(.78, [0, .125, -1.45], [270, 180, 0])], { feet: 'root' }),
     grips: [], hits: [[.78, 1]], end: 'supine', cam: 'wide',
-  },
-  whip: {
-    a: C([[0, mk('lock')], [.22, mk('stance', { p: [0, .86, -.06], r: [6, -30, 0], ch: [0, -30, 0], aR: [60, 20, 0], eR: 70, aL: [70, 10, 0], eL: 60 })], [.44, mk('stance', { p: [0, .86, .12], r: [18, 46, 0], ch: [14, 40, 0], aR: [90, 40, 0], eR: 8, aL: [40, 40, 0], eL: 30, fL: [.2, .08, .22, 40], fR: [-.2, .08, -.1, -10], face: 3 })], [.7, mk('stance')]]),
-    v: C([[0, vLock], [.22, V('stance', [0, .88, .84], [10, 160, 0], { face: 2 })], [.44, V('stance', [0, .90, 1.0], [26, 60, 0], { face: 2 })], [.52, V('stance', [.0, .92, 1.1], [24, 0, 0], { face: 2 })]], { feet: 'root' }),
-    grips: [grip('R', 'foreR', [0, -.18, 0], 0, .46), grip('L', 'foreR', [0, -.08, 0], 0, .40)], hits: [], end: 'whipped', cam: 'wide',
   },
   shove: { // both missed: break the hold
     a: C([[0, mk('lock')], [.14, mk('stance', { p: [0, .90, .08], aL: [90, 10, 0], aR: [90, 10, 0], eL: 10, eR: 10, face: 1 })], [.55, mk('stance', { p: [0, .89, -.25], fL: [.22, .08, -.12, 14], fR: [-.23, .08, -.41, 24] })]]),

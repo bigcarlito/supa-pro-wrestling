@@ -88,6 +88,8 @@ export class Rig {
   }
   /** Begin a crossfade from whatever is on screen now. */
   fade(dur) { this.w.root.updateMatrixWorld(true); this.b.forEach((b, i) => this.from[i].copy(b.quaternion)); this.fromHip.setFromMatrixPosition(this.b[0].matrixWorld); this.b[0].getWorldQuaternion(this.from[0]); this.blendT = 0; this.blendDur = dur; }
+  /** Let a crossfade travel with a moving body, so a run never drags at the start. */
+  carry(x, z) { this.fromHip.x += x; this.fromHip.z += z; }
   hit(pitch, yaw, roll) { this.flinchV[0] += pitch * 14; this.flinchV[1] += yaw * 14; this.flinchV[2] += roll * 14; }
   apply(dt) {
     const { w, b, ch: c } = this, s = w.scale; this.time += dt;

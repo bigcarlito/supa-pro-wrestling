@@ -88,6 +88,7 @@ export class Match {
       case 'climb': if (f.ct >= c.dur) { f.x = f.o.cx * 2.96; f.z = f.o.cz * 2.96; f.yaw = wrap(f.yaw + Math.PI); f.y = 1.23; f.setState('perch'); f.play('perch', { fade: .12 }); this.emit('perch', { f }); this.arena.roar(.8); } else { const u = clamp(f.t / .3); f.x += (f.o.cx * 2.60 - f.x) * u * .3; f.z += (f.o.cz * 2.60 - f.z) * u * .3; f.yaw = turn(f.yaw, f.o.a, dt * 12); f.y = (1.23 - 1.23 * f.scale) * clamp(f.ct / c.dur); } return;
       case 'perch': f.yaw = turn(f.yaw, f.angTo(o), dt * 5); if ((p.strike || p.special || p.grapple) && f.t > .15 || f.t > 3.2) this.dive(f); return;
       case 'dive': return this.diving(f, dt);
+      case 'throw': { const u = 1 - clamp(f.t / .16), e = 1 - u * u; f.x = f.o.x + f.o.mx * e; f.z = f.o.z + f.o.mz * e; f.clampRing(); if (f.t > .14) f.yaw = turn(f.yaw, f.angTo(o), dt * 9); if (f.ct >= c.dur) this.idle(f, .12); return; }
       case 'bounce': return;
     }
   }
@@ -123,10 +124,10 @@ export class Match {
   }
   startRun(f, a) { f.setState('run', { a, bounces: 0 }); f.rig.fade(.12); f.clip = null; }
   running(f, dt) {
-    const p = f.pad, sp = f.runSpeed, o = f.opp; f.yaw = turn(f.yaw, f.o.a, dt * 16); const u = Math.min(1, f.t / .18);
+    const p = f.pad, sp = f.runSpeed, o = f.opp; f.yaw = turn(f.yaw, f.o.a, dt * 16); const u = f.o.hot ? Math.min(1, .6 + f.t * 4) : Math.min(1, f.t / .18);
     if (f.o.rope > 0) { f.o.rope -= dt; const e = f.o.rope / .30; f.vx = f.vz = 0; const w = 2.66 + Math.sin(clamp(1 - e) * Math.PI) * .34; if (f.o.ax) f.x = f.o.ax * w; else f.z = f.o.az * w; this.arena.pushRope(f.x, f.z, Math.max(.05, w - 2.62 + .06)); if (f.o.rope <= 0) { f.o.a = f.o.a2; f.o.back = f.t; if (++f.o.bounces > 2) return this.idle(f); } return; }
     if (f.o.corner) { const { cx, cz } = f.o.corner, tx = cx * 2.28, tz = cz * 2.28; f.o.a = Math.atan2(tx - f.x, tz - f.z); if (Math.hypot(tx - f.x, tz - f.z) < Math.max(.22, sp * dt * 1.3) || f.t > 2) return this.toCorner(f, f.o.corner); }
-    f.vx = Math.sin(f.o.a) * sp * u; f.vz = Math.cos(f.o.a) * sp * u; f.integrate(dt); if (f.o.corner) return;
+    f.vx = Math.sin(f.o.a) * sp * u; f.vz = Math.cos(f.o.a) * sp * u; f.integrate(dt); f.rig.carry(f.vx * dt, f.vz * dt); if (f.o.corner) return;
     if (Math.abs(f.x) > 2.62 || Math.abs(f.z) > 2.62) { const ax = Math.abs(f.x) > 2.62 ? Math.sign(f.x) : 0; f.o.ax = ax; f.o.az = ax ? 0 : Math.sign(f.z); f.clampRing(2.66); f.o.rope = .30; const tgt = DOWNED.has(o.st) || f.o.whip ? Math.atan2(-f.x, -f.z) : f.angTo(o); const nx = -f.o.ax, nz = -f.o.az; let a = tgt; if (Math.sin(a) * nx + Math.cos(a) * nz < .35) a = Math.atan2(nx, nz); if (f.o.whip) a = Math.atan2(nx, nz); // straight back the way they came
       f.o.a2 = a; f.yaw = f.o.a2; this.emit('rope', { f }); return; }
     if (f.o.whip) { if (f.t > 6 || (f.o.bounces >= 2 && f.t - f.o.back > .4)) return this.idle(f); return this.runContact(f); } // no stopping until they have hit both sides
@@ -147,7 +148,16 @@ export class Match {
   reach(f) { f.setState('grab', { whip: true }); f.yaw = f.angTo(f.opp); f.play(GRAB, { fade: .05, speed: 1.2 }); f.vx = f.vz = 0; f.combo = 0; this.emit('swing', { f }); }
   throwOff(f) {
     const o = f.opp, p = f.pad; if (o.st === 'guard') { f.setState('hit'); f.play('hitGut', { fade: .05 }); f.vx = -Math.sin(f.yaw) * 2.4; f.vz = -Math.cos(f.yaw) * 2.4; o.counterT = this.time + .6; o.blockT = 0; this.hitstop(.05); this.emit('block', { f: o, by: f, kind: 'reach', pos: o.w.boneWorld('foreR') }); this.emit('throwBlocked', { f: o }); return; }
-    this.startMove(f, o, 'whip', 'whip', null, false, Math.hypot(p.x, p.z) > .35 ? aimWhip(f.x, f.z, Math.atan2(p.x, p.z), true) : aimWhip(f.x, f.z, f.angTo(o)));
+    this.fling(f, o, Math.hypot(p.x, p.z) > .35 ? Math.atan2(p.x, p.z) : null);
+  }
+  /** Send `o` running from right where they stand. By default that is straight past the thrower, who steps out of the lane and hauls them through. */
+  fling(f, o, held) {
+    const w = aimWhip(o.x, o.z, held ?? o.angTo(f), held != null), dx = Math.sin(w.a), dz = Math.cos(w.a), rx = f.x - o.x, rz = f.z - o.z, off = rx * dz - rz * dx; // off: how far beside the lane the thrower stands
+    let side = Math.abs(off) > .15 ? Math.sign(off) : Math.abs(dx) > .5 ? Math.sign(dx) : Math.sign(-f.x * dz) || 1, m = 0;
+    if (rx * dx + rz * dz > 0) { const want = .64 * (f.scale + o.scale) / 2 + (f.def.look.belly || 0) + (o.def.look.belly || 0), to = (q) => Math.max(Math.abs(f.x + (q * want - off) * dz), Math.abs(f.z - (q * want - off) * dx)); if (to(side) > LIMIT && to(-side) < to(side)) side = -side; m = side * Math.max(0, want - side * off); }
+    const left = side * (dz * Math.cos(f.yaw) + dx * Math.sin(f.yaw)) <= 0; f.setState('throw', { x: f.x, z: f.z, mx: m * dz, mz: -m * dx }); f.y = f.vx = f.vz = 0; f.play(left ? 'yankL' : 'yankR', { fade: .07, speed: TEMPO });
+    o.setState('whip', { a: w.a, bounces: 0, whip: true, hot: 1, corner: w.corner }); o.clip = null; o.y = 0; o.rig.fade(.1); o.gs = 1; o.phase = .1;
+    this.stats.moves++; f.tally.moves++; const M = { a: f, v: o, id: 'whip', grade: 'whip', name: moveName(f.def, 'whip') }; this.emit('move', M); this.emit('moveEnd', M);
   }
   runStrike(f) { const id = pickRunStrike({ button: f.pad.strike, signature: f.def.moves.running, big: f.scale > 1.04 }), sp = f.runSpeed; f.setState('runstrike', { id, sp }); f.play(id, { fade: .05, speed: 1.3 }); this.emit('swing', { f, heavy: true }); }
   striking(f, dt) {
@@ -222,18 +232,19 @@ export class Match {
     const L = this.lock, w = resolveLockup(L.press[0], L.press[1]); this.lock = null; this.emit('resolve', { w, press: L.press, L }); if (w >= 0) this.hitstop(.2); // a beat to see who got it
     if (w < 0) { this.startMove(L.a, L.v, 'shove', 'none', L.anchor); return; }
     const f = this.f[w], o = f.opp, r = L.press[w]; f.tally.lockWins++; if (r.perfect) { f.tally.perfects++; f.mom.add(6); } let an = L.anchor; if (f !== L.a) { const k = .93 * L.a.scale; an = { x: an.x + Math.sin(an.yaw) * k, y: 0, z: an.z + Math.cos(an.yaw) * k, yaw: wrap(an.yaw + Math.PI) }; }
-    if (r.grade === 'finisher') f.mom.spend(); this.startMove(f, o, r.id, r.grade, an, r.perfect, r.grade === 'whip' ? aimWhip(an.x, an.z, r.aim ?? an.yaw, r.aim != null) : null);
+    if (r.grade === 'finisher') f.mom.spend(); if (r.grade === 'whip') { const k = .93 * f.scale; f.x = an.x; f.z = an.z; f.yaw = an.yaw; o.x = an.x + Math.sin(an.yaw) * k; o.z = an.z + Math.cos(an.yaw) * k; o.yaw = wrap(an.yaw + Math.PI); return this.fling(f, o, r.aim); }
+    this.startMove(f, o, r.id, r.grade, an, r.perfect);
   }
 
   // ---------------------------------------------------------------- two-man moves
-  startMove(a, v, id, grade, anchor, perfect, whip) {
+  startMove(a, v, id, grade, anchor, perfect) {
     const clip = MOVES[id]; if (!anchor) { const yaw = a.angTo(v); anchor = { x: a.x, y: 0, z: a.z, yaw }; }
-    const to = fitAnchor(clip, whip ? { ...anchor, yaw: whip.a } : anchor, a.scale); for (const f of [a, v]) { f.setState('move', { role: f === a ? 'a' : 'v' }); f.clip = null; f.rig.fade(.14); f.y = 0; f.vx = f.vz = 0; }
-    this.move = { a, v, id, grade, clip, t: 0, dur: Math.max(clip.a.dur, clip.v.dur), anchor: { ...anchor }, from: anchor, to, whip, hits: 0, perfect, name: moveName(a.def, id), speed: (SPEED[id] || 1.05) * TEMPO, finisher: grade === 'finisher' };
+    const to = fitAnchor(clip, anchor, a.scale); for (const f of [a, v]) { f.setState('move', { role: f === a ? 'a' : 'v' }); f.clip = null; f.rig.fade(.14); f.y = 0; f.vx = f.vz = 0; }
+    this.move = { a, v, id, grade, clip, t: 0, dur: Math.max(clip.a.dur, clip.v.dur), anchor: { ...anchor }, from: anchor, to, hits: 0, perfect, name: moveName(a.def, id), speed: (SPEED[id] || 1.05) * TEMPO, finisher: grade === 'finisher' };
     if (!['shove', 'none'].includes(id) && grade !== 'none') { this.stats.moves++; a.tally.moves++; } if (grade === 'finisher') { a.tally.finishers++; } this.emit('move', this.move);
   }
   updateMove(dt) {
-    const M = this.move, c = M.clip, prev = M.t; M.t += dt * M.speed; const u = clamp(M.t / .4), s = u * u * (3 - 2 * u); M.anchor.x = M.from.x + (M.to.x - M.from.x) * s; M.anchor.z = M.from.z + (M.to.z - M.from.z) * s; if (M.whip) M.anchor.yaw = wrap(M.from.yaw + wrap(M.whip.a - M.from.yaw) * s);
+    const M = this.move, c = M.clip, prev = M.t; M.t += dt * M.speed; const u = clamp(M.t / .4), s = u * u * (3 - 2 * u); M.anchor.x = M.from.x + (M.to.x - M.from.x) * s; M.anchor.z = M.from.z + (M.to.z - M.from.z) * s;
     const main = c.hits.reduce((b, h) => (h[1] > (b?.[1] ?? 0) ? h : b), null), y = M.v.rig.ch[1]; M.v.rig.flail = M.v.rig.ch[39] < .5 && y > .5 ? .55 : 0;
     if (M.finisher && main && prev < main[0] - .34 && M.t >= main[0] - .34) this.slowmo(.34, .45);
     while (M.hits < c.hits.length && M.t >= c.hits[M.hits][0]) {
@@ -247,7 +258,7 @@ export class Match {
     const M = this.move, { a, v, clip } = M; this.move = null; const ka = clip.a.keys, kv = clip.v.keys; const an = M.anchor;
     a.bake(ka[ka.length - 1].c, an); v.bake(kv[kv.length - 1].c, an, a.scale / v.scale); a.y = v.y = 0; a.rig.flail = v.rig.flail = 0; this.idle(a, .2);
     if (clip.end === 'supine' || clip.end === 'prone') this.toDown(v, clip.end, M.finisher ? 2.2 : M.grade === 'heavy' ? .8 : M.id === 'backdrop' ? .3 : 0); else if (clip.end === 'groggy') this.groggy(v, 1.4);
-    else if (clip.end === 'whipped') { v.yaw = wrap(an.yaw); v.setState('whip', { a: v.yaw, bounces: 0, whip: true, corner: M.whip?.corner }); v.clip = null; v.rig.fade(.15); } else this.idle(v, .2);
+    else this.idle(v, .2);
     this.emit('moveEnd', M);
   }
 
