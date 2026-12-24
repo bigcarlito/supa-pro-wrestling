@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { Momentum, TIERS, SUPA_TIME, GRADES, marker, SWEEPS, scorePress, resolveLockup, zoneHalf, kickoutHalf, damage, starRating, fatigue, blockHit, comboEnder, pickStrike, pickRunStrike, STRING, deliberate, READY, CALM, aimWhip, PARRY } from '../js/game/rules.js';
+import { Momentum, TIERS, SUPA_TIME, GRADES, marker, SWEEPS, scorePress, settled, resolveLockup, zoneHalf, kickoutHalf, damage, starRating, fatigue, blockHit, comboEnder, pickStrike, pickRunStrike, STRING, deliberate, READY, CALM, aimWhip, PARRY } from '../js/game/rules.js';
 const press = (o) => scorePress({ center: .5, half: zoneHalf(o.grade), ...o });
 
 test('unanswered damage snowballs momentum', () => { const a = new Momentum(), first = (a.dealt(6), a.v); a.dealt(6); assert.ok(a.v - first > first, 'second hit is worth more than the first'); assert.equal(a.streak, 12); });
@@ -11,8 +11,6 @@ test('every tier boosts more than the last', () => { for (let i = 1; i < 5; i++)
 test('harder moves have smaller zones', () => { assert.ok(zoneHalf('whip') > zoneHalf('light') && zoneHalf('light') > zoneHalf('heavy') && zoneHalf('heavy') > zoneHalf('finisher')); });
 test('momentum widens the zone, fatigue narrows it', () => { assert.ok(zoneHalf('heavy', { zone: 1.5 }) > zoneHalf('heavy')); assert.ok(zoneHalf('heavy', { tired: 1 }) < zoneHalf('heavy')); });
 test('closest press wins at equal difficulty', () => { assert.equal(resolveLockup(press({ grade: 'light', x: .51 }), press({ grade: 'light', x: .56 })), 0); assert.equal(resolveLockup(press({ grade: 'heavy', x: .55 }), press({ grade: 'heavy', x: .50 })), 1); });
-test('at equal timing the easier move beats the harder one', () => { assert.equal(resolveLockup(press({ grade: 'heavy', x: .51 }), press({ grade: 'light', x: .51 })), 1); });
-test('momentum can overturn slightly worse timing', () => { assert.equal(resolveLockup(press({ grade: 'heavy', x: .53, edge: 16 }), press({ grade: 'heavy', x: .52 })), 0); });
 test('missing your own zone loses even to a sloppy light move', () => { const a = press({ grade: 'finisher', x: .58 }), b = press({ grade: 'light', x: .60 }); assert.equal(a.hit, false); assert.equal(resolveLockup(a, b), 1); });
 test('nobody hits: stalemate', () => { assert.equal(resolveLockup(null, press({ grade: 'heavy', x: .9 })), -1); assert.equal(resolveLockup(null, null), -1); });
 test('the marker crosses once, in under a second, then expires', () => { assert.equal(marker(0).x, 0); assert.ok(Math.abs(marker(SWEEPS[0] - 1e-6).x - 1) < 1e-3); assert.equal(marker(SWEEPS[0] + .01).pass, -1); assert.ok(SWEEPS.reduce((a, b) => a + b) < 1); });
@@ -45,3 +43,7 @@ test('mashing into a grapple does not count as a press', () => {
 test('punch and kick are different attacks at a run', () => {
   for (const signature of ['clothesline', 'shoulderblock', 'bigboot', 'dropkick']) { const a = pickRunStrike({ button: 1, signature }), b = pickRunStrike({ button: 2, signature }); assert.notEqual(a, b); assert.ok([a, b].includes(signature)); assert.ok(['clothesline', 'shoulderblock'].includes(a) && ['bigboot', 'dropkick'].includes(b)); }
 });
+
+test('only distance decides, whatever the move', () => { assert.equal(resolveLockup(press({ grade: 'heavy', x: .53 }), press({ grade: 'light', x: .55 })), 0); assert.equal(resolveLockup(press({ grade: 'finisher', x: .52 }), press({ grade: 'whip', x: .51 })), 1); });
+test('being caught or hurt shrinks the zone, technique widens it', () => { assert.ok(zoneHalf('light', { hold: .62 }) < zoneHalf('light')); assert.ok(zoneHalf('light', { tech: 9 }) > zoneHalf('light')); });
+test('the hold settles as soon as nobody can get closer', () => { const a = press({ grade: 'light', x: .45 }); assert.equal(settled(a, null, .5, .5), false); assert.equal(settled(a, null, .56, .5), true); assert.equal(settled(null, press({ grade: 'light', x: .1 }), .9, .5), false, 'a miss leaves the door open'); });

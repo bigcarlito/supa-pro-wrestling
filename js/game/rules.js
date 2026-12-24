@@ -39,29 +39,28 @@ export class Momentum {
 
 // ------------------------------------------------------------------ the timing meter
 // One marker crosses the bar once, fast. Each button is a move of rising difficulty with a
-// shrinking zone around the same sweet spot. Best score performs the move.
+// shrinking zone around the same sweet spot. The closest press performs the move.
 export const GRADES = {
-  whip: { half: 0.190, cost: 0, label: 'WHIP' },
-  light: { half: 0.150, cost: 0, label: 'QUICK' },
-  heavy: { half: 0.090, cost: 7, label: 'POWER' },
-  finisher: { half: 0.056, cost: 10, label: 'FINISHER' },
+  whip: { half: 0.190, label: 'WHIP' },
+  light: { half: 0.150, label: 'QUICK' },
+  heavy: { half: 0.090, label: 'POWER' },
+  finisher: { half: 0.056, label: 'FINISHER' },
 };
 export const SWEEPS = [0.85];
 export const READY = 0.75; // slow-motion beat before the marker moves, when presses are ignored
 export const CALM = 0.2; // a press this soon after another is leftover mashing, not a timed one
 /** Is this a deliberate press? `last` is when the same player last pressed anything. */
 export function deliberate(now, last = -9) { return now >= 0 && now - last >= CALM; }
-export function zoneHalf(grade, { zone = 1, tired = 0, stat = 5 } = {}) { return GRADES[grade].half * zone * (1 - 0.18 * tired) * (0.94 + stat * 0.012); }
+/** Everything but timing works through the size of the zone: momentum and skill widen it, fatigue and being caught or hurt (`hold` below 1) shrink it. */
+export const HURT = 0.62, CAUGHT = 0.8;
+export function zoneHalf(grade, { zone = 1, tired = 0, stat = 5, tech = 5, hold = 1 } = {}) { return GRADES[grade].half * zone * hold * (1 - 0.18 * tired) * (0.94 + stat * 0.012) * (1 + (tech - 5) * 0.02); }
 /** Marker position 0..1 at time t, plus which pass it is on (-1 once the meter has expired). */
 export function marker(t) { let i = 0; for (; i < SWEEPS.length; i++) { if (t < SWEEPS[i]) break; t -= SWEEPS[i]; } if (i >= SWEEPS.length) return { x: 1, pass: -1, left: 0 }; const u = t / SWEEPS[i]; return { x: i % 2 ? 1 - u : u, pass: i, left: SWEEPS[i] - t }; }
-export function scorePress({ grade, x, center, half, edge = 0, tech = 5, initiative = 0, groggy = false }) {
-  const dist = Math.abs(x - center), hit = dist <= half, timing = Math.round(100 * clamp(1 - dist / 0.22));
-  if (!hit) return { grade, hit, dist, timing, difficulty: 0, momentum: 0, skill: 0, total: 0, perfect: false };
-  const difficulty = -GRADES[grade].cost, skill = Math.round((tech - 5) * 1.2 + initiative - (groggy ? 26 : 0));
-  return { grade, hit, dist, timing, difficulty, momentum: edge, skill, total: Math.max(1, timing + difficulty + edge + skill), perfect: dist < 0.018 };
-}
-/** a, b are scorePress results or null (never pressed). Returns 0, 1 or -1 for a stalemate. */
-export function resolveLockup(a, b) { const x = a?.hit ? a.total : 0, y = b?.hit ? b.total : 0; if (!x && !y) return -1; if (x === y) return a.dist <= b.dist ? 0 : 1; return x > y ? 0 : 1; }
+export function scorePress({ grade, x, center, half }) { const dist = Math.abs(x - center); return { grade, dist, hit: dist <= half, timing: Math.round(100 * clamp(1 - dist / 0.22)), perfect: dist <= half && dist < 0.018 }; }
+/** a, b are scorePress results or null (never pressed). Closest press inside its own zone wins. Returns 0, 1 or -1 for a stalemate. */
+export function resolveLockup(a, b) { if (!a?.hit && !b?.hit) return -1; if (!a?.hit || !b?.hit) return a?.hit ? 0 : 1; return a.dist <= b.dist ? 0 : 1; }
+/** Once the marker is further past the centre than the best press so far, nobody can beat it. */
+export function settled(a, b, x, center) { if (a && b) return true; const p = a || b; return !!p?.hit && x - center >= p.dist; }
 
 // ------------------------------------------------------------------ defence
 // Blocks beat strikes, grabs beat blocks, strikes beat grabs. A block raised at the last instant is a parry.

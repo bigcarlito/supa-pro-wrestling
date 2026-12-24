@@ -109,14 +109,6 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-
 .chip.k-whip{--k:#7f92d0}.chip.k-light{--k:#3b8bff}.chip.k-heavy{--k:#ff7a1f}.chip.k-finisher{--k:#ffe03a}
 kbd{flex:none;display:inline-grid;place-items:center;min-width:2.7rem;height:2.7rem;padding:0 .6rem;font:400 1.7rem/1 var(--num);color:var(--ink);background:#fff;border-radius:.5rem;box-shadow:0 .3rem 0 #8b96c8;text-shadow:none;-webkit-text-stroke:0}
 .meter .tip{margin:.9rem 1rem 0;font:italic 700 1.8rem/1 var(--tv);color:#cfe0ff;text-align:center}
-.score{top:14.5rem;width:27rem;background:var(--ink);border:.25rem solid #5a6cc0;font:italic 800 1.9rem/1 var(--tv);animation:mup .18s both,callfade .25s 2s forwards}
-@keyframes callfade{to{opacity:0}}
-.score.a{left:3rem}.score.b{right:3rem}
-.score div{display:flex;justify-content:space-between;padding:.45rem 1.2rem;color:#cfe0ff}
-.score div b{font:400 2rem/1 var(--num);color:#fff}
-.score h4{padding:.5rem 1.2rem;font:italic 900 2.1rem/1 var(--tv);background:#27336e}
-.score .tot{background:#1a2250;color:#fff;font-size:2.3rem}.score .tot b{font-size:3rem}
-.score.win{border-color:var(--gold)}.score.win h4{background:var(--gold);color:var(--ink)}.score.win .tot b{color:var(--gold)}
 .meter.kick .track{height:5.4rem}.meter.kick .z{background:linear-gradient(#9dff6a,#18b43a)}
 .meter.kick.foe .track{height:3rem;}.meter.kick.foe{width:46rem;margin-left:-23rem}
 .count{left:50%;top:17%;margin-left:-12rem;width:24rem;text-align:center;font:400 22rem/1 var(--big);color:var(--gold);-webkit-text-stroke:1.8rem var(--ink);paint-order:stroke fill;filter:drop-shadow(.8rem .9rem 0 var(--ink));animation:cnt .9s both}
@@ -254,9 +246,23 @@ kbd{flex:none;display:inline-grid;place-items:center;min-width:2.7rem;height:2.7
 .meter.lock.even .mark,.meter.lock.even .pin1,.meter.lock.even .pin2{height:calc(46% + .7rem)}
 .meter.lock .ready{bottom:45%;font-size:2.6rem}
 .meter.lock .tip{position:absolute;top:50.5rem;left:0;right:0;margin:0}
-.score{width:24.4rem}
 .is-touch.playing .meter.lock{bottom:auto}html:has(.meter.lock) #pausebtn{visibility:hidden}
 
 /* the pin meter goes up top too, with the count below it */
 .meter.kick{top:11rem;bottom:auto}.is-touch.playing .meter.kick{bottom:auto}html:has(.meter.kick) #pausebtn{visibility:hidden}
 .count{top:27%;font-size:18rem}
+
+/* the line to aim for, and the verdict: the winner's bar lights up, the other goes dark */
+.ctr{position:absolute;top:0;bottom:0;width:.5rem;margin-left:-.25rem;background:#fff;box-shadow:0 0 0 .2rem var(--ink);z-index:1}
+.meter.lock .lane::after{content:'';position:absolute;inset:0;opacity:0;z-index:2}
+.meter.lock.wina .lane.a{--w:#19ff5a}.meter.lock.winb .lane.b{--w:#ff1830}
+.meter.lock.wina .lane.a,.meter.lock.winb .lane.b{z-index:2;border-color:var(--w);animation:won .22s 4 alternate ease-out both}
+.meter.lock.wina .lane.a::after,.meter.lock.winb .lane.b::after{background:var(--w);animation:wash .22s 4 alternate ease-out both}
+.meter.lock.wina .pin1,.meter.lock.winb .pin2{z-index:4;background:#fff;animation:winmark .22s 4 alternate ease-out both}
+.meter.lock.wina .pin1::after,.meter.lock.winb .pin2::after{color:#fff}
+.meter.lock.wina .lane.b,.meter.lock.winb .lane.a,.meter.lock.none .lane{filter:grayscale(1) brightness(.3)}
+.meter.lock.wina .pin2,.meter.lock.winb .pin1{filter:grayscale(1) brightness(.5)}
+.meter.lock.done .mark,.meter.lock.done .tip{display:none}
+@keyframes won{from{transform:scale(1);box-shadow:0 0 0 .3rem var(--ink),0 0 1rem .3rem var(--w)}to{transform:scale(1.03,1.22);box-shadow:0 0 0 .3rem var(--ink),0 0 3rem 1.2rem var(--w),0 0 8rem 2rem var(--w)}}
+@keyframes wash{from{opacity:.5}to{opacity:.95}}
+@keyframes winmark{to{transform:scaleY(1.35)}}
