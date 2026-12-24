@@ -64,7 +64,7 @@ export function settled(a, b, x, center) { if (a && b) return true; const p = a 
 
 // ------------------------------------------------------------------ defence
 // Blocks beat strikes, grabs beat blocks, strikes beat grabs. A block raised at the last instant is a parry.
-export const PARRY = 0.17, GUARD_COST = { jab: 10, kick: 13, gutkick: 26, sweep: 26, uppercut: 32, heavyStrike: 34, running: 48 }, CHIP = 0.16;
+export const PARRY = 0.17, GUARD_COST = { jab: 10, kick: 13, gutkick: 26, sweep: 26, uppercut: 32, heavyStrike: 34, running: 48, powerPunch: 100, powerKick: 100 }, CHIP = 0.16;
 /** One strike landing on a raised guard. `since` is how long ago the guard went up, `guard` what is left of it (0-100). */
 export function blockHit({ kind, guard, since }) {
   if (since < PARRY) return { result: 'parry', guard: Math.min(100, guard + 15), chip: 0 };
@@ -74,14 +74,32 @@ export function blockHit({ kind, guard, since }) {
 export function comboEnder(rel) { if (rel == null) return 'big'; const a = Math.abs(rel); return a > 2.2 ? 'sweep' : a > .8 ? 'gutkick' : 'big'; }
 const PUNCHES = ['jabR', 'jabL', 'hookR'], KICKS = ['kickR', 'kickL', 'kickR'], BIG_KICKS = ['superkick', 'spinkick'];
 export const STRING = 3; // quick hits before the big one
-/** Which strike a button throws. `button` is 1 for punch and 2 for kick, `n` how many hits the combo already has, `rel` the held direction from the opponent, `chained` whether it flows out of another strike. Back and punch reaches for a throw into the ropes, or uppercuts mid-combo. */
-export function pickStrike({ button, n, rel, signature, chained = false }) {
-  const dir = comboEnder(rel), kick = button === 2;
-  if (dir === 'sweep') return kick ? { id: 'sweep', kind: 'sweep', strong: true } : !chained ? { id: 'reach', kind: 'reach', strong: false } : { id: 'uppercut', kind: 'uppercut', strong: true };
-  if (n < STRING) return { id: (kick ? KICKS : PUNCHES)[n], kind: kick ? 'kick' : 'jab', strong: false };
-  if (kick && dir === 'gutkick') return { id: 'gutkick', kind: 'gutkick', strong: true };
-  return { id: BIG_KICKS.includes(signature) === kick ? signature : kick ? 'roundhouse' : 'haymaker', kind: 'heavyStrike', strong: true };
+/** A strike is as big as its press was long: 1 a tap, 2 a long press, 3 a full hold and release. */
+export const LONG = 0.17, FULL = 0.55, HOLD_MAX = 1.8;
+export const pressLevel = (t) => (t >= FULL ? 3 : t >= LONG ? 2 : 1);
+/** Back plus a button is a move of its own, thrown at once: a leg sweep, a lunge for a rope throw, or an uppercut mid-combo. */
+export function pickBack({ button, rel, chained = false }) {
+  if (comboEnder(rel) !== 'sweep') return null; return button === 2 ? { id: 'sweep', kind: 'sweep', strong: true } : chained ? { id: 'uppercut', kind: 'uppercut', strong: true } : { id: 'reach', kind: 'reach', strong: false };
 }
+/** Which strike comes out on release. `button` is 1 for punch and 2 for kick, `n` how many hits the combo already has, `rel` the held direction from the opponent. Three taps in a row earn a strong one for free. */
+export function pickStrike({ button, level = 1, n = 0, rel = null, signature }) {
+  const kick = button === 2, own = BIG_KICKS.includes(signature);
+  if (level === 3) return kick ? { id: own ? signature : 'superkick', kind: 'powerKick', strong: true, power: true } : { id: 'uppercut', kind: 'powerPunch', strong: true, power: true };
+  if (level === 1 && n < STRING) return { id: (kick ? KICKS : PUNCHES)[n], kind: kick ? 'kick' : 'jab', strong: false };
+  if (kick && comboEnder(rel) === 'gutkick') return { id: 'gutkick', kind: 'gutkick', strong: true };
+  return { id: kick ? 'roundhouse' : own ? 'haymaker' : signature, kind: 'heavyStrike', strong: true };
+}
+// ------------------------------------------------------------------ the grapple meter
+// Every grab costs grip. Run dry and there is no grappling until it is half full again. Landing strikes brings it back faster.
+export const GRIP = { lock: 50, throw: 25, regen: 4.5, ready: 50, tap: 2, strong: 6 };
+export class Grip {
+  constructor() { this.v = 100; this.spent = false; }
+  /** Pay for a grab. False when there is nothing left to grab with. */
+  use(cost) { if (this.spent) return false; this.v = Math.max(0, this.v - cost); if (this.v < 1) { this.v = 0; this.spent = true; } return true; }
+  /** Returns true at the moment grappling comes back. */
+  add(n) { this.v = Math.min(100, this.v + n); if (this.spent && this.v >= GRIP.ready) { this.spent = false; return true; } return false; }
+}
+
 const RUN_PUNCH = ['clothesline', 'shoulderblock'];
 /** Punch and kick are different attacks at a run. Everyone keeps their own signature on the button it belongs to. */
 export function pickRunStrike({ button, signature, big }) { const kick = button === 2; return RUN_PUNCH.includes(signature) !== kick ? signature : kick ? (big ? 'bigboot' : 'dropkick') : 'clothesline'; }
@@ -97,7 +115,7 @@ export function aimWhip(x, z, a, held = false, edge = 2.6, pull = 1.25) {
 }
 
 // ------------------------------------------------------------------ damage and pins
-export const DMG = { jab: 1.3, kick: 1.6, uppercut: 3, heavyStrike: 4, sweep: 2.8, gutkick: 2.6, corner: 3.4, stomp: 1.5, ground: 4.4, running: 5.4, dive: 12, light: 5.6, heavy: 10.4, finisher: 25, backdrop: 8, counter: 6, crash: 6 };
+export const DMG = { jab: 1.3, kick: 1.6, uppercut: 3, heavyStrike: 4, powerPunch: 7, powerKick: 7.6, sweep: 2.8, gutkick: 2.6, corner: 3.4, stomp: 1.5, ground: 4.4, running: 5.4, dive: 12, light: 5.6, heavy: 10.4, finisher: 25, backdrop: 8, counter: 6, crash: 6 };
 export function damage(kind, att, def, boost = 1, scale = 1) { return DMG[kind] * scale * (0.82 + att.power * 0.035) * (1.14 - def.stamina * 0.024) * boost; }
 /** Long matches wear both wrestlers down, so nothing drags. */
 export const fatigue = (clock) => 1 + clamp((clock - 75) / 110) * 0.8;

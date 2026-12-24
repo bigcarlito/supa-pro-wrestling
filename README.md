@@ -39,7 +39,11 @@ Hold a direction to switch between three quick and three power moves. Hold a dir
 
 **Momentum.** Damage you deal without taking any snowballs the meter through Warmed Up, Rolling and On Fire. Each tier makes you faster, hits harder and widens your zones. Getting hit wipes most of it, and it drains if you stall. A full meter lights SUPA MODE: 13 seconds, best boosts, finisher unlocked, your theme music on the speakers.
 
-**Strikes.** Punches and kicks chain in any mix: three quick hits, then a big one that sends them flying. Hold away and kick for a leg sweep, or away and punch in the middle of a combo for an uppercut that launches them. Hold sideways on the fourth kick for a gut kick. A launched opponent can be hit again before they land. Presses are remembered for a moment, so early ones still count, and grapple works straight out of a combo.
+**Strikes.** Punch and kick each have three levels. Tap for a quick hit, press a little longer for a strong one, or hold until your wrestler glows gold and let go for a power strike. A power punch launches them straight up, a power kick blasts them across the ring, and both go straight through a block. You can creep forward while holding, and getting hit knocks you out of it. The same goes for someone on the mat: tap to stomp, hold to drop on them.
+
+Taps chain in any mix, and three in a row make the fourth a strong one. Hold away and kick for a leg sweep, or away and punch in the middle of a combo for an uppercut that launches them. A launched opponent can be hit again before they land. Presses are remembered for a moment, so early ones still count.
+
+**The grapple meter.** The orange bar under your momentum. A grapple uses half of it and a rope throw a quarter. Run it dry and you can't grab anyone until it is back past the notch. It refills slowly on its own and faster when your strikes land, and SUPA MODE fills it at once.
 
 **Defence.** Strikes beat grabs, grabs beat blocks, blocks beat strikes. A block takes a sliver of damage and wears down a guard meter; an empty meter means a broken guard. A block raised in the last sixth of a second is a parry and stuns the attacker. Hitting back right after a block does half as much damage again. A dodge avoids everything for a moment. Grapple just before a strike lands still catches it, and grapple as someone charges is a back body drop.
 

@@ -2,14 +2,14 @@
 import { Wrestler } from '../model/wrestler.js';
 import { Rig } from '../anim/pose.js';
 import { SOLO, MOVES } from '../anim/clips.js';
-import { Momentum, clamp } from './rules.js';
+import { Momentum, Grip, clamp } from './rules.js';
 import { RING } from '../world/arena.js';
 
 const D = Math.PI / 180, TAU = Math.PI * 2;
 export const wrap = (a) => { a = (a + Math.PI) % TAU; return a < 0 ? a + Math.PI : a - Math.PI; };
 export const turn = (from, to, max) => { const d = wrap(to - from); return from + Math.max(-max, Math.min(max, d)); };
 export const LIMIT = 2.52;
-export const emptyPad = () => ({ x: 0, z: 0, strike: 0, grapple: 0, run: 0, special: 0, guard: 0, guardHit: 0, any: 0 });
+export const emptyPad = () => ({ x: 0, z: 0, strike: 0, grapple: 0, run: 0, special: 0, held: 0, guard: 0, guardHit: 0, any: 0 });
 
 export const CAN_ACT = new Set(['idle', 'run']);
 export const DOWNED = new Set(['down', 'pinned']);
@@ -20,7 +20,7 @@ export class Fighter {
     this.x = idx ? 1.1 : -1.1; this.z = 0; this.y = 0; this.yaw = idx ? -Math.PI / 2 : Math.PI / 2; this.vx = 0; this.vz = 0; this.phase = 0; this.pad = emptyPad();
     this.reset(); this.setState('idle');
   }
-  reset() { this.hp = 100; this.mom = new Momentum(this.stats.hype); this.stun = 0; this.combo = 0; this.comboT = 0; this.sinceHit = 9; this.falls = 0; this.guardV = 100; this.guardAt = -9; this.blockT = 9; this.lastBig = 'none'; this.lastBigT = 9; this.wind = true; this.vy = 0; this.hits = 0; this.buf = null; this.counterT = 0; this.tally = { damage: 0, moves: 0, strikes: 0, reversals: 0, finishers: 0, biggest: 0, biggestName: '—', lockWins: 0, perfects: 0 }; }
+  reset() { this.hp = 100; this.mom = new Momentum(this.stats.hype); this.grip = new Grip(); this.hb = 0; this.ht = 0; this.stun = 0; this.combo = 0; this.comboT = 0; this.sinceHit = 9; this.falls = 0; this.guardV = 100; this.guardAt = -9; this.blockT = 9; this.lastBig = 'none'; this.lastBigT = 9; this.wind = true; this.vy = 0; this.hits = 0; this.buf = null; this.counterT = 0; this.tally = { damage: 0, moves: 0, strikes: 0, reversals: 0, finishers: 0, biggest: 0, biggestName: '—', lockWins: 0, perfects: 0 }; }
   get standing() { return !['down', 'getup', 'pinned', 'pin', 'move', 'dive', 'perch', 'climb', 'fall', 'air'].includes(this.st); }
   get speed() { return (2.15 + this.stats.speed * .15) * this.mom.boost.speed * (.82 + .18 * clamp(this.hp / 60)); }
   get runSpeed() { return (4.6 + this.stats.speed * .22) * this.mom.boost.speed; }
@@ -49,7 +49,7 @@ export class Fighter {
   }
   /** Procedural footwork for walking, circling and running. */
   gait(dt, c) {
-    const up = this.st === 'guard'; SOLO[up ? 'guard' : 'idle'].sample(this.t + this.idx * .7, c); for (const h of ['L', 'R']) this.w.setHand(h, up ? 'fist' : 'open'); if (this.st === 'dodge') { c[1] -= .13 * Math.sin(Math.min(1, this.t / this.o.dur) * Math.PI); c[3] += 10; } this.w.setFace(this.st === 'run' || up ? 1 : this.hp < 25 ? 2 : 0);
+    const wind = this.st === 'charge', up = this.st === 'guard' || wind; if (wind) { SOLO[this.hb === 2 ? 'chargeK' : 'chargeP'].sample(this.ht, c); if (this.ht > .5) { c[9] += Math.sin(this.t * 60) * 1.6; c[5] += Math.sin(this.t * 47) * 1.2; } } else SOLO[up ? 'guard' : 'idle'].sample(this.t + this.idx * .7, c); for (const h of ['L', 'R']) this.w.setHand(h, up ? 'fist' : 'open'); if (this.st === 'dodge') { c[1] -= .13 * Math.sin(Math.min(1, this.t / this.o.dur) * Math.PI); c[3] += 10; } this.w.setFace(this.st === 'run' || up ? 1 : this.hp < 25 ? 2 : 0);
     const sp = Math.hypot(this.vx, this.vz) / this.scale; this.gs = (this.gs ?? 0) + (Math.min(1, sp / 1.2) - (this.gs ?? 0)) * Math.min(1, dt * 12); const g = this.gs; if (g < .02) return;
     const run = up || this.st === 'dodge' ? 0 : clamp((sp - 2.6) / 1.4), stride = .30 + sp * .11 + run * .22, ux = this.vx / (sp * this.scale + 1e-4), uz = this.vz / (sp * this.scale + 1e-4), s = Math.sin(this.yaw), q = Math.cos(this.yaw), lx = ux * q - uz * s, lz = ux * s + uz * q;
     this.phase = (this.phase + dt * sp / (stride * 2.1)) % 1; if (this.stepSide !== (this.phase < .5)) { this.stepSide = this.phase < .5; if (run > .5) this.onStep?.(1); }

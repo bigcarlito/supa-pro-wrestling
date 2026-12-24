@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { Momentum, TIERS, SUPA_TIME, GRADES, marker, SWEEPS, scorePress, settled, resolveLockup, zoneHalf, kickoutHalf, damage, starRating, fatigue, blockHit, comboEnder, pickStrike, pickRunStrike, STRING, deliberate, READY, CALM, aimWhip, PARRY } from '../js/game/rules.js';
+import { Momentum, TIERS, SUPA_TIME, GRADES, marker, SWEEPS, scorePress, settled, resolveLockup, zoneHalf, kickoutHalf, damage, starRating, fatigue, blockHit, comboEnder, pickStrike, pickBack, pressLevel, LONG, FULL, Grip, GRIP, pickRunStrike, STRING, deliberate, READY, CALM, aimWhip, PARRY } from '../js/game/rules.js';
 const press = (o) => scorePress({ center: .5, half: zoneHalf(o.grade), ...o });
 
 test('unanswered damage snowballs momentum', () => { const a = new Momentum(), first = (a.dealt(6), a.v); a.dealt(6); assert.ok(a.v - first > first, 'second hit is worth more than the first'); assert.equal(a.streak, 12); });
@@ -27,11 +27,13 @@ test('a late block parries, an early one costs guard, too many break it', () => 
   assert.ok(blockHit({ kind: 'running', guard: 100, since: 1 }).guard < b.guard, 'big hits cost more'); let g = 100, n = 0; for (; n < 20; n++) { const r = blockHit({ kind: 'heavyStrike', guard: g, since: 1 }); if (r.result === 'break') break; g = r.guard; } assert.ok(n >= 2 && n <= 3);
 });
 test('the stick picks the combo ender', () => { assert.equal(comboEnder(null), 'big'); assert.equal(comboEnder(.2), 'big'); assert.equal(comboEnder(-Math.PI), 'sweep'); assert.equal(comboEnder(Math.PI / 2), 'gutkick'); assert.equal(comboEnder(-Math.PI / 2), 'gutkick'); });
-test('punches and kicks mix freely, then the fourth hit is big', () => {
-  const pick = (o) => pickStrike({ button: 1, n: 0, rel: null, signature: 'haymaker', ...o }); for (const button of [1, 2]) for (let n = 0; n < STRING; n++) assert.equal(pick({ button, n }).strong, false);
-  assert.equal(pick({ n: STRING }).id, 'haymaker'); assert.equal(pick({ n: STRING, button: 2 }).id, 'roundhouse'); assert.equal(pick({ n: STRING, signature: 'superkick' }).id, 'haymaker'); assert.equal(pick({ n: STRING, button: 2, signature: 'superkick' }).id, 'superkick');
-  assert.equal(pick({ rel: Math.PI }).id, 'reach'); assert.equal(pick({ rel: Math.PI, chained: true, n: 1 }).id, 'uppercut'); assert.equal(pick({ rel: Math.PI, button: 2 }).id, 'sweep'); assert.equal(pick({ n: STRING, button: 2, rel: Math.PI / 2 }).id, 'gutkick');
+test('a strike is as big as its press was long', () => {
+  assert.deepEqual([0, .1, LONG, .4, FULL, 2].map(pressLevel), [1, 1, 2, 2, 3, 3]);
+  const pick = (o) => pickStrike({ button: 1, signature: 'haymaker', ...o }); for (const button of [1, 2]) { for (let n = 0; n < STRING; n++) assert.equal(pick({ button, n }).strong, false); assert.ok(pick({ button, n: STRING }).strong, 'three taps earn a strong one'); const q = pick({ button, level: 2 }), r = pick({ button, level: 3 }); assert.ok(q.strong && !q.power && r.power && q.id !== r.id); assert.ok(damage(r.kind, { power: 6 }, { stamina: 6 }) > 1.6 * damage(q.kind, { power: 6 }, { stamina: 6 })); assert.equal(blockHit({ kind: r.kind, guard: 100, since: 1 }).result, 'break'); assert.equal(blockHit({ kind: q.kind, guard: 100, since: 1 }).result, 'block'); }
+  assert.equal(pick({ level: 2, signature: 'doubleaxe' }).id, 'doubleaxe'); assert.equal(pick({ button: 2, level: 3, signature: 'spinkick' }).id, 'spinkick');
 });
+test('back plus a button is its own move', () => { const b = (o) => pickBack({ button: 1, rel: Math.PI, ...o })?.id; assert.equal(b({}), 'reach'); assert.equal(b({ chained: true }), 'uppercut'); assert.equal(b({ button: 2 }), 'sweep'); assert.equal(b({ rel: null }), undefined); assert.equal(b({ rel: 0 }), undefined); });
+test('grappling runs dry and locks until the meter is half full', () => { const g = new Grip(); assert.ok(g.use(GRIP.lock)); assert.ok(g.use(GRIP.lock)); assert.ok(g.spent); assert.equal(g.use(GRIP.throw), false); assert.equal(g.add(GRIP.ready - 1), false); assert.equal(g.use(1), false); assert.equal(g.add(1), true); assert.ok(g.use(GRIP.lock)); });
 test('throws hit the ropes square on, and only a held diagonal finds the buckles', () => {
   for (let a = -Math.PI; a <= Math.PI; a += .07) for (const [x, z] of [[0, 0], [2, -2], [-1.4, .6]]) { const q = aimWhip(x, z, a), k = q.a / (Math.PI / 2); assert.ok(Math.abs(k - Math.round(k)) < 1e-9 && !q.corner); const h = aimWhip(x, z, a, true), j = h.a / (Math.PI / 2); assert.ok(h.corner || Math.abs(j - Math.round(j)) < 1e-9); }
   const q = aimWhip(0, 0, Math.PI / 4, true); assert.deepEqual(q.corner, { cx: 1, cz: 1 }); assert.ok(Math.abs(q.a - Math.PI / 4) < 1e-6); assert.deepEqual(aimWhip(1, 1, -Math.PI * .75, true).corner, { cx: -1, cz: -1 }); assert.equal(aimWhip(0, 0, .3, true).corner, null, 'nearly straight is straight'); assert.equal(aimWhip(2.4, 2.4, Math.PI / 4, true).corner, null, 'no room to run');

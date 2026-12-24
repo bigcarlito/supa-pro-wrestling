@@ -1,9 +1,11 @@
 // CPU opponent. Presses the same buttons a player does; skill sets reaction and timing error.
 import { emptyPad, DOWNED, wrap } from './fighter.js';
-import { gauss, SWEEPS, clamp, COUNT_TIME, STRING } from './rules.js';
+import { gauss, SWEEPS, clamp, COUNT_TIME, STRING, LONG, FULL, GRIP } from './rules.js';
 export class Brain {
   constructor(m, f, level) { this.m = m; this.f = f; this.lv = level; this.wait = .5; this.plan = null; this.strafe = Math.random() < .5 ? 1 : -1; this.kicky = ['superkick', 'spinkick'].includes(f.def.moves.heavyStrike) ? .6 : .35; }
-  think(dt) {
+  /** Decide, then keep a strike button down for as long as this one was meant to be held. */
+  think(dt) { const p = this.decide(dt), f = this.f; if (p.strike) { this.hb = p.strike; this.hd = this.big || 0; this.big = 0; } else if (this.hd > 0 && ['charge', 'strike'].includes(f.st)) this.hd -= dt; else this.hd = 0; if (this.hd > 0) p.held = this.hb; return p; }
+  decide(dt) {
     const f = this.f, o = f.opp, m = this.m, p = emptyPad(), lv = this.lv, d = f.dist(o); this.wait -= dt; this.hold = (this.hold || 0) - dt; const press = (k, v = 1) => { p[k] = v; p.any = 1; }, hit = () => press('strike', Math.random() < this.kicky ? 2 : 1);
     if (f.st === 'lock' && m.lock) { const L = m.lock, q = this.lockPlan; if (q) { p.x = q.px; p.z = q.pz; if (L.mt >= q.t && !L.press[f.idx]) { press({ light: 'strike', heavy: 'grapple', finisher: 'special', whip: 'run' }[q.g]); this.lockPlan = null; } } return p; }
     if (f.st === 'pinned' && m.pin) { if (this.kick != null && m.pin.ct >= this.kick) { press('strike'); this.kick = null; } return p; }
@@ -13,12 +15,13 @@ export class Brain {
     if (f.st === 'strike' && o.st === 'air' && f.o.hit) { if (Math.random() < .04 + lv * .22) hit(); return p; }
     if (f.st === 'strike' && f.o.hit && !f.o.heavy) {
       if (f.ct <= .2) return p; if (f.combo >= STRING && this.ender == null) this.ender = Math.random() * 1.35; const e = this.ender ?? 9, a = f.angTo(o) + (e < .28 ? Math.PI : Math.PI / 2 * this.strafe);
-      if (e < .28 || (e < .6 && f.stats.tech > 4)) { p.x = Math.sin(a); p.z = Math.cos(a); } else if (e < .6 + lv * .25) { press('grapple'); this.ender = null; return p; } if (Math.random() < .12 + lv * .5) { if (e < .6) press('strike', e < .28 && Math.random() < .5 ? 1 : 2); else hit(); } return p;
+      if (e < .28 || (e < .6 && f.stats.tech > 4)) { p.x = Math.sin(a); p.z = Math.cos(a); } else if (e < .6 + lv * .10 && !f.grip.spent) { press('grapple'); this.ender = null; return p; } if (Math.random() < .12 + lv * .5) { if (e < .6) press('strike', e < .28 && Math.random() < .5 ? 1 : 2); else hit(); } return p;
     }
     if (f.st !== 'strike') this.ender = null;
     if (f.st === 'guard') { if (['strike', 'runstrike'].includes(o.st) && !o.o.done && Math.random() < lv) this.hold = Math.max(this.hold, .22); p.guard = this.hold > 0 ? 1 : 0; if (o.st === 'grab' && Math.random() < lv * .4) press('strike'); if (o.st === 'groggy') p.guard = 0; return p; }
     if (f.st === 'run') { if (f.o.whip) return p; if (d < 1.55 && f.facing(o, .8) && !DOWNED.has(o.st)) hit(); else if (DOWNED.has(o.st) && d < 1.4) press('run'); return p; }
-    if (f.st !== 'idle') return p;
+    if (f.st === 'charge') { if (d > 1.15) this.go(p, o, d, 1); return p; } if (f.st !== 'idle') return p; const grip = !f.grip.spent, wind = () => { const r = Math.random(), slow = ['groggy', 'corner', 'hit'].includes(o.st) || d > 1.5; this.big = r < (slow ? .30 : .06 + lv * .05) ? FULL + .06 : r < (slow ? .70 : .30) ? LONG + .06 : 0; };
+    if (o.st === 'charge' && d < 1.5 && !this.cg && o.ht > .22) { this.cg = 1; const r = Math.random(); if (r < .15 + lv * .5) { hit(); return p; } if (r < .25 + lv * .7) { const a = f.angTo(o) + Math.PI / 2 * this.strafe; p.x = Math.sin(a); p.z = Math.cos(a); p.guard = p.guardHit = 1; return p; } } if (o.st !== 'charge') this.cg = 0;
     // defence: catch strikes and charging opponents
     if (!this.guard && ['strike', 'runstrike'].includes(o.st) && !o.o.done && d < 1.9) {
       this.guard = 1; const r = Math.random(), c = .03 + lv * .16, b = c + .06 + lv * .34 * Math.min(1, f.guardV / 60), s = b + lv * .10; if (r < c) { press('grapple'); return p; }
@@ -31,18 +34,19 @@ export class Brain {
     const c = DOWNED.has(o.st) ? o.chest : o, dd = Math.hypot(c.x - f.x, c.z - f.z);
     if (o.st === 'down') {
       if (this.job !== 'down') { this.job = 'down'; const r = Math.random(), big = o.lastBigT < 5 ? o.lastBig : 'none', canPin = (f.noPin || 0) < m.time, pin = !canPin ? 0 : big === 'finisher' ? 1 : o.hp < 12 ? .85 : o.hp < 30 ? .42 : big !== 'none' && o.hp < 55 ? .20 : .03; const corner = Math.min(...[[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([x, z]) => Math.hypot(f.x - x * 2.5, f.z - z * 2.5))); this.act = r < pin ? 'pin' : r < pin + (f.stats.speed - 3) * .07 && corner < 2.7 && o.o.dur - o.t > 1.7 ? 'climb' : r < pin + .5 ? 'stomp' : r < pin + .62 && f.mom.v < 95 ? 'taunt' : 'pickup'; this.wait = .15 + (1 - lv) * .45; }
+      if (this.act === 'pickup' && (!grip || Math.random() < .35)) this.act = 'stomp';
       if (this.act === 'climb') { const cx = Math.sign(f.x) || 1, cz = Math.sign(f.z) || 1, e = { x: cx * 2.45, z: cz * 2.45 }; const q = Math.hypot(e.x - f.x, e.z - f.z); if (m.corner(f) && q < .7) press('special'); else this.go(p, e, q, .1); return p; }
       if (this.act === 'taunt') { if (d < 1.8 && this.wait > -.6) { this.go(p, { x: f.x * 2 - o.x, z: f.z * 2 - o.z }, 2, 0); return p; } press('special'); this.act = 'pickup'; return p; }
-      if (dd > 1.05) this.go(p, c, dd, .6); if (dd < 1.35 && this.wait < 0) { press({ pin: 'special', stomp: 'strike', pickup: 'grapple' }[this.act]); if (this.act === 'stomp') { p.x ||= .01;  this.act = Math.random() < .45 ? 'stomp' : o.hp < 24 && (f.noPin || 0) < m.time ? 'pin' : 'pickup'; } this.wait = .25 + (1 - lv) * .5; } return p;
+      if (dd > 1.05) this.go(p, c, dd, .6); if (dd < 1.35 && this.wait < 0) { press({ pin: 'special', stomp: 'strike', pickup: 'grapple' }[this.act]); if (this.act === 'stomp') { this.big = Math.random() < .45 ? (o.o.dur - o.t > 1.4 ? FULL : LONG) + .06 : 0; this.act = Math.random() < .45 ? 'stomp' : o.hp < 24 && (f.noPin || 0) < m.time ? 'pin' : grip && Math.random() < .55 ? 'pickup' : 'stomp'; } this.wait = .25 + (1 - lv) * .5; } return p;
     }
     this.job = null; const hot = f.mom.supa > 0;
     // they are hung up in the corner: charge if there is room, otherwise work them over
-    if (o.st === 'corner') { if (d > 1.7) { if (this.wait < 0) { press('run'); p.x = Math.sin(f.angTo(o)); p.z = Math.cos(f.angTo(o)); this.wait = .5; } } else if (d > 1.1) this.go(p, o, d, 1); else if (this.wait < 0) { press(Math.random() < .35 ? 'grapple' : 'strike'); this.wait = .06 + (1 - lv) * .3; } return p; }
+    if (o.st === 'corner') { if (d > 1.7) { if (this.wait < 0) { press('run'); p.x = Math.sin(f.angTo(o)); p.z = Math.cos(f.angTo(o)); this.wait = .5; } } else if (d > 1.1) this.go(p, o, d, 1); else if (this.wait < 0) { if (grip && Math.random() < .2) press('grapple'); else { wind(); hit(); } this.wait = .06 + (1 - lv) * .3; } return p; }
     if (o.st === 'getup') { if (d < 1.1) this.go(p, { x: f.x * 2 - o.x, z: f.z * 2 - o.z }, 1, 0); return p; }
     if (d > 3.1 && this.wait < 0 && Math.random() < dt * (.5 + f.stats.speed * .12)) { press('run'); p.x = Math.sin(f.angTo(o)); p.z = Math.cos(f.angTo(o)); this.wait = 1; return p; }
     if (d > 2.6 && f.mom.v > 55 && !hot && Math.random() < dt * .8) { press('special'); return p; }
     if (d > 1.12) { this.go(p, o, d, 1.0); const s = this.strafe * .35; const a = f.angTo(o); p.x += Math.cos(a) * s; p.z -= Math.sin(a) * s; if (Math.random() < dt * .5) this.strafe *= -1; }
-    if (d < 1.3 && this.wait < 0) { const wantG = hot ? .92 : o.st === 'groggy' ? .9 : o.st === 'grab' ? .1 : o.st === 'guard' ? .4 + lv * .45 : .27 + (f.stats.tech - 5) * .02 + (f.stats.power - 6) * .015; if (Math.random() < wantG) press('grapple'); else { hit(); if (Math.random() < .12 + lv * .10) { const a = f.angTo(o) + Math.PI; p.x = Math.sin(a); p.z = Math.cos(a); } } this.wait = .10 + (1 - lv) * .6 * Math.random() + (o.st === 'groggy' ? 0 : .06); }
+    if (d < 1.3 && this.wait < 0) { const wantG = !grip ? 0 : hot ? .85 : o.st === 'groggy' ? .40 : o.st === 'grab' ? .05 : o.st === 'guard' ? .3 + lv * .3 : .05 + (f.stats.tech - 5) * .01 + (f.stats.power - 6) * .008; if (Math.random() < wantG) press('grapple'); else { wind(); hit(); if (grip && Math.random() < .03 + lv * .03) { this.big = 0; const a = f.angTo(o) + Math.PI; p.x = Math.sin(a); p.z = Math.cos(a); } } this.wait = .10 + (1 - lv) * .6 * Math.random() + (o.st === 'groggy' ? 0 : .06); }
     return p;
   }
   go(p, t, d, stop) { if (d < stop) return; const a = Math.atan2(t.x - this.f.x, t.z - this.f.z); p.x = Math.sin(a); p.z = Math.cos(a); }
