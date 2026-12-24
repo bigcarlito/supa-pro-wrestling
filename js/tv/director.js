@@ -15,7 +15,7 @@ export class Director {
     if (this.free) { p.copy(this.free.pos); l.copy(this.free.look); fov = this.free.fov; ease = this.free.ease || 99; }
     else if (m) {
       const [a, b] = m.f, A = a.w.boneWorld('hips'), Bp = b.w.boneWorld('hips'), mx = (A.x + Bp.x) / 2, mz = (A.z + Bp.z) / 2, my = (A.y + Bp.y) / 2, spread = Math.hypot(A.x - Bp.x, (A.z - Bp.z) * .8), s = this.shot, k = s.k;
-      if (k === 'hard') { const d = (5.35 + Math.max(0, spread - 1.2) * .92) * Math.pow(wide, .85) * (s.zoom || 1); p.set(mx * .62, 2.05 + d * .115 + Math.max(0, Math.max(A.y, Bp.y) - 1.3) * .4, mz * .45 + d); l.set(mx * .86, .92 + (my - .9) * .35, mz * .5 - .25); ease = 6; fov = 35; }
+      if (k === 'hard') { const d = (5.35 + Math.max(0, spread - 1.2) * .92) * Math.pow(wide, .85) * (s.zoom || 1); p.set(mx * .62, 2.05 + d * .115 + Math.max(0, Math.max(A.y, Bp.y) - 1.3) * .4, mz * .45 + d); l.set(mx * .86, .92 + (my - .9) * .35, mz * .5 - .25); if (s.up) { p.y += s.up; l.y += s.up; } ease = 6; fov = 35; }
       else if (k === 'lock') {
         // Side-on to the pair, so neither hides the other, with player 1 on the left to match the meter unless that means shooting from the entrance side.
         const d = 4.35 * wide, ax = Bp.x - A.x, az = Bp.z - A.z, n = Math.hypot(ax, az) || 1; let sx = -az / n, sz = ax / n; if (sz < -.3) { sx = -sx; sz = -sz; }

@@ -46,7 +46,7 @@ export class Broadcast {
       case 'rope': sfx('rope', { v: .7, pan: this.pan(e.f.x) }); break;
       case 'combo': if (!demo) hud.combo(e.f, e.n); arena.roar(Math.min(1, .3 + e.n * .08)); break;
       case 'counterHit': if (!demo) hud.callout('COUNTER!', { small: true, color: '#7fd0ff', side: e.f.idx ? 'r' : 'l', life: .8 }); break;
-      case 'lockup': sfx('grab'); director.set({ k: 'hard', zoom: .8 }, false); if (!demo) { hud.lockStart(m.lock); say('lockup', 2, { chance: .3 }); } break;
+      case 'lockup': sfx('grab'); director.set({ k: 'hard', zoom: .94, up: app.input.two ? .72 : .5 }, false); if (!demo) { hud.lockStart(m.lock); say('lockup', 2, { chance: .3 }); } break;
       case 'early': if (!demo && this.human[e.f.idx]) hud.early(); break;
       case 'go': sfx('tick', { v: .9, rate: 1.5 }); if (!demo) hud.go(); break;
       case 'sweep': sfx('tick', { v: .5 }); break;
