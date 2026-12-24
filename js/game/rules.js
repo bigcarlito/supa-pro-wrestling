@@ -85,10 +85,15 @@ export function pickStrike({ button, n, rel, signature, chained = false }) {
 const RUN_PUNCH = ['clothesline', 'shoulderblock'];
 /** Punch and kick are different attacks at a run. Everyone keeps their own signature on the button it belongs to. */
 export function pickRunStrike({ button, signature, big }) { const kick = button === 2; return RUN_PUNCH.includes(signature) !== kick ? signature : kick ? (big ? 'bigboot' : 'dropkick') : 'clothesline'; }
-/** Where an Irish whip from (x, z) along heading `a` ends up. Close to a corner it is pulled into the buckles. */
-export function aimWhip(x, z, a, edge = 2.6, pull = 1.25) {
-  const s = Math.sin(a), c = Math.cos(a), t = Math.min(s ? (Math.sign(s) * edge - x) / s : 99, c ? (Math.sign(c) * edge - z) / c : 99), ex = x + s * t, ez = z + c * t, cx = Math.sign(ex) || 1, cz = Math.sign(ez) || 1;
-  if (t < 1.3 || Math.hypot(ex - cx * edge, ez - cz * edge) > pull) return { a, corner: null }; return { a: Math.atan2(cx * edge - x, cz * edge - z), corner: { cx, cz } };
+/** Where a throw from (x, z) ends up. Ropes are always hit square on: the heading snaps to straight up, down, left or right.
+    Only a diagonal the thrower is `held`ing goes for the buckles, when that corner is close enough to its line. */
+export function aimWhip(x, z, a, held = false, edge = 2.6, pull = 1.25) {
+  const Q = Math.PI / 2, near = Math.round(a / Q) * Q, s = Math.sin(a), c = Math.cos(a);
+  if (held && Math.abs(a - near) > Math.PI / 8) {
+    const t = Math.min((Math.sign(s) * edge - x) / s, (Math.sign(c) * edge - z) / c), cx = Math.sign(s), cz = Math.sign(c);
+    if (t >= 1.3 && Math.hypot(x + s * t - cx * edge, z + c * t - cz * edge) <= pull) return { a: Math.atan2(cx * edge - x, cz * edge - z), corner: { cx, cz } };
+  }
+  return { a: near, corner: null };
 }
 
 // ------------------------------------------------------------------ damage and pins

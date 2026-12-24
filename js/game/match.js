@@ -127,7 +127,8 @@ export class Match {
     if (f.o.rope > 0) { f.o.rope -= dt; const e = f.o.rope / .30; f.vx = f.vz = 0; const w = 2.66 + Math.sin(clamp(1 - e) * Math.PI) * .34; if (f.o.ax) f.x = f.o.ax * w; else f.z = f.o.az * w; this.arena.pushRope(f.x, f.z, Math.max(.05, w - 2.62 + .06)); if (f.o.rope <= 0) { f.o.a = f.o.a2; f.o.back = f.t; if (++f.o.bounces > 2) return this.idle(f); } return; }
     if (f.o.corner) { const { cx, cz } = f.o.corner, tx = cx * 2.28, tz = cz * 2.28; f.o.a = Math.atan2(tx - f.x, tz - f.z); if (Math.hypot(tx - f.x, tz - f.z) < Math.max(.22, sp * dt * 1.3) || f.t > 2) return this.toCorner(f, f.o.corner); }
     f.vx = Math.sin(f.o.a) * sp * u; f.vz = Math.cos(f.o.a) * sp * u; f.integrate(dt); if (f.o.corner) return;
-    if (Math.abs(f.x) > 2.62 || Math.abs(f.z) > 2.62) { const ax = Math.abs(f.x) > 2.62 ? Math.sign(f.x) : 0; f.o.ax = ax; f.o.az = ax ? 0 : Math.sign(f.z); f.clampRing(2.66); f.o.rope = .30; const tgt = DOWNED.has(o.st) || f.o.whip ? Math.atan2(-f.x, -f.z) : f.angTo(o); const nx = -f.o.ax, nz = -f.o.az; let a = tgt; if (Math.sin(a) * nx + Math.cos(a) * nz < .35) a = Math.atan2(nx, nz); if (f.o.whip) { const n = Math.atan2(nx, nz); a = n + clamp(wrap(f.angTo(o) - n), -.4, .4); } f.o.a2 = a; f.yaw = f.o.a2; this.emit('rope', { f }); return; }
+    if (Math.abs(f.x) > 2.62 || Math.abs(f.z) > 2.62) { const ax = Math.abs(f.x) > 2.62 ? Math.sign(f.x) : 0; f.o.ax = ax; f.o.az = ax ? 0 : Math.sign(f.z); f.clampRing(2.66); f.o.rope = .30; const tgt = DOWNED.has(o.st) || f.o.whip ? Math.atan2(-f.x, -f.z) : f.angTo(o); const nx = -f.o.ax, nz = -f.o.az; let a = tgt; if (Math.sin(a) * nx + Math.cos(a) * nz < .35) a = Math.atan2(nx, nz); if (f.o.whip) a = Math.atan2(nx, nz); // straight back the way they came
+      f.o.a2 = a; f.yaw = f.o.a2; this.emit('rope', { f }); return; }
     if (f.o.whip) { if (f.t > 6 || (f.o.bounces >= 2 && f.t - f.o.back > .4)) return this.idle(f); return this.runContact(f); } // no stopping until they have hit both sides
     if (p.strike) return this.runStrike(f); if (p.grapple) return this.grapple(f); if (p.run && f.t > .2) return this.idle(f, .2); if ((p.x || p.z) && f.t > .25) { const want = Math.atan2(p.x, p.z); if (Math.abs(wrap(want - f.o.a)) < 1.2) f.o.a = turn(f.o.a, want, dt * 2.2); }
   }
@@ -146,7 +147,7 @@ export class Match {
   reach(f) { f.setState('grab', { whip: true }); f.yaw = f.angTo(f.opp); f.play(GRAB, { fade: .05, speed: 1.2 }); f.vx = f.vz = 0; f.combo = 0; this.emit('swing', { f }); }
   throwOff(f) {
     const o = f.opp, p = f.pad; if (o.st === 'guard') { f.setState('hit'); f.play('hitGut', { fade: .05 }); f.vx = -Math.sin(f.yaw) * 2.4; f.vz = -Math.cos(f.yaw) * 2.4; o.counterT = this.time + .6; o.blockT = 0; this.hitstop(.05); this.emit('block', { f: o, by: f, kind: 'reach', pos: o.w.boneWorld('foreR') }); this.emit('throwBlocked', { f: o }); return; }
-    this.startMove(f, o, 'whip', 'whip', null, false, aimWhip(f.x, f.z, Math.hypot(p.x, p.z) > .35 ? Math.atan2(p.x, p.z) : f.angTo(o)));
+    this.startMove(f, o, 'whip', 'whip', null, false, Math.hypot(p.x, p.z) > .35 ? aimWhip(f.x, f.z, Math.atan2(p.x, p.z), true) : aimWhip(f.x, f.z, f.angTo(o)));
   }
   runStrike(f) { const id = pickRunStrike({ button: f.pad.strike, signature: f.def.moves.running, big: f.scale > 1.04 }), sp = f.runSpeed; f.setState('runstrike', { id, sp }); f.play(id, { fade: .05, speed: 1.3 }); this.emit('swing', { f, heavy: true }); }
   striking(f, dt) {
@@ -221,7 +222,7 @@ export class Match {
     const L = this.lock, w = resolveLockup(L.press[0], L.press[1]); this.lock = null; this.emit('resolve', { w, press: L.press, L }); if (w >= 0) this.hitstop(.2); // a beat to see who got it
     if (w < 0) { this.startMove(L.a, L.v, 'shove', 'none', L.anchor); return; }
     const f = this.f[w], o = f.opp, r = L.press[w]; f.tally.lockWins++; if (r.perfect) { f.tally.perfects++; f.mom.add(6); } let an = L.anchor; if (f !== L.a) { const k = .93 * L.a.scale; an = { x: an.x + Math.sin(an.yaw) * k, y: 0, z: an.z + Math.cos(an.yaw) * k, yaw: wrap(an.yaw + Math.PI) }; }
-    if (r.grade === 'finisher') f.mom.spend(); this.startMove(f, o, r.id, r.grade, an, r.perfect, r.grade === 'whip' ? aimWhip(an.x, an.z, r.aim ?? an.yaw) : null);
+    if (r.grade === 'finisher') f.mom.spend(); this.startMove(f, o, r.id, r.grade, an, r.perfect, r.grade === 'whip' ? aimWhip(an.x, an.z, r.aim ?? an.yaw, r.aim != null) : null);
   }
 
   // ---------------------------------------------------------------- two-man moves

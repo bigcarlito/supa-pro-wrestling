@@ -32,8 +32,9 @@ test('punches and kicks mix freely, then the fourth hit is big', () => {
   assert.equal(pick({ n: STRING }).id, 'haymaker'); assert.equal(pick({ n: STRING, button: 2 }).id, 'roundhouse'); assert.equal(pick({ n: STRING, signature: 'superkick' }).id, 'haymaker'); assert.equal(pick({ n: STRING, button: 2, signature: 'superkick' }).id, 'superkick');
   assert.equal(pick({ rel: Math.PI }).id, 'reach'); assert.equal(pick({ rel: Math.PI, chained: true, n: 1 }).id, 'uppercut'); assert.equal(pick({ rel: Math.PI, button: 2 }).id, 'sweep'); assert.equal(pick({ n: STRING, button: 2, rel: Math.PI / 2 }).id, 'gutkick');
 });
-test('whips aimed near a corner find the buckles, others hit the ropes', () => {
-  const q = aimWhip(0, 0, Math.PI / 4 + .1); assert.deepEqual(q.corner, { cx: 1, cz: 1 }); assert.ok(Math.abs(q.a - Math.PI / 4) < 1e-6); assert.equal(aimWhip(0, 0, 0).corner, null); assert.equal(aimWhip(0, 0, Math.PI / 2).corner, null); assert.deepEqual(aimWhip(1, 1, -Math.PI * .75).corner, { cx: -1, cz: -1 }); assert.equal(aimWhip(2.4, 2.4, Math.PI / 4).corner, null, 'no room to run');
+test('throws hit the ropes square on, and only a held diagonal finds the buckles', () => {
+  for (let a = -Math.PI; a <= Math.PI; a += .07) for (const [x, z] of [[0, 0], [2, -2], [-1.4, .6]]) { const q = aimWhip(x, z, a), k = q.a / (Math.PI / 2); assert.ok(Math.abs(k - Math.round(k)) < 1e-9 && !q.corner); const h = aimWhip(x, z, a, true), j = h.a / (Math.PI / 2); assert.ok(h.corner || Math.abs(j - Math.round(j)) < 1e-9); }
+  const q = aimWhip(0, 0, Math.PI / 4, true); assert.deepEqual(q.corner, { cx: 1, cz: 1 }); assert.ok(Math.abs(q.a - Math.PI / 4) < 1e-6); assert.deepEqual(aimWhip(1, 1, -Math.PI * .75, true).corner, { cx: -1, cz: -1 }); assert.equal(aimWhip(0, 0, .3, true).corner, null, 'nearly straight is straight'); assert.equal(aimWhip(2.4, 2.4, Math.PI / 4, true).corner, null, 'no room to run');
 });
 
 test('mashing into a grapple does not count as a press', () => {
