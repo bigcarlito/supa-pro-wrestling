@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Supa Pro Wrestling</title>
+<meta name="claude:search" content="Supa Pro Wrestling: a playable 3D arcade wrestling game in the browser, in the style of early-nineties cabinets. Eight original wrestlers, a timing-meter grapple system, momentum that builds into SUPA MODE, a title ladder, exhibition and two-player versus, with TV-style entrances, spoken commentary and instant replay.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="css/fonts.css">
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+</head>
+<body>
+<canvas id="gl" aria-label="Supa Pro Wrestling game view"></canvas>
+<div id="ui">
+  <div id="hud" hidden></div>
+  <div id="over"></div>
+  <div id="screen"></div>
+  <div id="cap" hidden><b></b><span></span></div>
+  <div id="bug" hidden><i></i><em>LIVE</em></div>
+  <div id="wipe"><i></i><i></i><i></i><i></i><b>SPW</b></div>
+</div>
+<div id="boot">
+  <h1><small>SUPA</small><big>PRO</big><span>WRESTLING</span></h1>
+  <p id="bootmsg">Setting up the ring</p>
+  <div class="bar"><i id="bootbar"></i></div>
+</div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

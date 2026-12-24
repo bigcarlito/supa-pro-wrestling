@@ -1,0 +1,27 @@
+// Mixer: effects, looping crowd beds that follow the hype, music, and commentary voices.
+const FX = 'bell1 bell3 slam1 slam2 slam3 punch1 punch2 punch3 chop whoosh1 whoosh2 rope grab count pyro supa ui_move ui_ok ui_back good perfect bad tier tick pop ooh boo one two three hey crowd0 crowd1'.split(' ');
+export class Audio {
+  constructor() { this.buf = {}; this.vol = { music: .55, sfx: .9, voice: 1 }; this.ready = false; this.want = null; this.crowdV = 0; this.vq = {}; }
+  async preload() { this.raw = {}; await Promise.all(FX.map(async (n) => { try { this.raw[n] = await (await fetch(`audio/${n}.mp3`)).arrayBuffer(); } catch {} })); try { const [i, b] = await Promise.all([fetch('audio/voices.json').then((r) => r.json()), fetch('audio/voices.mp3').then((r) => r.arrayBuffer())]); this.vi = i; this.vb = b; } catch { this.vi = {}; } if (this.ctx) this.decode(); }
+  /** Browsers only allow sound after a press, so this runs from the first input. */
+  unlock() {
+    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; } const C = window.AudioContext || window.webkitAudioContext; if (!C) return; let c; try { c = this.ctx = new C(); } catch { return; }
+    const g = (v, to) => { const n = c.createGain(); n.gain.value = v; n.connect(to); return n; }; const comp = c.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 5; comp.attack.value = .004; comp.release.value = .18; comp.connect(c.destination); this.master = g(.9, comp); this.sfx = g(this.vol.sfx, this.master); this.musicBus = g(this.vol.music, this.master); this.duck = g(1, this.musicBus); this.voiceBus = g(this.vol.voice * 1.15, this.master); this.crowdBus = g(this.vol.sfx, this.master); this.decode();
+  }
+  decode() { if (!this.raw) return; for (const n in this.raw) { const r = this.raw[n]; if (!r || this.buf[n]) continue; this.raw[n] = null; this.ctx.decodeAudioData(r.slice(0), (b) => { this.buf[n] = b; if (n.startsWith('crowd')) this.bed(n); }, () => {}); } if (this.want) this.music(...this.want); }
+  setVol(k, v) { this.vol[k] = v; if (!this.ctx) return; const t = this.ctx.currentTime; ({ music: this.musicBus, sfx: this.sfx, voice: this.voiceBus })[k].gain.setTargetAtTime(k === 'voice' ? v * 1.15 : v, t, .05); if (k === 'sfx') this.crowdBus.gain.setTargetAtTime(v, t, .05); }
+  bed(n) { const s = this.ctx.createBufferSource(), g = this.ctx.createGain(); s.buffer = this.buf[n]; s.loop = true; s.loopStart = .05; s.loopEnd = s.buffer.duration - .06; g.gain.value = 0; s.connect(g).connect(this.crowdBus); s.start(); (this.beds ||= {})[n] = g; }
+  /** hype 0..1 crossfades murmur into a full roar. */
+  crowd(on, hype) { if (!this.beds) return; const t = this.ctx.currentTime, a = this.beds.crowd0, b = this.beds.crowd1; a?.gain.setTargetAtTime(on ? .30 : 0, t, .4); b?.gain.setTargetAtTime(on ? Math.pow(Math.max(0, hype - .12), 1.3) * .62 : 0, t, .22); }
+  play(n, { v = 1, rate = 1, pan = 0, delay = 0, vary = .06 } = {}) { const b = this.buf[n]; if (!b || !this.ctx) return; const c = this.ctx, s = c.createBufferSource(), g = c.createGain(); s.buffer = b; s.playbackRate.value = rate * (1 + (Math.random() - .5) * 2 * vary); g.gain.value = v; let o = s.connect(g); if (pan && c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan)); o = o.connect(p); } o.connect(this.sfx); s.start(c.currentTime + delay); }
+  async music(name, { loop = true, v = 1, fade = .5 } = {}) {
+    this.want = [name, { loop, v, fade }]; if (!this.ctx) return; const c = this.ctx, t = c.currentTime; if (this.cur?.name === name) return; const old = this.cur; this.cur = { name }; if (old?.g) { old.g.gain.cancelScheduledValues(t); old.g.gain.setTargetAtTime(0, t, fade / 3); old.s.stop(t + fade * 2); } if (!name) return;
+    const k = 'music_' + name; if (!this.buf[k]) { try { const r = await (await fetch(`audio/${k}.mp3`)).arrayBuffer(); this.buf[k] = await c.decodeAudioData(r); } catch { return; } } if (this.cur.name !== name || this.cur.s) return; const s = c.createBufferSource(), g = c.createGain(); s.buffer = this.buf[k]; s.loop = loop; if (loop) { s.loopStart = .045; const bar = LOOP[name]; s.loopEnd = bar ? Math.min(s.buffer.duration, s.loopStart + bar) : s.buffer.duration - .03; } g.gain.setValueAtTime(0, c.currentTime); g.gain.linearRampToValueAtTime(v, c.currentTime + .06); s.connect(g).connect(this.duck); s.start(0, loop ? .045 : 0); Object.assign(this.cur, { s, g });
+  }
+  /** Speak a line; resolves its length in seconds (0 if voices are unavailable). */
+  async say(key, { v = 1 } = {}) { const e = this.vi?.[key]; if (!e || !this.ctx || this.vol.voice <= 0) return 0; const c = this.ctx; let b = this.vq[key]; if (!b) { try { b = await c.decodeAudioData(this.vb.slice(e[0], e[0] + e[1])); this.vq[key] = b; } catch { return 0; } } const s = c.createBufferSource(), g = c.createGain(); s.buffer = b; g.gain.value = v; s.connect(g).connect(this.voiceBus); s.start(); this.voice = s; const t = c.currentTime; this.duck.gain.cancelScheduledValues(t); this.duck.gain.setTargetAtTime(.38, t, .06); this.duck.gain.setTargetAtTime(1, t + b.duration, .3); return b.duration; }
+  hush() { try { this.voice?.stop(); } catch {} this.voice = null; }
+  len(key) { return this.vi?.[key]?.[2] || 0; }
+}
+const bars = (bpm, n) => n * 240 / bpm;
+const LOOP = { title: bars(132, 16), select: bars(112, 8), steele: bars(126, 8), voltage: bars(160, 8), graves: bars(72, 4), kodiak: bars(92, 6), gideon: bars(114, 8), cometa: bars(150, 8), arashi: bars(138, 8), val: bars(120, 8) };

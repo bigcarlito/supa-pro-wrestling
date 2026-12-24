@@ -60,13 +60,13 @@ export function scorePress({ grade, x, center, half, edge = 0, tech = 5, initiat
 export function resolveLockup(a, b) { const x = a?.hit ? a.total : 0, y = b?.hit ? b.total : 0; if (!x && !y) return -1; if (x === y) return a.dist <= b.dist ? 0 : 1; return x > y ? 0 : 1; }
 
 // ------------------------------------------------------------------ damage and pins
-export const DMG = { jab: 2.0, heavyStrike: 4.5, stomp: 2.4, ground: 5, running: 6, dive: 13, light: 6.5, heavy: 12, finisher: 25, backdrop: 9, counter: 7, crash: 6 };
+export const DMG = { jab: 1.8, heavyStrike: 4, stomp: 2.1, ground: 4.4, running: 5.4, dive: 12, light: 5.6, heavy: 10.4, finisher: 25, backdrop: 8, counter: 6, crash: 6 };
 export function damage(kind, att, def, boost = 1, scale = 1) { return DMG[kind] * scale * (0.82 + att.power * 0.035) * (1.14 - def.stamina * 0.024) * boost; }
 export const COUNT_TIME = 1.0;
 /** Half-width of the kick-out zone. Healthy wrestlers pop out; after a finisher it is a sliver. */
 export function kickoutHalf({ hp, count, after = 'none', edge = 0, falls = 0 }) {
   const big = after === 'finisher' ? 0.36 : after === 'heavy' || after === 'dive' ? 0.74 : 1;
-  return clamp((0.045 + 0.36 * Math.pow(clamp(hp / 100), 0.85) + edge * 0.0015) * big * (1 - count * 0.06) * Math.pow(0.93, falls), 0.016, 0.42);
+  return clamp((0.060 + 0.35 * Math.pow(clamp(hp / 100), 0.85) + edge * 0.0015) * big * (1 - count * 0.06) * Math.pow(0.93, falls), 0.016, 0.42);
 }
 export const gauss = (r = Math.random) => Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(6.28318 * r());
 /** TV-style star rating from how good the match was. */

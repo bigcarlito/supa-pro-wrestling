@@ -91,6 +91,16 @@ export function buildBelt() {
   g.traverse((o) => { if (o.isMesh) o.castShadow = true; }); return g;
 }
 
+/** The belt laid open, for holding overhead. */
+export function buildOpenBelt() {
+  const g = new THREE.Group(), strap = toon({ color: '#c2202e', ao: false, spec: .3, shade: [.4, .1, .2] }), gold = toon({ color: '#ffc93a', ao: false, spec: .9, shade: [.45, .28, .18] }), red = toon({ color: '#d81e2c', ao: false, spec: .6 });
+  const add = (geo, m, x, y, z, rx = 0, rz = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx, 0, rz); g.add(o); o.add(new THREE.Mesh(geo, inkMaterial(0x0a0610, 1))); return o; }, disc = (r, h) => new THREE.CylinderGeometry(r, r * 1.05, h, 32);
+  for (const s of [1, -1]) { add(new THREE.BoxGeometry(.20, .088, .012), strap, s * .10, -.004, 0, 0, -s * .10); add(new THREE.BoxGeometry(.20, .082, .012), strap, s * .285, -.046, -.004, 0, -s * .36); add(disc(.045, .016), gold, s * .185, -.018, .014, Math.PI / 2); add(disc(.036, .016), gold, s * .30, -.056, .010, Math.PI / 2); }
+  add(disc(.105, .022), gold, 0, 0, .014, Math.PI / 2); add(disc(.074, .03), red, 0, 0, .016, Math.PI / 2);
+  const sh = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? .026 : .062; i ? sh.lineTo(Math.cos(a) * r, Math.sin(a) * r) : sh.moveTo(Math.cos(a) * r, Math.sin(a) * r); }
+  const star = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: .012, bevelEnabled: false }), gold); star.position.z = .030; g.add(star); return g;
+}
+
 export class Wrestler {
   constructor(def, { ink = true } = {}) {
     this.def = def; const L = def.look, a = assetsFor(def); this.scale = def.scale; this.assets = a; this.mats = [];

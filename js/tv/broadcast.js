@@ -1,0 +1,63 @@
+// Turns match events into sound, particles, camera cuts, graphics and commentary.
+import { MOVE_NAMES } from '../game/match.js';
+const R = (n) => 1 + ((Math.random() * n) | 0);
+export class Broadcast {
+  constructor(app, { demo = false, human = [true, false] } = {}) { this.app = app; this.demo = demo; this.human = human; this.best = [null, null]; this.aura = 0; }
+  rumble(i, a, ms) { if (!this.human[i] || this.app.input.device[i] !== 'gamepad') return; const g = [...(navigator.getGamepads?.() || [])].filter(Boolean)[this.app.input.two && i ? 1 : 0]; g?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: a, weakMagnitude: a * .6 }).catch?.(() => {}); }
+  pan(x) { return Math.max(-.6, Math.min(.6, x / 4)); }
+  /** Impact on the mat. */
+  slam(x, z, p, main = true) { const { fx, arena, audio, director, tape } = this.app; arena.impact(x, z, p); fx.dust(x, z, p); if (main && p > .75) fx.shock(x, z, p); director.shake(.30 + p * .34); if (!this.demo) audio.play('slam' + (p > 1.15 ? 3 : p > .8 ? 2 : 1), { v: Math.min(1.1, .5 + p * .45), pan: this.pan(x) }); tape.mark({ k: 'slam', x, z, p }); }
+  on(t, e) {
+    const { app, demo } = this, { fx, arena, audio, director, hud, com, tape, post, match: m } = app, sfx = (n, o) => demo || audio.play(n, o), say = (...a) => (demo ? 0 : com.say(...a));
+    switch (t) {
+      case 'bell': sfx('bell1'); say('bell', 6, { force: true }); arena.roar(.9); break;
+      case 'hit': {
+        const { f, by, d, kind, big, pos } = e, power = Math.min(1.5, d / 8); fx.burst(pos, .45 + power * .75, big ? .2 : .15); fx.sweat(pos, 5 + power * 12, 1 + power * .5); arena.roar(Math.min(1, .28 + d / 22)); tape.mark({ k: 'hit', pos: { ...pos, x: pos.x, y: pos.y, z: pos.z }, p: power }); if (!demo) { hud.dmg(pos, d, d >= 8); this.rumble(f.idx, Math.min(1, .25 + d / 16), 90 + d * 14); }
+        if (['jab', 'heavyStrike', 'running', 'dive', 'light', 'heavy', 'finisher', 'stomp', 'ground'].includes(kind)) sfx(kind === 'heavyStrike' ? 'chop' : 'punch' + R(3), { v: kind === 'jab' ? .75 : .95, pan: this.pan(pos.x) }); director.shake(kind === 'jab' ? .12 : .16 + power * .3); post.punch = Math.max(post.punch, power * .8);
+        if (d >= 8) sfx('ooh', { v: .35 + power * .3, vary: .1 });
+        if (e.broken >= 18) say('broken', 4, { chance: .7 }); else if (by && by.mom.streak > 22 && by.mom.streak - d <= 22) say('streak', 4); else if (kind === 'heavyStrike') say('strike', 2, { chance: .3 }); else if (kind === 'running') say('running', 4, { chance: .75 }); if (f.hp < 25 && f.hp + d >= 25) com.then('low', 3, 1.4); break;
+      }
+      case 'supa': sfx('supa'); sfx('pop', { delay: .15 }); fx.sparks(e.f.x, .1, e.f.z, 60, e.f.def.color, 6, 5); fx.shock(e.f.x, e.f.z, 2); if (!demo) hud.callout('SUPA MODE!', { sub: `${e.f.def.short}'S FINISHER IS READY`, color: '#ffc61a', life: 1.8 }); post.punch = .9; say('supa', 7); break;
+      case 'supaEnd': sfx('bad', { v: .4 }); break;
+      case 'slam': this.slam(e.x, e.z, e.p, e.main); if (e.main && e.M.finisher) { fx.sparks(e.x, .1, e.z, 90, e.M.a.def.color, 7, 6); post.punch = 1.1; } break;
+      case 'thud': this.slam(e.x, e.z, e.p * .9); break;
+      case 'finisher': sfx('pop', { v: 1 }); arena.roar(1); com.then('finisher', 8, 1.1); break;
+      case 'move': {
+        const M = e; if (M.id === 'shove') { director.set({ k: 'hard' }, false); break; } const heavy = M.grade === 'heavy' || M.finisher, bg = M.id === 'whip';
+        if (!bg) { director.set({ k: 'move', M, style: M.finisher ? 'orbit' : M.clip.cam || 'side' }, heavy); if (!demo) hud.banner(M.a, M.name, M.finisher, M.finisher ? 'FINISHER!' : null); } else director.set({ k: 'hard' }, false);
+        if (M.finisher) { sfx('supa', { v: .6, rate: 1.2 }); say('fin_' + M.a.def.id, 9, { force: true }); } else if (!(M.grade === 'counter' || M.id === 'backdrop')) say('mv_' + M.id, 4, { chance: heavy ? .9 : .55 });
+        this.from = tape.t - .35; break;
+      }
+      case 'moveEnd': { const M = e; director.set({ k: 'hard' }, false); if (M.id === 'shove' || M.id === 'whip') break; this.keep(M.a.idx, M.finisher ? 3 : M.grade === 'heavy' ? 2 : 1, this.from, tape.t + .1, M.name, M.v.idx); if (!M.finisher) say(M.grade === 'heavy' ? 'heavy' : 'light', 3, { chance: M.grade === 'heavy' ? .75 : .35 }); break; }
+      case 'miss': case 'whiff': sfx('whoosh1', { v: .4 }); break;
+      case 'swing': sfx('whoosh1', { v: e.heavy ? .4 : .22, rate: e.heavy ? .85 : 1.15 }); break;
+      case 'crash': sfx('ooh', { v: .9 }); if (!demo) hud.callout('NOBODY HOME!', { side: e.f.idx ? 'r' : 'l', small: true, color: '#ff8a8a' }); say('crash', 6); break;
+      case 'reversal': sfx('perfect', { v: .8 }); sfx('pop', { v: .8 }); if (!demo) hud.callout('REVERSAL!', { sub: e.name, color: '#7fd0ff', side: e.f.idx ? 'r' : 'l', small: true }); say('reversal', 6); break;
+      case 'knockoff': sfx('pop'); if (!demo) hud.callout('KNOCKED DOWN!', { small: true, side: e.f.idx ? 'r' : 'l' }); say('crash', 6); break;
+      case 'rope': sfx('rope', { v: .7, pan: this.pan(e.f.x) }); break;
+      case 'lockup': sfx('grab'); director.set({ k: 'lock' }, false); if (!demo) { hud.lockStart(m.lock); say('lockup', 2, { chance: .3 }); } break;
+      case 'sweep': sfx('tick', { v: .5 }); break;
+      case 'press': if (!demo) { hud.lockPress(e.f, e.r); if (this.human[e.f.idx]) sfx(e.r.perfect ? 'perfect' : e.r.hit ? 'good' : 'bad', { v: .8, vary: 0 }); else sfx('tick', { v: .7, rate: 1.4 }); } break;
+      case 'denied': if (this.human[e.f.idx]) sfx('bad', { v: .35 }); break;
+      case 'resolve': { if (demo) break; const n = hud.meter; if (n) { hud.meter = null; hud.temps = hud.temps.filter((q) => q.node !== n); hud.temps.push({ node: n, t: .38 }); } hud.score(e.press, e.w); if (e.w < 0) { hud.callout('STALEMATE!', { small: true, life: .9 }); say('stalemate', 3, { chance: .7 }); } else if (e.press[e.w].perfect) { hud.callout('PERFECT!', { small: true, color: '#ffe27a', side: e.w ? 'r' : 'l', life: .9 }); fx.sparks(m.f[e.w].x, 1.2, m.f[e.w].z, 24, '#ffe27a', 3, 4); say('perfect', 5, { chance: .8 }); } break; }
+      case 'groggy': sfx('ooh', { v: .4 }); say('groggy', 3, { chance: .6 }); break;
+      case 'secondWind': sfx('supa', { v: .5, rate: .9 }); sfx('pop'); if (!demo) hud.callout('SECOND WIND!', { small: true, color: '#9dff6a', side: e.f.idx ? 'r' : 'l' }); say('wind', 7); break;
+      case 'taunt': sfx(e.f.def.align === 'villain' ? 'boo' : 'pop', { v: .8 }); say('taunt', 3, { chance: .7 }); break;
+      case 'climb': say('climb', 5); break;
+      case 'perch': sfx('ooh', { v: .6 }); break;
+      case 'dive': { const o = e.f.o; sfx('whoosh2'); arena.hype = 1; arena.flashRate = 40; this.flash = .8; director.set({ k: 'dive', f: e.f, x0: o.x0, z0: o.z0, tx: o.tx, tz: o.tz }); this.dive = { from: tape.t - .8, at: tape.t + 1.7, f: e.f, name: e.name }; if (!demo) hud.banner(e.f, e.name, false); com.then('dive', 5, .55); break; }
+      case 'pin': director.set({ k: 'pin', P: e }); if (!demo) { hud.pinStart(e); say('pin', 5, { chance: .8 }); } this.pinT = tape.t - .3; break;
+      case 'kickPress': if (!demo) { hud.pinPress(e.P, e.ok); if (this.human[e.P.v.idx]) sfx(e.ok ? 'perfect' : 'bad', { v: .7, vary: 0 }); } break;
+      case 'count': sfx('count'); director.shake(.18); if (demo) break; hud.count(e.n === 3 ? '3!' : e.n); audio.say(`count${e.n}_0`, { v: 1.1 }); sfx(['one', 'two', 'three'][e.n - 1], { v: .7, vary: .02 }); arena.roar(.35 + e.n * .22); break;
+      case 'kickout': { if (demo) { director.set({ k: 'hard' }, false); break; } const P = e.P, n = hud.pinEl; if (n) { hud.pinEl = null; hud.temps = hud.temps.filter((q) => q.node !== n); hud.temps.push({ node: n, t: .4 }); } if (e.n >= 1) hud.callout('KICK OUT!', { small: e.n < 2, color: '#9dff6a', life: 1 }); sfx(e.n >= 2 ? 'pop' : 'ooh', { v: e.n >= 2 ? 1 : .5 }); say(e.n >= 2 ? 'kick2' : 'kick1', 7, { chance: e.n ? 1 : .5 }); this.back = .55; void P; break; }
+      case 'three': { if (demo) break; hud.pinEnd(); hud.callout('PINFALL!', { sub: `${e.w.def.name} WINS`, color: '#ffc61a', life: 2 }); sfx('bell3', { delay: .25, vary: 0 }); sfx('pop'); arena.roar(1); com.then('three', 9, .7, { force: true }); this.keep(e.w.idx, this.best[e.w.idx] ? 0 : 1, this.pinT, tape.t, 'THE PINFALL', e.P.v.idx); break; }
+    }
+  }
+  keep(i, p, from, to, name, vic) { if (this.best[i] && p < this.best[i].p) return; this.app.tape.save(from, to, { name, by: i, vic }); this.best[i] = { p, clip: this.app.tape.clip }; }
+  update(dt) {
+    const { app } = this, m = app.match; if (this.flash > 0 && (this.flash -= dt) <= 0) app.arena.flashRate = 1; if (this.back > 0 && (this.back -= dt) <= 0 && !m.move && !m.lock) app.director.set({ k: 'hard' });
+    if (this.dive && app.tape.t > this.dive.at) { const d = this.dive; this.dive = null; if (!m.move && !m.lock && !m.pin) app.director.set({ k: 'hard' }, false); if (d.f.opp.sinceHit < 2.2) this.keep(d.f.idx, 2, d.from, app.tape.t, d.name, d.f.opp.idx); }
+    for (const f of m.f) if (f.mom.supa > 0 && f.w.root.visible && Math.random() < dt * 34) app.fx.aura(f.w.boneWorld('chest'), Math.random() < .5 ? f.def.color : '#ffd23e');
+    if (m.phase === 'live') app.arena.hypeTarget = .22 + Math.max(...m.f.map((f) => (f.mom.supa > 0 ? .5 : f.mom.tier * .1))) + (1 - Math.min(m.f[0].hp, m.f[1].hp) / 100) * .25; void MOVE_NAMES;
+  }
+}

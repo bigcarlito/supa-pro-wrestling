@@ -46,3 +46,10 @@ Object.assign(window.lab, {
     const c = new THREE.PerspectiveCamera(fov, w / h, .1, 90); c.position.set(...cp); c.lookAt(...look); post.render(s, c, .016); return r.info.render;
   },
 });
+import { Match } from '../js/game/match.js';
+window.lab.sim = (a, b, lv = .5, seed = 1, max = 600, log = false) => {
+  let s = seed * 7919 + 13; const R = Math.random; Math.random = () => { s = (s * 1664525 + 1013904223) % 4294967296; return s / 4294967296; };
+  const sc = new THREE.Scene(), ar = { pushRope() {}, roar() {}, impact() {} }, ev = {}, out = []; const m = new Match({ scene: sc, arena: ar, defs: [byId[a], byId[b]], ctrl: ['cpu', 'cpu'], level: lv, emit(t, d) { ev[t] = (ev[t] || 0) + 1; if (log && !['swing', 'thud', 'sweep', 'press'].includes(t)) out.push(m.clock.toFixed(1) + ' ' + t + ' ' + (d.name || d.n || '') + (d.f ? d.f.def.id : '') + ' ' + m.f.map((f) => f.hp.toFixed(0) + '/' + f.mom.v.toFixed(0) + (f.mom.supa > 0 ? '*' : '')).join(' ')); } });
+  m.f.forEach((f) => { f.w.secondary = () => {}; }); m.ref.w.secondary = () => {}; m.start(); let i = 0, stuck = 0, last = ''; const states = {}; for (; i < max * 60 && m.phase !== 'over'; i++) { m.update(1 / 60); const k = m.f.map((f) => f.st).join(); states[m.f[0].st] = (states[m.f[0].st] || 0) + 1; if (k === last) stuck++; else stuck = 0; last = k; if (stuck > 900) { out.push('STUCK ' + k); break; } for (const f of m.f) if (!isFinite(f.x + f.z + f.hp)) { out.push('NaN ' + k); i = 1e9; break; } }
+  Math.random = R; m.dispose(); return { t: +m.clock.toFixed(0), w: m.winner?.def.id, hp: m.f.map((f) => +f.hp.toFixed(0)), ev, stats: m.stats, dmg: m.f.map((f) => +f.tally.damage.toFixed(0)), out, st: log ? states : undefined };
+};
