@@ -18,7 +18,7 @@ Then open <http://localhost:5173>. There is nothing to install and no build step
 | Grapple | L | H | L | A / Cross |
 | Run | O or Shift | R | O | RB or RT |
 | Star | I | T | I | B / Circle |
-| Block | Space | Space | U | LB or LT |
+| Block | H | Space | U | LB or LT |
 | Pause | Esc or P | Esc or P | Esc or P | Start |
 
 Punch, kick, grapple, a click or a tap skips an entrance, promo or replay.
