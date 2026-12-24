@@ -19,6 +19,8 @@ Then open <http://localhost:5173>. There is nothing to install and no build step
 | Star | I | T | I | Y / Triangle |
 | Pause | Esc or P | Esc or P | Esc or P | Start |
 
+Any button, click or tap skips an entrance, promo or replay.
+
 Star does whatever fits the moment: pin a downed opponent, climb when you are in a corner, taunt anywhere else, and hit your finisher from a lock-up in SUPA MODE. Phones and tablets get an on-screen stick and buttons.
 
 ## How a match works

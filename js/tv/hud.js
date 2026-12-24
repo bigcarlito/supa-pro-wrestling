@@ -62,7 +62,7 @@ export class Hud {
   lower(def, sub) { this.lowerOff(true); this.low = this.add(el(`<div class="lower" style="--c:${def.color};--c2:${def.color2}"><b class="ink">${def.name || def.title}</b><br><span>${sub}</span></div>`)); }
   lowerOff(now) { if (!this.low) return; const n = this.low; this.low = null; if (now) return n.remove(); n.classList.add('gone'); this.temps.push({ node: n, t: .3 }); }
   tag(t, blink) { this.tagEl?.remove(); this.tagEl = t ? this.add(el(`<div class="tag ${blink ? 'blink' : ''}">${t}</div>`)) : null; }
-  skip(on) { this.skipEl?.remove(); this.skipEl = on ? this.add(el(`<div class="skip ink"><kbd>${this.app.input.labels(0).grapple}</kbd>SKIP</div>`)) : null; }
+  skip(on) { this.skipEl?.remove(); this.skipEl = on ? this.add(el(`<div class="skip ink"><kbd>${this.app.input.device[0] === 'touch' ? 'TAP' : this.app.input.labels(0).grapple}</kbd>SKIP</div>`)) : null; }
   letter(on) { document.documentElement.classList.toggle('letter', on); }
   caption(who, text, t) { const col = { buck: '#ffc61a', mouth: '#ff7ac0', ring: '#7fd0ff', ref: '#ffffff' }[who]; this.cap.firstChild.textContent = SPEAKERS[who] || this.app.byId[who]?.name || ''; this.cap.firstChild.style.setProperty('--k', col || this.app.byId[who]?.color || '#fff'); this.cap.lastChild.textContent = text; this.cap.hidden = false; document.documentElement.classList.add('has-cap'); this.capT = t; }
   uncaption() { this.cap.hidden = true; this.capT = 0; document.documentElement.classList.remove('has-cap'); }
