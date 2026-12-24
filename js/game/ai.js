@@ -17,15 +17,16 @@ export class Brain {
     }
     if (f.st !== 'strike') this.ender = null;
     if (f.st === 'guard') { if (['strike', 'runstrike'].includes(o.st) && !o.o.done && Math.random() < lv) this.hold = Math.max(this.hold, .22); p.guard = this.hold > 0 ? 1 : 0; if (o.st === 'grab' && Math.random() < lv * .4) press('strike'); if (o.st === 'groggy') p.guard = 0; return p; }
-    if (f.st === 'run') { if (f.o.whip) return p; if (d < 1.55 && f.facing(o, .8) && !DOWNED.has(o.st)) press('strike'); else if (DOWNED.has(o.st) && d < 1.4) press('run'); return p; }
+    if (f.st === 'run') { if (f.o.whip) return p; if (d < 1.55 && f.facing(o, .8) && !DOWNED.has(o.st)) hit(); else if (DOWNED.has(o.st) && d < 1.4) press('run'); return p; }
     if (f.st !== 'idle') return p;
     // defence: catch strikes and charging opponents
     if (!this.guard && ['strike', 'runstrike'].includes(o.st) && !o.o.done && d < 1.9) {
       this.guard = 1; const r = Math.random(), c = .03 + lv * .16, b = c + .06 + lv * .34 * Math.min(1, f.guardV / 60), s = b + lv * .10; if (r < c) { press('grapple'); return p; }
       if (r < b) { this.hold = .30 + Math.random() * .35; p.guard = p.guardHit = 1; return p; } if (r < s) { const a = f.angTo(o) + Math.PI / 2 * this.strafe; p.x = Math.sin(a); p.z = Math.cos(a); p.guard = p.guardHit = 1; return p; }
     }
+    if (o.st === 'grab' && !this.gg && d < 2) { this.gg = 1; if (Math.random() < .1 + lv * .5) { if (o.o.whip && Math.random() < .6) { this.hold = .3; p.guard = p.guardHit = 1; } else press('strike'); return p; } } if (o.st !== 'grab') this.gg = 0;
     if (!['strike', 'runstrike'].includes(o.st)) this.guard = 0;
-    if ((o.st === 'run' || o.st === 'whip') && d < 1.35 && o.facing(f, .7) && !this.rg) { this.rg = 1; if (Math.random() < .15 + lv * .6) { press('grapple'); return p; } } if (o.st === 'whip' && this.rg && o.o.bounces >= 1 && d < 1.7 && o.facing(f, .8) && !this.wh) { this.wh = 1; if (Math.random() < .5 + lv * .4) { press('strike'); return p; } } if (o.st === 'whip' && o.o.bounces < 1) return p; if (o.st !== 'run' && o.st !== 'whip') this.rg = this.wh = 0;
+    if ((o.st === 'run' || o.st === 'whip') && d < 1.35 && o.facing(f, .7) && !this.rg) { this.rg = 1; if (Math.random() < .15 + lv * .6) { press('grapple'); return p; } } if (o.st === 'whip' && this.rg && o.o.bounces >= 1 && d < 1.7 && o.facing(f, .8) && !this.wh) { this.wh = 1; if (Math.random() < .5 + lv * .4) { press('strike'); return p; } } if (o.st === 'whip') { if (this.wb !== o.o.bounces) { this.wb = o.o.bounces; this.wh = this.rg = 0; } return p; } if (o.st !== 'run' && o.st !== 'whip') this.rg = this.wh = 0;
     if (o.st === 'perch' || o.st === 'climb') { this.go(p, o, d, 1.3); if (d < 1.8 && Math.random() < dt * (1 + lv * 5)) press('strike'); return p; }
     const c = DOWNED.has(o.st) ? o.chest : o, dd = Math.hypot(c.x - f.x, c.z - f.z);
     if (o.st === 'down') {
@@ -41,7 +42,7 @@ export class Brain {
     if (d > 3.1 && this.wait < 0 && Math.random() < dt * (.5 + f.stats.speed * .12)) { press('run'); p.x = Math.sin(f.angTo(o)); p.z = Math.cos(f.angTo(o)); this.wait = 1; return p; }
     if (d > 2.6 && f.mom.v > 55 && !hot && Math.random() < dt * .8) { press('special'); return p; }
     if (d > 1.12) { this.go(p, o, d, 1.0); const s = this.strafe * .35; const a = f.angTo(o); p.x += Math.cos(a) * s; p.z -= Math.sin(a) * s; if (Math.random() < dt * .5) this.strafe *= -1; }
-    if (d < 1.3 && this.wait < 0) { const wantG = hot ? .92 : o.st === 'groggy' ? .9 : o.st === 'grab' ? .1 : o.st === 'guard' ? .4 + lv * .45 : .27 + (f.stats.tech - 5) * .02 + (f.stats.power - 6) * .015; if (Math.random() < wantG) press('grapple'); else { hit(); if (Math.random() < .07 + lv * .08) { const a = f.angTo(o) + Math.PI; p.x = Math.sin(a); p.z = Math.cos(a); } } this.wait = .10 + (1 - lv) * .6 * Math.random() + (o.st === 'groggy' ? 0 : .06); }
+    if (d < 1.3 && this.wait < 0) { const wantG = hot ? .92 : o.st === 'groggy' ? .9 : o.st === 'grab' ? .1 : o.st === 'guard' ? .4 + lv * .45 : .27 + (f.stats.tech - 5) * .02 + (f.stats.power - 6) * .015; if (Math.random() < wantG) press('grapple'); else { hit(); if (Math.random() < .12 + lv * .10) { const a = f.angTo(o) + Math.PI; p.x = Math.sin(a); p.z = Math.cos(a); } } this.wait = .10 + (1 - lv) * .6 * Math.random() + (o.st === 'groggy' ? 0 : .06); }
     return p;
   }
   go(p, t, d, stop) { if (d < stop) return; const a = Math.atan2(t.x - this.f.x, t.z - this.f.z); p.x = Math.sin(a); p.z = Math.cos(a); }

@@ -39,9 +39,11 @@ Hold a direction to switch between three quick and three power moves. Hold a dir
 
 **Momentum.** Damage you deal without taking any snowballs the meter through Warmed Up, Rolling and On Fire. Each tier makes you faster, hits harder and widens your zones. Getting hit wipes most of it, and it drains if you stall. A full meter lights SUPA MODE: 13 seconds, best boosts, finisher unlocked, your theme music on the speakers.
 
-**Strikes.** Punches and kicks chain in any mix: three quick hits, then a big one that sends them flying. Hold away for a strong strike at any time: an uppercut that launches them, or a leg sweep. Hold sideways on the fourth kick for a gut kick. A launched opponent can be hit again before they land. Presses are remembered for a moment, so early ones still count, and grapple works straight out of a combo.
+**Strikes.** Punches and kicks chain in any mix: three quick hits, then a big one that sends them flying. Hold away and kick for a leg sweep, or away and punch in the middle of a combo for an uppercut that launches them. Hold sideways on the fourth kick for a gut kick. A launched opponent can be hit again before they land. Presses are remembered for a moment, so early ones still count, and grapple works straight out of a combo.
 
 **Defence.** Strikes beat grabs, grabs beat blocks, blocks beat strikes. A block takes a sliver of damage and wears down a guard meter; an empty meter means a broken guard. A block raised in the last sixth of a second is a parry and stuns the attacker. Hitting back right after a block does half as much damage again. A dodge avoids everything for a moment. Grapple just before a strike lands still catches it, and grapple as someone charges is a back body drop.
+
+**The ropes.** Hold away and punch to reach for a throw. It sends them wherever you are holding, and they can't stop until they have bounced off both sides. A block shrugs it off and a quick strike beats it. At a run, punch and kick are different attacks: punches drive them back, kicks send them higher.
 
 **Corners.** Whip someone into the buckles and they hang there. Work them over with strikes, or run and strike for a splash.
 

@@ -75,14 +75,17 @@ export function blockHit({ kind, guard, since }) {
 export function comboEnder(rel) { if (rel == null) return 'big'; const a = Math.abs(rel); return a > 2.2 ? 'sweep' : a > .8 ? 'gutkick' : 'big'; }
 const PUNCHES = ['jabR', 'jabL', 'hookR'], KICKS = ['kickR', 'kickL', 'kickR'], BIG_KICKS = ['superkick', 'spinkick'];
 export const STRING = 3; // quick hits before the big one
-/** Which strike a button throws. `button` is 1 for punch and 2 for kick, `n` how many hits the combo already has, `rel` the held direction from the opponent. */
-export function pickStrike({ button, n, rel, signature }) {
+/** Which strike a button throws. `button` is 1 for punch and 2 for kick, `n` how many hits the combo already has, `rel` the held direction from the opponent, `chained` whether it flows out of another strike. Back and punch reaches for a throw into the ropes, or uppercuts mid-combo. */
+export function pickStrike({ button, n, rel, signature, chained = false }) {
   const dir = comboEnder(rel), kick = button === 2;
-  if (dir === 'sweep') return kick ? { id: 'sweep', kind: 'sweep', strong: true } : { id: 'uppercut', kind: 'uppercut', strong: true };
+  if (dir === 'sweep') return kick ? { id: 'sweep', kind: 'sweep', strong: true } : !chained ? { id: 'reach', kind: 'reach', strong: false } : { id: 'uppercut', kind: 'uppercut', strong: true };
   if (n < STRING) return { id: (kick ? KICKS : PUNCHES)[n], kind: kick ? 'kick' : 'jab', strong: false };
   if (kick && dir === 'gutkick') return { id: 'gutkick', kind: 'gutkick', strong: true };
   return { id: BIG_KICKS.includes(signature) === kick ? signature : kick ? 'roundhouse' : 'haymaker', kind: 'heavyStrike', strong: true };
 }
+const RUN_PUNCH = ['clothesline', 'shoulderblock'];
+/** Punch and kick are different attacks at a run. Everyone keeps their own signature on the button it belongs to. */
+export function pickRunStrike({ button, signature, big }) { const kick = button === 2; return RUN_PUNCH.includes(signature) !== kick ? signature : kick ? (big ? 'bigboot' : 'dropkick') : 'clothesline'; }
 /** Where an Irish whip from (x, z) along heading `a` ends up. Close to a corner it is pulled into the buckles. */
 export function aimWhip(x, z, a, edge = 2.6, pull = 1.25) {
   const s = Math.sin(a), c = Math.cos(a), t = Math.min(s ? (Math.sign(s) * edge - x) / s : 99, c ? (Math.sign(c) * edge - z) / c : 99), ex = x + s * t, ez = z + c * t, cx = Math.sign(ex) || 1, cz = Math.sign(ez) || 1;
