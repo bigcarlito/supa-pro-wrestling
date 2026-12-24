@@ -102,7 +102,7 @@ export class Rig {
     eul(b[B.neck].quaternion, hx * .4, hy * .4, hz * .4); eul(b[B.head].quaternion, hx * .6, hy * .6, hz * .6);
     for (const [cl, ar, fo, ha, i, sg] of [[5, 6, 7, 8, 15, 1], [9, 10, 11, 12, 20, -1]]) {
       const f = c[i] + n(i, 16), o = c[i + 1] + n(i + 1, 16), raise = Math.max(0, Math.max(o, Math.abs(f) * Math.min(1, Math.abs(f) / 120)) - 40) * .22;
-      eul(b[cl].quaternion, 0, sg * Math.max(-12, Math.min(16, -(f - 30) * .13)), sg * Math.min(26, raise));
+      eul(b[cl].quaternion, 0, sg * Math.max(-12, Math.min(16, -(f - 30) * .13)), sg * Math.min(32, raise));
       limb(b[ar].quaternion, f, o, c[i + 2], sg); b[ar].quaternion.premultiply(q1.copy(b[cl].quaternion).invert()); b[fo].quaternion.setFromAxisAngle(_x, -Math.max(2, c[i + 3] + n(i + 2, 14)) * D); b[ha].quaternion.setFromAxisAngle(_z, -sg * c[i + 4] * D);
     }
     for (const [th, sh, ft, i, sg] of [[13, 14, 15, 25, 1], [16, 17, 18, 30, -1]]) { limb(b[th].quaternion, c[i] + n(i, 9), c[i + 1], -c[i + 2], sg); b[sh].quaternion.setFromAxisAngle(_x, Math.max(1, c[i + 3] + n(i + 1, 12)) * D); b[ft].quaternion.setFromAxisAngle(_x, c[i + 4] * D); }

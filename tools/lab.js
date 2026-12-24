@@ -31,6 +31,12 @@ Object.assign(window.lab, { MOVES, SOLO,
     grid(cols, names.length, w, h, (n) => { const m = names[(n / cols) | 0] === 'LOCKUP' ? LOCKUP : MOVES[names[(n / cols) | 0]], d = Math.max(m.a.dur, m.v.dur), t = (n % cols) / (cols - 1) * d * .98; posePair(m, t, A, V, { x: 0, y: 0, z: 0, yaw: 0 }, .016); wa.secondary(.016); wb.secondary(.016); return c; });
     wa.root.removeFromParent(); wb.root.removeFromParent();
   },
+  /** One row per wrestler, one column per 'clip@seconds'. */
+  poses(ids, list, w = 300, h = 380, camP = [0, 1.1, 3.6], look = [0, .85, 0]) {
+    const c = cam(camP, look, 34), rigs = ids.map((id) => new Rig(W(id))), n0 = list.length;
+    grid(n0, ids.length, w, h, (n) => { const A = rigs[(n / n0) | 0], wa = A.w, [k, t] = list[n % n0].split('@'), m = SOLO[k]; for (const q of rigs) q.w.root.removeFromParent(); scene.add(wa.root); m.sample(+t || 0, A.ch); A.feetMode = m.feet; A.apply(.016); A.ground(0); for (const s of ['L', 'R']) wa.setHand(s, m.prop('h' + s, +t || 0, 'open')); wa.setFace(m.prop('face', +t || 0, 0)); wa.secondary(.016); return c; });
+    for (const q of rigs) q.w.root.removeFromParent(); return document.querySelector('canvas').toDataURL('image/png');
+  },
   solos(names, a = 'steele', cols = 8, w = 150, h = 170, camP = [3.0, 1.4, 3.2], look = [0, .95, 0]) {
     const wa = W(a), A = new Rig(wa); scene.add(wa.root); const c = cam(camP, look, 34);
     grid(cols, names.length, w, h, (n) => { const m = SOLO[names[(n / cols) | 0]], t = (n % cols) / (cols - 1) * m.dur * .999; m.sample(t, A.ch); A.feetMode = m.feet; A.apply(.016); A.ground(0); for (const s of ['L', 'R']) wa.setHand(s, m.prop('h' + s, t, 'open')); wa.setFace(m.prop('face', t, 0)); wa.secondary(.016); return c; });

@@ -1,6 +1,6 @@
 // Assembles a playable character: skinned body, swappable faces and hands, hair, gear.
 import * as THREE from 'three';
-import { BONES, B, buildSkeleton, setBind, shapeOf, reshape } from './skeleton.js';
+import { BONES, B, buildSkeleton, setBind, shapeOf, reshape, softenJoints, JointSkeleton } from './skeleton.js';
 import { sculptBody, sculptHead, sculptHand, sculptHair, sculptBeard, furMod } from './sculpt.js';
 import { paintBody, paintHead, mixHex } from './paint.js';
 import { toon, inkMaterial } from './toon.js';
@@ -19,7 +19,7 @@ function assetsFor(def) {
   if (L.fur === 1) mod = furMod([(x, y) => Math.abs(x) < .45 ? sm(.42, .39, y) * sm(.10, .14, y) : 0, (x, y, z) => { const e = z > 0 ? lineDist(x, y, -.13, 1.21, .14, 1.55) : lineDist(x, y, -.13, 1.21, .14, 1.55); return y > 1.17 && y < 1.6 ? sm(.055, .03, e) * .0 : 0; }]);
   if (L.fur === 2) mod = furMod([(x, y) => Math.abs(x) < .45 ? sm(.425, .40, y) * sm(.325, .345, y) : 0], .013);
   const shape = shapeOf(L.build), a = {
-    shape, body: reshape(sculptBody({ ...L, mod }), L.shoulder ?? 1, shape), head: sculptHead({ ...(L.head || {}), }), hair: sculptHair(L.hair.kind), beard: L.beard ? sculptBeard(L.beard.kind) : null,
+    shape, body: softenJoints(reshape(sculptBody({ ...L, mod }), L.shoulder ?? 1, shape), L.shoulder ?? 1, shape), head: sculptHead({ ...(L.head || {}), }), hair: sculptHair(L.hair.kind), beard: L.beard ? sculptBeard(L.beard.kind) : null,
     bodyTex: paintBody(L, L.shoulder ?? 1), headTex: paintHead(L),
   };
   geoCache.set(def.id, a); return a;
@@ -107,7 +107,7 @@ export class Wrestler {
     this.root = new THREE.Group(); this.root.name = def.id;
     const rig = this.rig = new THREE.Group(); rig.scale.setScalar(def.scale); this.root.add(rig);
     this.bones = buildSkeleton(L.shoulder ?? 1, a.shape); rig.add(this.bones[0]); setBind(this.bones); rig.updateMatrixWorld(true);
-    const skel = new THREE.Skeleton(this.bones);
+    const skel = new JointSkeleton(this.bones);
     const mk = (o) => { const m = toon(o); this.mats.push(m); return m; };
     const skinSpec = .20, addInk = (mesh, geo, w = 1) => { if (!ink) return; const m = new THREE.Mesh(geo, inkMaterial(0x0a0610, w)); mesh.add(m); };
     // body
