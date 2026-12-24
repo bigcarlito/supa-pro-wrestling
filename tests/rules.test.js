@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { Momentum, TIERS, SUPA_TIME, GRADES, marker, SWEEPS, scorePress, resolveLockup, zoneHalf, kickoutHalf, damage, starRating, fatigue } from '../js/game/rules.js';
+import { Momentum, TIERS, SUPA_TIME, GRADES, marker, SWEEPS, scorePress, resolveLockup, zoneHalf, kickoutHalf, damage, starRating, fatigue, blockHit, comboEnder, aimWhip, PARRY } from '../js/game/rules.js';
 const press = (o) => scorePress({ center: .5, half: zoneHalf(o.grade), ...o });
 
 test('unanswered damage snowballs momentum', () => { const a = new Momentum(), first = (a.dealt(6), a.v); a.dealt(6); assert.ok(a.v - first > first, 'second hit is worth more than the first'); assert.equal(a.streak, 12); });
@@ -22,4 +22,13 @@ test('star rating stays on the scale', () => { assert.equal(starRating({ time: 5
 
 test('long matches wear both wrestlers down, short ones are untouched', () => {
   assert.equal(fatigue(30), 1); assert.ok(fatigue(130) > 1.2); assert.ok(fatigue(999) <= 1.8);
+});
+
+test('a late block parries, an early one costs guard, too many break it', () => {
+  assert.equal(blockHit({ kind: 'jab', guard: 50, since: PARRY / 2 }).result, 'parry'); const b = blockHit({ kind: 'jab', guard: 100, since: 1 }); assert.equal(b.result, 'block'); assert.ok(b.guard < 100 && b.chip > 0 && b.chip < .3);
+  assert.ok(blockHit({ kind: 'running', guard: 100, since: 1 }).guard < b.guard, 'big hits cost more'); let g = 100, n = 0; for (; n < 20; n++) { const r = blockHit({ kind: 'heavyStrike', guard: g, since: 1 }); if (r.result === 'break') break; g = r.guard; } assert.ok(n >= 2 && n <= 3);
+});
+test('the stick picks the combo ender', () => { assert.equal(comboEnder(null), 'big'); assert.equal(comboEnder(.2), 'big'); assert.equal(comboEnder(-Math.PI), 'sweep'); assert.equal(comboEnder(Math.PI / 2), 'gutkick'); assert.equal(comboEnder(-Math.PI / 2), 'gutkick'); });
+test('whips aimed near a corner find the buckles, others hit the ropes', () => {
+  const q = aimWhip(0, 0, Math.PI / 4 + .1); assert.deepEqual(q.corner, { cx: 1, cz: 1 }); assert.ok(Math.abs(q.a - Math.PI / 4) < 1e-6); assert.equal(aimWhip(0, 0, 0).corner, null); assert.equal(aimWhip(0, 0, Math.PI / 2).corner, null); assert.deepEqual(aimWhip(1, 1, -Math.PI * .75).corner, { cx: -1, cz: -1 }); assert.equal(aimWhip(2.4, 2.4, Math.PI / 4).corner, null, 'no room to run');
 });

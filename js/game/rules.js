@@ -59,8 +59,24 @@ export function scorePress({ grade, x, center, half, edge = 0, tech = 5, initiat
 /** a, b are scorePress results or null (never pressed). Returns 0, 1 or -1 for a stalemate. */
 export function resolveLockup(a, b) { const x = a?.hit ? a.total : 0, y = b?.hit ? b.total : 0; if (!x && !y) return -1; if (x === y) return a.dist <= b.dist ? 0 : 1; return x > y ? 0 : 1; }
 
+// ------------------------------------------------------------------ defence
+// Blocks beat strikes, grabs beat blocks, strikes beat grabs. A block raised at the last instant is a parry.
+export const PARRY = 0.17, GUARD_COST = { jab: 13, gutkick: 26, sweep: 26, heavyStrike: 36, running: 50 }, CHIP = 0.16;
+/** One strike landing on a raised guard. `since` is how long ago the guard went up, `guard` what is left of it (0-100). */
+export function blockHit({ kind, guard, since }) {
+  if (since < PARRY) return { result: 'parry', guard: Math.min(100, guard + 15), chip: 0 };
+  const g = guard - (GUARD_COST[kind] ?? 20); return g <= 0 ? { result: 'break', guard: 60, chip: CHIP } : { result: 'block', guard: g, chip: CHIP };
+}
+/** The third hit of a combo follows the stick. `rel` is the held direction measured from the opponent, null when centred. */
+export function comboEnder(rel) { if (rel == null) return 'big'; const a = Math.abs(rel); return a > 2.2 ? 'sweep' : a > .8 ? 'gutkick' : 'big'; }
+/** Where an Irish whip from (x, z) along heading `a` ends up. Close to a corner it is pulled into the buckles. */
+export function aimWhip(x, z, a, edge = 2.6, pull = 1.25) {
+  const s = Math.sin(a), c = Math.cos(a), t = Math.min(s ? (Math.sign(s) * edge - x) / s : 99, c ? (Math.sign(c) * edge - z) / c : 99), ex = x + s * t, ez = z + c * t, cx = Math.sign(ex) || 1, cz = Math.sign(ez) || 1;
+  if (t < 1.3 || Math.hypot(ex - cx * edge, ez - cz * edge) > pull) return { a, corner: null }; return { a: Math.atan2(cx * edge - x, cz * edge - z), corner: { cx, cz } };
+}
+
 // ------------------------------------------------------------------ damage and pins
-export const DMG = { jab: 1.8, heavyStrike: 4, stomp: 2.1, ground: 4.4, running: 5.4, dive: 12, light: 5.6, heavy: 10.4, finisher: 25, backdrop: 8, counter: 6, crash: 6 };
+export const DMG = { jab: 1.8, heavyStrike: 4, sweep: 3, gutkick: 2.6, corner: 3.4, stomp: 2.1, ground: 4.4, running: 5.4, dive: 12, light: 5.6, heavy: 10.4, finisher: 25, backdrop: 8, counter: 6, crash: 6 };
 export function damage(kind, att, def, boost = 1, scale = 1) { return DMG[kind] * scale * (0.82 + att.power * 0.035) * (1.14 - def.stamina * 0.024) * boost; }
 /** Long matches wear both wrestlers down, so nothing drags. */
 export const fatigue = (clock) => 1 + clamp((clock - 75) / 110) * 0.8;

@@ -17,11 +17,14 @@ Then open <http://localhost:5173>. There is nothing to install and no build step
 | Grapple | K | G | K | A / Cross |
 | Run | L | H | L | B / Circle |
 | Star | I | T | I | Y / Triangle |
+| Block | Space | Space | U | LB or LT |
 | Pause | Esc or P | Esc or P | Esc or P | Start |
 
 Strike, grapple, star, a click or a tap skips an entrance, promo or replay.
 
 Star does whatever fits the moment: pin a downed opponent, climb when you are in a corner, taunt anywhere else, and hit your finisher from a lock-up in SUPA MODE. Phones and tablets get an on-screen stick and buttons.
+
+Hold block to guard. Tap it with a direction to dodge.
 
 ## How a match works
 
@@ -29,11 +32,15 @@ Star does whatever fits the moment: pin a downed opponent, climb when you are in
 
 `timing (0-100) + difficulty (0, -7 or -10) + momentum (0 to +16) + skill`
 
-Hold a direction to switch between three quick and three power moves. If neither wrestler lands in a zone, the hold breaks.
+Hold a direction to switch between three quick and three power moves. Hold a direction on a whip to aim it. If neither wrestler lands in a zone, the hold breaks.
 
 **Momentum.** Damage you deal without taking any snowballs the meter through Warmed Up, Rolling and On Fire. Each tier makes you faster, hits harder and widens your zones. Getting hit wipes most of it, and it drains if you stall. A full meter lights SUPA MODE: 13 seconds, best boosts, finisher unlocked, your theme music on the speakers.
 
-**Counters.** Press grapple just before a strike lands to catch it, or as someone charges you for a back body drop.
+**Strikes.** Three in a row make a combo, and the stick picks the third hit: neutral or towards for the wrestler's big strike, away for a leg sweep (knockdown), sideways for a gut kick (leaves them doubled over). Grapple works straight out of a combo.
+
+**Defence.** Strikes beat grabs, grabs beat blocks, blocks beat strikes. A block takes a sliver of damage and wears down a guard meter; an empty meter means a broken guard. A block raised in the last sixth of a second is a parry and stuns the attacker. A dodge avoids everything for a moment. Grapple just before a strike lands still catches it, and grapple as someone charges is a back body drop.
+
+**Corners.** Whip someone into the buckles and they hang there. Work them over with strikes, or run and strike for a splash.
 
 **Pins.** The pinned wrestler gets one press per count, in a green zone that shrinks with damage and with whatever just hit them.
 

@@ -15,7 +15,7 @@ export class Broadcast {
       case 'bell': sfx('bell1'); say('bell', 6, { force: true }); arena.roar(.9); break;
       case 'hit': {
         const { f, by, d, kind, big, pos } = e, power = Math.min(1.5, d / 8); fx.burst(pos, .45 + power * .75, big ? .2 : .15); fx.sweat(pos, 5 + power * 12, 1 + power * .5); arena.roar(Math.min(1, .28 + d / 22)); tape.mark({ k: 'hit', pos: { ...pos, x: pos.x, y: pos.y, z: pos.z }, p: power }); if (!demo) { hud.dmg(pos, d, d >= 8); this.rumble(f.idx, Math.min(1, .25 + d / 16), 90 + d * 14); }
-        if (['jab', 'heavyStrike', 'running', 'dive', 'light', 'heavy', 'finisher', 'stomp', 'ground'].includes(kind)) sfx(kind === 'heavyStrike' ? 'chop' : 'punch' + R(3), { v: kind === 'jab' ? .75 : .95, pan: this.pan(pos.x) }); director.shake(kind === 'jab' ? .12 : .16 + power * .3); post.punch = Math.max(post.punch, power * .8);
+        if (['jab', 'heavyStrike', 'running', 'dive', 'light', 'heavy', 'finisher', 'stomp', 'ground', 'sweep', 'gutkick'].includes(kind)) sfx(kind === 'heavyStrike' ? 'chop' : 'punch' + R(3), { v: kind === 'jab' ? .75 : .95, pan: this.pan(pos.x) }); director.shake(kind === 'jab' ? .12 : .16 + power * .3); post.punch = Math.max(post.punch, power * .8);
         if (d >= 8) sfx('ooh', { v: .35 + power * .3, vary: .1 });
         if (e.broken >= 18) say('broken', 4, { chance: .7 }); else if (by && by.mom.streak > 22 && by.mom.streak - d <= 22) say('streak', 4); else if (kind === 'heavyStrike') say('strike', 2, { chance: .3 }); else if (kind === 'running') say('running', 4, { chance: .75 }); if (f.hp < 25 && f.hp + d >= 25) com.then('low', 3, 1.4); break;
       }
@@ -35,6 +35,13 @@ export class Broadcast {
       case 'swing': sfx('whoosh1', { v: e.heavy ? .4 : .22, rate: e.heavy ? .85 : 1.15 }); break;
       case 'crash': sfx('ooh', { v: .9 }); if (!demo) hud.callout('NOBODY HOME!', { side: e.f.idx ? 'r' : 'l', small: true, color: '#ff8a8a' }); say('crash', 6); break;
       case 'reversal': sfx('perfect', { v: .8 }); sfx('pop', { v: .8 }); if (!demo) hud.callout('REVERSAL!', { sub: e.name, color: '#7fd0ff', side: e.f.idx ? 'r' : 'l', small: true }); say('reversal', 6); break;
+      case 'dodge': sfx('whoosh1', { v: .5, rate: 1.3 }); break;
+      case 'block': sfx('punch1', { v: .4, rate: .62, pan: this.pan(e.pos.x) }); fx.burst(e.pos, .32, .10); director.shake(.08); if (!demo) this.rumble(e.f.idx, .3, 60); break;
+      case 'parry': sfx('perfect', { v: .8 }); sfx('punch2', { v: .6, rate: .7 }); fx.burst(e.pos, .9, .16); fx.sparks(e.pos.x, e.pos.y, e.pos.z, 22, '#9fe0ff', 3, 3); arena.roar(.6); if (!demo) hud.callout('PARRY!', { small: true, color: '#7fd0ff', side: e.f.idx ? 'r' : 'l' }); say('reversal', 5, { chance: .6 }); break;
+      case 'guardBreak': sfx('chop'); sfx('ooh', { v: .7 }); fx.burst(e.pos, 1, .2); director.shake(.3); if (!demo) hud.callout('GUARD BROKEN!', { small: true, color: '#ff8a5a', side: e.by.idx ? 'r' : 'l' }); break;
+      case 'evade': arena.roar(.45); if (!demo) hud.callout('DODGED!', { small: true, color: '#7fd0ff', side: e.f.idx ? 'r' : 'l', life: .8 }); break;
+      case 'corner': sfx('slam1', { v: .7, rate: 1.25, pan: this.pan(e.x) }); sfx('rope', { v: .9 }); sfx('ooh', { v: .5 }); director.shake(.35); if (!demo) hud.callout('INTO THE CORNER!', { small: true, side: e.f.idx ? 'l' : 'r', life: .9 }); break;
+      case 'splash': if (!demo) hud.banner(e.f, e.name, false); sfx('pop', { v: .7 }); director.shake(.35); arena.roar(.8); break;
       case 'knockoff': sfx('pop'); if (!demo) hud.callout('KNOCKED DOWN!', { small: true, side: e.f.idx ? 'r' : 'l' }); say('crash', 6); break;
       case 'rope': sfx('rope', { v: .7, pan: this.pan(e.f.x) }); break;
       case 'lockup': sfx('grab'); director.set({ k: 'lock' }, false); if (!demo) { hud.lockStart(m.lock); say('lockup', 2, { chance: .3 }); } break;

@@ -28,7 +28,7 @@ export const ROSTER = [
   {
     id: 'voltage', name: 'VOLTAGE', short: 'VOLTAGE', nick: 'The Human Overload', from: 'Parts Unplugged', ht: `5'10"`, wt: 268, align: 'hero',
     color: '#19e6d2', color2: '#ff2fa0', style: 'High-Octane Berserker',
-    stats: { power: 9, speed: 8, stamina: 5, tech: 4, hype: 10 }, scale: 1.02,
+    stats: { power: 9, speed: 8, stamina: 6, tech: 4, hype: 10 }, scale: 1.02,
     moves: { light: ['headbutt', 'bodyslam', 'hiptoss'], heavy: ['powerslam', 'suplex', 'airplane'], finisher: 'gorillapress', finisherName: 'TOTAL BLACKOUT', ground: 'splash', running: 'shoulderblock', dive: 'divingsplash', heavyStrike: 'doubleaxe' },
     promo: ['TEN THOUSAND VOLTS! Running through these VEINS! And you, little fuse... YOU ARE ABOUT TO BLOW!', "Unplug the phones! Unplug the lights! You CANNOT unplug... VOLTAGE!"],
     theme: { key: 45, bpm: 158, mode: 'minor', feel: 'speed' },
@@ -79,7 +79,7 @@ export const ROSTER = [
   {
     id: 'kodiak', name: 'KING KODIAK', short: 'KODIAK', nick: 'The Frozen Mountain', from: 'Glacier Bay, Alaska', ht: `6'3"`, wt: 468, align: 'villain',
     color: '#5cc3ff', color2: '#7a4a22', style: 'Super-Heavyweight Monster',
-    stats: { power: 10, speed: 4, stamina: 9, tech: 3, hype: 6 }, scale: 1.09,
+    stats: { power: 10, speed: 4, stamina: 9, tech: 4, hype: 6 }, scale: 1.09,
     moves: { light: ['bodyslam', 'headbutt', 'hiptoss'], heavy: ['backbreaker', 'powerslam', 'chokeslam'], finisher: 'powerbomb', finisherName: 'HIBERNATION', ground: 'splash', running: 'shoulderblock', dive: 'divingsplash', heavyStrike: 'doubleaxe' },
     promo: ['Kodiak not sleep through winter. Kodiak IS winter.', 'Little men come to mountain. Mountain falls on little men. Always same story.'],
     theme: { key: 36, bpm: 92, mode: 'minor', feel: 'stomp' },
