@@ -64,8 +64,8 @@ npm test
 
 ## Credits
 
-- [three.js](https://threejs.org) (MIT, `vendor/THREE-LICENSE`)
-- Fonts: Barlow Condensed, Anton, Bowlby One, Dela Gothic One, Racing Sans One (SIL Open Font License)
+- [three.js](https://threejs.org) (MIT, `vendor/THREE-LICENSE.txt`)
+- Fonts: Barlow Condensed, Anton, Bowlby One, Dela Gothic One, Racing Sans One (SIL Open Font License, `fonts/LICENSES.txt`)
 - Music and effects are synthesised by `tools/make_audio.py`
 - Voices are AI-generated with [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0) by `tools/make_voices.py`
 
