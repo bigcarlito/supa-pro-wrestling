@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { Momentum, TIERS, SUPA_TIME, GRADES, marker, SWEEPS, scorePress, resolveLockup, zoneHalf, kickoutHalf, damage, starRating, fatigue, blockHit, comboEnder, pickStrike, STRING, aimWhip, PARRY } from '../js/game/rules.js';
+import { Momentum, TIERS, SUPA_TIME, GRADES, marker, SWEEPS, scorePress, resolveLockup, zoneHalf, kickoutHalf, damage, starRating, fatigue, blockHit, comboEnder, pickStrike, STRING, deliberate, READY, CALM, aimWhip, PARRY } from '../js/game/rules.js';
 const press = (o) => scorePress({ center: .5, half: zoneHalf(o.grade), ...o });
 
 test('unanswered damage snowballs momentum', () => { const a = new Momentum(), first = (a.dealt(6), a.v); a.dealt(6); assert.ok(a.v - first > first, 'second hit is worth more than the first'); assert.equal(a.streak, 12); });
@@ -36,4 +36,8 @@ test('punches and kicks mix freely, then the fourth hit is big', () => {
 });
 test('whips aimed near a corner find the buckles, others hit the ropes', () => {
   const q = aimWhip(0, 0, Math.PI / 4 + .1); assert.deepEqual(q.corner, { cx: 1, cz: 1 }); assert.ok(Math.abs(q.a - Math.PI / 4) < 1e-6); assert.equal(aimWhip(0, 0, 0).corner, null); assert.equal(aimWhip(0, 0, Math.PI / 2).corner, null); assert.deepEqual(aimWhip(1, 1, -Math.PI * .75).corner, { cx: -1, cz: -1 }); assert.equal(aimWhip(2.4, 2.4, Math.PI / 4).corner, null, 'no room to run');
+});
+
+test('mashing into a grapple does not count as a press', () => {
+  assert.equal(deliberate(-READY / 2), false, 'nothing counts before the marker moves'); let last = -9, n = 0; for (let t = -READY; t < .85; t += .13) { if (deliberate(t, last)) n++; last = t; } assert.equal(n, 0, 'steady mashing never registers'); assert.ok(deliberate(.4, .4 - CALM - .01)); assert.ok(deliberate(.4));
 });

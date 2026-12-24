@@ -31,7 +31,7 @@ Hold block to guard. Tap it with a direction to dodge.
 
 ## How a match works
 
-**Lock-ups.** One marker crosses a bar once, in under a second, for both wrestlers. Each button is a move: whip, quick, power, finisher. They share a centre, and harder moves have smaller zones. The best total performs the move:
+**Lock-ups.** One marker crosses a bar once, in under a second, for both wrestlers. The action slows for a beat first, and presses don't count until the marker moves, so mashing out of a combo is safe. Each button is a move: whip, quick, power, finisher. They share a centre, and harder moves have smaller zones. The best total performs the move:
 
 `timing (0-100) + difficulty (0, -7 or -10) + momentum (0 to +16) + skill`
 

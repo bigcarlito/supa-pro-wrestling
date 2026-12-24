@@ -234,3 +234,9 @@ kbd{flex:none;display:inline-grid;place-items:center;min-width:2.7rem;height:2.7
 #pausebtn{display:none;position:fixed;left:50%;top:9.6rem;margin-left:-3rem;width:6rem;height:4rem;font:italic 900 2rem/1 var(--tv);background:#0a1040c0;border:.2rem solid #fff;pointer-events:auto}.is-touch.playing #pausebtn{display:block}
 @media (orientation:portrait){.is-touch #ui::after{content:'Turn your device sideways for the full picture';position:absolute;left:10%;right:10%;top:42%;padding:1.6rem;background:var(--ink);text-align:center;font:italic 800 2.4rem/1.2 var(--tv)}}
 @media (prefers-reduced-motion:reduce){.title .press,.hp.low i,.plate.supa .mo,.hints .hot,.tag.blink{animation:none}}
+
+/* the beat before the grapple marker moves */
+.meter .ready{display:none;position:absolute;inset:0;place-items:center start;padding-left:2rem;z-index:3;font:italic 900 3rem/1 var(--tv);color:#ffe27a}
+.meter.wait .ready{display:grid}.meter.wait .mark{opacity:0!important}.meter.wait .lane{filter:brightness(.62)}
+.meter .ready.no{color:#ff8a8a;animation:no .18s linear}
+@keyframes no{25%{transform:translateX(-.8rem)}75%{transform:translateX(.8rem)}}

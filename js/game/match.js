@@ -2,7 +2,7 @@
 import { Fighter, wrap, turn, LIMIT, CAN_ACT, DOWNED, fitAnchor, SOLO, MOVES, RING, emptyPad } from './fighter.js';
 import { LOCKUP, PIN } from '../anim/clips.js';
 import { posePair } from '../anim/pair.js';
-import { blockHit, pickStrike, STRING, aimWhip, marker, scorePress, resolveLockup, zoneHalf, damage, kickoutHalf, fatigue, COUNT_TIME, clamp, DMG, SWEEPS } from './rules.js';
+import { blockHit, pickStrike, STRING, aimWhip, marker, scorePress, resolveLockup, zoneHalf, damage, kickoutHalf, fatigue, COUNT_TIME, clamp, DMG, SWEEPS, READY, deliberate } from './rules.js';
 import { Brain } from './ai.js';
 import { Referee } from './referee.js';
 
@@ -194,17 +194,18 @@ export class Match {
   startLock(a, v, { pickup }) {
     const groggy = pickup || v.st === 'groggy' || v.st === 'corner', behind = v.st === 'hit' || v.st === 'guard', yaw = a.angTo(v), mx = (a.x + v.x) / 2, mz = (a.z + v.z) / 2, k = .465 * a.scale; const anchor = { x: clamp(mx, -2.1, 2.1) - Math.sin(yaw) * k, y: 0, z: clamp(mz, -2.1, 2.1) - Math.cos(yaw) * k, yaw };
     for (const f of [a, v]) { f.setState('lock'); f.clip = null; f.rig.fade(pickup && f === v ? .30 : .12); f.vx = f.vz = 0; f.combo = 0; }
-    this.lock = { a, v, anchor, t: 0, mt: pickup ? -.36 : -.22, center: .44 + Math.random() * .28, press: [null, null], groggy: groggy ? v : null, behind: behind ? v : null, first: a, pass: 0, mv: [null, null] };
+    this.lock = { a, v, anchor, t: 0, mt: -READY, tap: [-9, -9], center: .44 + Math.random() * .28, press: [null, null], groggy: groggy ? v : null, behind: behind ? v : null, first: a, pass: 0, mv: [null, null] };
     this.emit('lockup', { a, v, groggy, behind }); this.aim(); for (const b of this.brains) b?.planLock(this.lock);
   }
   /** Direction held picks which of the wrestler's moves each button performs. */
   options(f) { const i = f.pick ?? 0, m = f.def.moves, supa = f.mom.supa > 0, z = f.mom.boost.zone, base = { zone: z, tired: f.tired }; return { light: { id: m.light[i], half: zoneHalf('light', { ...base, stat: f.stats.speed }) }, heavy: { id: m.heavy[i], half: zoneHalf('heavy', { ...base, stat: f.stats.power }) }, finisher: supa ? { id: m.finisher, half: zoneHalf('finisher', { ...base, stat: f.stats.tech }) } : null, whip: { id: 'whip', half: zoneHalf('whip', { ...base, stat: f.stats.speed }) } }; }
   aim() { const L = this.lock; for (const f of this.f) { const p = f.pad; f.pick = p.z < -.4 ? 1 : p.z > .4 ? 2 : Math.abs(p.x) > .4 ? (p.x > 0 ? 1 : 2) : 0; L.mv[f.idx] = this.options(f); } }
   updateLock(dt) {
-    const L = this.lock; L.t += dt * (1 + .5 * Math.sin(L.t * 3)); L.mt += dt; this.aim(); if (L.mt < 0) return; const m = marker(L.mt); L.m = m;
+    const L = this.lock; L.t += dt * (L.mt < 0 ? .22 : 1 + .5 * Math.sin(L.t * 3)); L.mt += dt; this.aim(); const calm = this.f.map((f) => { const p = f.pad; if (!(p.strike || p.grapple || p.run || p.special)) return true; const ok = deliberate(L.mt, L.tap[f.idx]); L.tap[f.idx] = L.mt; if (!ok && !L.press[f.idx]) this.emit('early', { f }); return ok; });
+    if (L.mt < 0) return; if (!L.go) { L.go = 1; this.emit('go', L); } const m = marker(L.mt); L.m = m;
     if (m.pass > L.pass) { L.pass = m.pass; this.emit('sweep', { n: m.pass }); }
     for (const f of this.f) {
-      if (L.press[f.idx] || m.pass < 0) continue; const p = f.pad, o = L.mv[f.idx]; let g = p.strike ? 'light' : p.grapple ? 'heavy' : p.run ? 'whip' : p.special ? (o.finisher ? 'finisher' : null) : null; if (p.special && !o.finisher) this.emit('denied', { f }); if (!g) continue;
+      if (L.press[f.idx] || m.pass < 0 || !calm[f.idx]) continue; const p = f.pad, o = L.mv[f.idx]; let g = p.strike ? 'light' : p.grapple ? 'heavy' : p.run ? 'whip' : p.special ? (o.finisher ? 'finisher' : null) : null; if (p.special && !o.finisher) this.emit('denied', { f }); if (!g) continue;
       const r = scorePress({ grade: g, x: m.x, center: L.center, half: o[g].half, edge: f.mom.boost.edge, tech: f.stats.tech, initiative: (L.first === f ? 3 : 0) - (L.behind === f ? 13 : 0), groggy: L.groggy === f }); if (g === 'whip') r.aim = Math.hypot(p.x, p.z) > .35 ? Math.atan2(p.x, p.z) : null; r.id = o[g].id; r.x = m.x; r.pass = m.pass; L.press[f.idx] = r; this.emit('press', { f, r }); L.wait = Math.min(L.wait ?? 9, r.hit ? .20 : .32); if (L.groggy && L.groggy !== f && r.hit) L.wait = .08;
     }
     if (L.press[0] || L.press[1]) L.wait -= dt; const both = L.press[0] && L.press[1];
@@ -267,8 +268,8 @@ export class Match {
   }
   nextCount(first) { const P = this.pin; P.center = .32 + Math.random() * .42; P.half = kickoutHalf({ hp: P.v.hp, count: P.count, after: P.after, edge: P.v.mom.boost.edge, falls: P.v.falls }); P.pressed = false; P.result = null; if (!first) P.ct = 0; this.brains[P.v.idx]?.planKick(P); }
   updatePin(dt) {
-    const P = this.pin; if (this.phase === 'over') return; P.t += dt; if (P.out) { P.out += dt; if (P.out > .52) this.endPin(); return; } P.ct += dt; if (P.ct < 0) return; const x = clamp(P.ct / COUNT_TIME), v = P.v, p = v.pad; P.x = x;
-    if (!P.pressed && (p.any || p.strike || p.grapple || p.special || p.run)) { P.pressed = true; const dist = Math.abs(x - P.center), ok = dist <= P.half; P.result = { ok, x }; this.emit('kickPress', { P, ok }); if (ok) return this.kickout(); }
+    const P = this.pin; if (this.phase === 'over') return; P.t += dt; if (P.out) { P.out += dt; if (P.out > .52) this.endPin(); return; } P.ct += dt; const v = P.v, p = v.pad, tap = p.any || p.strike || p.grapple || p.special || p.run, calm = tap && deliberate(P.t, P.tap); if (tap) P.tap = P.t; if (P.ct < 0) return; const x = clamp(P.ct / COUNT_TIME); P.x = x;
+    if (!P.pressed && calm) { P.pressed = true; const dist = Math.abs(x - P.center), ok = dist <= P.half; P.result = { ok, x }; this.emit('kickPress', { P, ok }); if (ok) return this.kickout(); }
     if (P.ct >= COUNT_TIME) { P.count++; this.emit('count', { n: P.count, P }); this.hitstop(.02); if (P.count >= 3) return this.finish(P.a, P); this.nextCount(); }
   }
   kickout() { const P = this.pin; P.out = 1e-3; P.v.falls++; if (P.count >= 2) this.stats.nearFalls++; P.v.mom.add(P.count >= 2 ? 12 : 4); P.a.rig.fade(.1); P.v.rig.fade(.08); this.emit('kickout', { P, n: P.count }); this.arena.roar(P.count >= 2 ? 1 : .55); this.ref.call(P.count >= 2 ? 'two' : 'up'); }

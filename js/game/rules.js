@@ -47,6 +47,10 @@ export const GRADES = {
   finisher: { half: 0.056, cost: 10, label: 'FINISHER' },
 };
 export const SWEEPS = [0.85];
+export const READY = 0.75; // slow-motion beat before the marker moves, when presses are ignored
+export const CALM = 0.2; // a press this soon after another is leftover mashing, not a timed one
+/** Is this a deliberate press? `last` is when the same player last pressed anything. */
+export function deliberate(now, last = -9) { return now >= 0 && now - last >= CALM; }
 export function zoneHalf(grade, { zone = 1, tired = 0, stat = 5 } = {}) { return GRADES[grade].half * zone * (1 - 0.18 * tired) * (0.94 + stat * 0.012); }
 /** Marker position 0..1 at time t, plus which pass it is on (-1 once the meter has expired). */
 export function marker(t) { let i = 0; for (; i < SWEEPS.length; i++) { if (t < SWEEPS[i]) break; t -= SWEEPS[i]; } if (i >= SWEEPS.length) return { x: 1, pass: -1, left: 0 }; const u = t / SWEEPS[i]; return { x: i % 2 ? 1 - u : u, pass: i, left: SWEEPS[i] - t }; }
