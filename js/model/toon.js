@@ -54,8 +54,8 @@ const FRAG_OUT = /* glsl */`
 `;
 
 export function toon(opts = {}) {
-  const { color = 0xffffff, proj = null, spec = 0, rim = 0.55, shade = [0.34, 0.24, 0.40], rimCol = [0.75, 0.88, 1.0], ao = true, rest = false, map = null, side = THREE.FrontSide, emissive = 0, transparent = false } = opts;
-  const m = new THREE.MeshLambertMaterial({ color, map, side, emissive, transparent });
+  const { color = 0xffffff, proj = null, spec = 0, rim = 0.55, shade = [0.34, 0.24, 0.40], rimCol = [0.75, 0.88, 1.0], ao = true, rest = false, map = null, normalMap = null, side = THREE.FrontSide, emissive = 0, transparent = false } = opts;
+  const m = new THREE.MeshLambertMaterial({ color, map, normalMap, side, emissive, transparent });
   const u = m.userData.u = {
     uShade: { value: new THREE.Vector3(...shade) }, uRimCol: { value: new THREE.Vector3(...rimCol) }, uRim: { value: rim }, uSpec: { value: spec },
     uGlow: { value: new THREE.Color(1, 0.6, 0.1) }, uGlowAmt: { value: 0 }, uFlash: { value: 0 }, uTime: { value: 0 },

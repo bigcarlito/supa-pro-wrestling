@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { ROSTER, byId } from './data/roster.js';
 import { preload, buildOpenBelt } from './model/wrestler.js';
+import { loadModel } from './model/imported.js';
 import { Arena, RING } from './world/arena.js';
 import { Post } from './world/post.js';
 import { Fx } from './world/fx.js';
@@ -31,6 +32,7 @@ class App {
     const r = this.r = new THREE.WebGLRenderer({ canvas: document.querySelector('#gl'), antialias: false, alpha: true, powerPreference: 'high-performance' }); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.info.autoReset = true;
     const sound = this.audio.preload(); this.post = new Post(r); this.post.punch = 0; this.studio = new Studio(); await step('Letting the crowd in', .08);
     this.scene = new THREE.Scene(); this.arena = new Arena(this.scene, { crowd: matchMedia('(pointer: coarse)').matches ? 1800 : 3400 }); this.fx = new Fx(this.scene); this.cam = new THREE.PerspectiveCamera(34, 16 / 9, .1, 90); this.director = new Director(this.cam);
+    await Promise.all(ROSTER.filter((d) => d.model).map((d) => loadModel(d.model)));
     for (let i = 0; i < ROSTER.length; i++) { await step(`${ROSTER[i].name} is in the building`, .12 + i * .10); preload(ROSTER[i]); this.portraits[ROSTER[i].id] = this.studio.portrait(r, ROSTER[i]); }
     await step('Checking the microphones', .93); await Promise.race([sound, new Promise((q) => setTimeout(q, 9000))]); document.querySelector('#bug i').style.backgroundImage = `url(${logoCanvas(700, 310).toDataURL()})`; this.input.buildTouch(document.querySelector('#ui')); const pb = el('<button id="pausebtn">II</button>'); pb.addEventListener('click', () => this.pause()); document.querySelector('#ui').append(pb);
     this.applyOpts(true); this.fit(); addEventListener('resize', () => this.fit()); const un = () => this.audio.unlock(); addEventListener('pointerdown', un); addEventListener('pointerdown', () => { this.tap = !!this.seq && !this.busy && !this.paused; }, true); addEventListener('keydown', un); document.addEventListener('visibilitychange', () => { if (document.hidden) { this.audio.ctx?.suspend(); this.pause(); } else this.audio.ctx?.resume(); });

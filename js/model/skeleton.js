@@ -72,8 +72,8 @@ function spread(I, W, tri, rounds) {
   return a;
 }
 /** Hand the blended skin at each joint to its halfway bone. Runs last, once the mesh is in its final proportions. */
-export function softenJoints(geo, shoulder, shape) {
-  const I = geo.attributes.skinIndex.array, W = geo.attributes.skinWeight.array, N = BONES.length, J = JOINTS.length, w = new Float32Array(N + J + TWIST.length * STEPS), P = geo.attributes.position.array, S = spread(I, W, geo.index.array, 10), js = JOINTS.map(([c, ps]) => [B[c], ps.map((p) => B[p])]);
+export function softenJoints(geo, shoulder, shape, rounds = 10) {
+  const I = geo.attributes.skinIndex.array, W = geo.attributes.skinWeight.array, N = BONES.length, J = JOINTS.length, w = new Float32Array(N + J + TWIST.length * STEPS), P = geo.attributes.position.array, S = spread(I, W, geo.index.array, rounds), js = JOINTS.map(([c, ps]) => [B[c], ps.map((p) => B[p])]);
   const rest = buildSkeleton(shoulder, shape), top = new THREE.Object3D(); top.add(rest[0]); setBind(rest); top.updateMatrixWorld(true); const inv = TWIST.map((n) => rest[B[n]].matrixWorld.clone().invert().elements);
   for (let v = 0; v < I.length; v += 4) {
     w.fill(0); for (let k = 0; k < N; k++) w[k] = S[v / 4 * N + k];

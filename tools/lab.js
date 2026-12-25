@@ -2,6 +2,8 @@
 import * as THREE from 'three';
 import { ROSTER, byId, REFEREE } from '../js/data/roster.js';
 import { Wrestler } from '../js/model/wrestler.js';
+import { loadModel } from '../js/model/imported.js';
+await Promise.all(ROSTER.filter((d) => d.model).map((d) => loadModel(d.model, '../models/')));
 await Promise.all(['Anton', 'Bowlby One', 'Dela Gothic One', 'Racing Sans One'].map((f) => document.fonts.load(`40px "${f}"`)));
 const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); document.body.append(r.domElement);
 r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;

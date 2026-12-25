@@ -4,6 +4,7 @@ import { BONES, B, buildSkeleton, setBind, shapeOf, reshape, softenJoints, Joint
 import { sculptBody, sculptHead, sculptHand, sculptHair, sculptBeard, furMod } from './sculpt.js';
 import { paintBody, paintHead, mixHex } from './paint.js';
 import { toon, inkMaterial } from './toon.js';
+import { buildImported, hasModel, HAND_SHAPES } from './imported.js';
 
 const geoCache = new Map(), handCache = {};
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _m = new THREE.Matrix4();
@@ -15,6 +16,7 @@ function lineDist(x, y, ax, ay, bx, by) { const dx = bx - ax, dy = by - ay, t = 
 function assetsFor(def) {
   if (geoCache.has(def.id)) return geoCache.get(def.id);
   const L = def.look, sm = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+  if (def.model && hasModel(def.model)) { const shape = shapeOf(L.build), a = { shape, model: buildImported(def.model, L.shoulder ?? 1, shape, def.modelFit) }; geoCache.set(def.id, a); return a; }
   let mod = null;
   if (L.fur === 1) mod = furMod([(x, y) => Math.abs(x) < .45 ? sm(.42, .39, y) * sm(.10, .14, y) : 0, (x, y, z) => { const e = z > 0 ? lineDist(x, y, -.13, 1.21, .14, 1.55) : lineDist(x, y, -.13, 1.21, .14, 1.55); return y > 1.17 && y < 1.6 ? sm(.055, .03, e) * .0 : 0; }]);
   if (L.fur === 2) mod = furMod([(x, y) => Math.abs(x) < .45 ? sm(.425, .40, y) * sm(.325, .345, y) : 0], .013);
@@ -110,6 +112,8 @@ export class Wrestler {
     const skel = new JointSkeleton(this.bones);
     const mk = (o) => { const m = toon(o); this.mats.push(m); return m; };
     const skinSpec = .20, addInk = (mesh, geo, w = 1) => { if (!ink) return; const m = new THREE.Mesh(geo, inkMaterial(0x0a0610, w)); mesh.add(m); };
+    this.dangles = [];
+    if (a.model) return this.dressModel(a.model, rig, skel, ink);
     // body
     const body = this.body = new THREE.SkinnedMesh(a.body, mk({ proj: a.bodyTex, spec: skinSpec, rest: true }));
     rig.add(body); body.bind(skel, new THREE.Matrix4().copy(rig.matrixWorld)); body.castShadow = body.receiveShadow = true; body.frustumCulled = false;
@@ -117,7 +121,6 @@ export class Wrestler {
     // head
     const H = this.headGroup = new THREE.Group(); H.scale.setScalar((L.headScale ?? 1) * 1.04); this.bones[B.head].add(H);
     const head = new THREE.Mesh(a.head, this.headMat = mk({ proj: a.headTex, spec: skinSpec })); H.add(head); addInk(head, a.head, .8);
-    this.dangles = [];
     const hairShade = [.30, .20, .38];
     if (a.hair.cap) { const m = new THREE.Mesh(a.hair.cap, mk({ color: L.hair.color, spec: .16, shade: hairShade })); H.add(m); addInk(m, a.hair.cap, .9); this.hairCap = m; }
     if (a.hair.tail) { const m = new THREE.Mesh(a.hair.tail, mk({ color: L.hair.tail || L.hair.color, spec: .16, shade: hairShade })); m.position.set(0, .05, -.075); H.add(m); addInk(m, a.hair.tail, .9); this.dangles.push(new Dangle(m, H, .25, { stiff: .05, rest: new THREE.Vector3(0, -1, -.12).normalize(), limit: 1.5, back: true })); }
@@ -138,13 +141,19 @@ export class Wrestler {
     this.root.traverse((o) => { if (o.isMesh && o !== this.inkBody && o.material.side !== THREE.BackSide) { o.castShadow = true; o.receiveShadow = true; } });
     this.setFace(0);
   }
+  /** One imported mesh with its own gear and face, on the same bones. Hands change shape instead of being swapped. */
+  dressModel({ geo, map, normalMap }, rig, skel, ink) {
+    const m = toon({ map, normalMap, spec: .20, ao: false }); this.mats.push(m); this.headMat = null; this.entrance = new THREE.Group(); this.hands = { L: { cur: 'open' }, R: { cur: 'open' } };
+    const body = this.body = new THREE.SkinnedMesh(geo, m); rig.add(body); body.bind(skel, new THREE.Matrix4().copy(rig.matrixWorld)); body.castShadow = body.receiveShadow = true; body.frustumCulled = false;
+    if (ink) { const o = this.inkBody = new THREE.SkinnedMesh(geo, inkMaterial(0x0a0610, 1)); rig.add(o); o.bind(skel, body.bindMatrix); o.frustumCulled = false; o.morphTargetInfluences = body.morphTargetInfluences; }
+  }
   setAttire(on) {
     this.entrance.visible = on;
     if (this.def.look.cape) { if (on && !this.cape) { this.cape = new Cape(this, this.def.look.cape); } if (this.cape) { if (on) { this.cape.init = false; this.root.parent?.add(this.cape.group); } else this.cape.group.removeFromParent(); this.capeOn = on; } }
   }
-  setBelt(on) { if (on && !this.belt) { this.belt = buildBelt(); const [bx, , bz] = this.shape.hips, k = 1.02 * (this.def.look.waist ?? 1) * Math.max(1, (this.def.look.belly || 0) * 3.4 + 1); this.belt.position.y = .055; this.belt.scale.set(k * bx, k * 1.05, k * bz); this.bones[B.hips].add(this.belt); } if (this.belt) this.belt.visible = on; }
-  setFace(i) { if (this.face === i) return; this.face = i; this.headMat.userData.u.uFront.value.x = i * .25; }
-  setHand(n, k) { const h = this.hands[n]; if (h.cur === k) return; h.set[h.cur].visible = false; h.set[k].visible = true; h.cur = k; }
+  setBelt(on) { if (this.assets.model) return; if (on && !this.belt) { this.belt = buildBelt(); const [bx, , bz] = this.shape.hips, k = 1.02 * (this.def.look.waist ?? 1) * Math.max(1, (this.def.look.belly || 0) * 3.4 + 1); this.belt.position.y = .055; this.belt.scale.set(k * bx, k * 1.05, k * bz); this.bones[B.hips].add(this.belt); } if (this.belt) this.belt.visible = on; }
+  setFace(i) { if (this.face === i) return; this.face = i; if (this.headMat) this.headMat.userData.u.uFront.value.x = i * .25; }
+  setHand(n, k) { const h = this.hands[n]; if (h.cur === k) return; if (!h.set) { h.cur = k; HAND_SHAPES.forEach((s, i) => { if (s.endsWith(n)) this.body.morphTargetInfluences[i] = s === k + n ? 1 : 0; }); return; } h.set[h.cur].visible = false; h.set[k].visible = true; h.cur = k; }
   setGlow(color, amt) { for (const m of this.mats) { if (color) m.userData.u.uGlow.value.set(color); m.userData.u.uGlowAmt.value = amt; } }
   setFlash(v) { for (const m of this.mats) m.userData.u.uFlash.value = v; }
   secondary(dt) { for (const d of this.dangles) d.update(dt); if (this.capeOn && this.cape) this.cape.update(dt); }

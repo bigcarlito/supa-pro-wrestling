@@ -88,3 +88,13 @@ npm test
 - Voices are AI-generated with [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0) by `tools/make_voices.py`
 
 All wrestlers, names and logos are original.
+
+## Using your own 3D models
+
+Any wrestler can wear an imported body instead of the sculpted one. Start from a GLB in a T or A pose, facing forward, on a Mixamo skeleton, with a colour texture.
+
+```bash
+python3 tools/import_model.py wrestler.glb models/name
+```
+
+Then add `model: 'name'` to that wrestler in `js/data/roster.js`. The game fits the body to its own skeleton as it loads, so all moves work. Take the line out, or lose the files, and the sculpted body is back. `modelFit: { head: .9 }` changes the head size.
