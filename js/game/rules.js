@@ -70,6 +70,23 @@ export function blockHit({ kind, guard, since }) {
   if (since < PARRY) return { result: 'parry', guard: Math.min(100, guard + 15), chip: 0 };
   const g = guard - (GUARD_COST[kind] ?? 20); return g <= 0 ? { result: 'break', guard: 60, chip: CHIP } : { result: 'block', guard: g, chip: CHIP };
 }
+// ------------------------------------------------------------------ trading blows
+// Whoever takes a hit recovers before whoever threw it, so every blow hands over the turn: hit back, or block and wait for the next one.
+export const TRADE = {
+  tap: { stun: .26, rest: .56 }, strong: { stun: .44, rest: .78 }, power: { stun: .66, rest: 1.0 }, // how long the one hit is stuck, and how long until the attacker can throw another
+  free: .26, // rest between blows on someone who cannot answer
+  guard: .13, // the attacker gets their guard up this much before they can swing again
+  reply: .95, // a hit back inside this long is an answer
+};
+/** What each clean hit adds to the daze meter. At 100 they are out on their feet. */
+export const DAZE = { jab: 15, kick: 17, heavyStrike: 31, uppercut: 36, gutkick: 36, sweep: 16, powerPunch: 56, powerKick: 50, running: 40 };
+export const DAZE_HOLD = 1.6, DAZE_FADE = 9, DAZE_ANSWER = 7, TRIP = 45; // seconds before it fades, how fast, how much landing one of your own clears, and how dazed they must be for a sweep to work
+export function dazeFrom(kind, { boost = 1, hp = 100, scale = 1 } = {}) { return (DAZE[kind] ?? 15) * scale * (.5 + boost * .5) * (1.35 - .35 * clamp(hp / 100)); }
+/** What a clean blow does to someone standing: 'reel' leaves them on their feet and next to act, 'groggy' leaves them open, 'drop' puts them on the mat. */
+export function reaction({ kind, daze, groggy = false, taken = 0 }) {
+  const weak = kind === 'jab' || kind === 'kick'; if (groggy) return weak && taken < 2 ? 'groggy' : 'drop';
+  if (kind === 'sweep' && daze >= TRIP) return 'drop'; return daze >= 100 ? 'groggy' : 'reel';
+}
 /** A strong strike follows the stick. `rel` is the held direction measured from the opponent, null when centred. */
 export function comboEnder(rel) { if (rel == null) return 'big'; const a = Math.abs(rel); return a > 2.2 ? 'sweep' : a > .8 ? 'gutkick' : 'big'; }
 const PUNCHES = ['jabR', 'jabL', 'hookR'], KICKS = ['kickR', 'kickL', 'kickR'], BIG_KICKS = ['superkick', 'spinkick'];
@@ -126,7 +143,7 @@ export function aimWhip(x, z, a, held = false, edge = 2.6, pull = 1.25) {
 }
 
 // ------------------------------------------------------------------ damage and pins
-export const DMG = { jab: 1.3, kick: 1.6, uppercut: 3, heavyStrike: 4, powerPunch: 7, powerKick: 7.6, sweep: 2.8, gutkick: 2.6, corner: 3.4, stomp: 1.5, ground: 4.4, running: 5.4, dive: 12, light: 5.6, heavy: 10.4, finisher: 25, backdrop: 8, counter: 6, crash: 6 };
+export const DMG = { jab: 2.1, kick: 2.4, uppercut: 4.6, heavyStrike: 4.8, powerPunch: 8, powerKick: 8.4, sweep: 3, gutkick: 3.4, corner: 3.4, stomp: 1.5, ground: 4.4, running: 5.4, dive: 12, light: 5.6, heavy: 10.4, finisher: 25, backdrop: 8, counter: 6, crash: 6 };
 export function damage(kind, att, def, boost = 1, scale = 1) { return DMG[kind] * scale * (0.82 + att.power * 0.035) * (1.14 - def.stamina * 0.024) * boost; }
 /** Long matches wear both wrestlers down, so nothing drags. */
 export const fatigue = (clock) => 1 + clamp((clock - 75) / 110) * 0.8;

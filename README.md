@@ -40,15 +40,19 @@ Hold a direction to switch between three quick and three power moves. Hold a dir
 
 **Momentum.** Damage you deal without taking any snowballs the meter through Warmed Up, Rolling and On Fire. Each tier makes you faster, hits harder and widens your zones. Getting hit wipes most of it, and it drains if you stall. A full meter lights SUPA MODE: 13 seconds, best boosts, finisher unlocked, your theme music on the speakers.
 
-**Strikes.** Punch and kick each have three levels. Tap for a quick hit, press a little longer for a strong one, or hold until your wrestler glows gold and let go for a power strike. A power punch launches them straight up, a power kick blasts them across the ring, and both go straight through a block. You can creep forward while holding, and getting hit knocks you out of it. The same goes for someone on the mat: tap to stomp, hold to drop on them.
+**Strikes.** Fights are a trade. Whoever takes a hit recovers before whoever threw it, so every blow hands over the turn: hit back, block, or dodge. Nobody can be hit again before they have had the chance to act.
 
-Taps chain in any mix, and three in a row make the fourth a strong one. Hold away and kick for a leg sweep, or away and punch in the middle of a combo for an uppercut that launches them. A launched opponent can be hit again before they land. Presses are remembered for a moment, so early ones still count.
+Punch and kick each have three levels. Tap for a quick hit, press a little longer for a strong one, or hold until your wrestler glows gold and let go for a power strike, which goes straight through a block. Bigger hits hurt more but leave you open for longer, and getting hit while holding knocks you out of it.
+
+**The daze meter.** Every clean hit fills the other wrestler's yellow bar, bigger hits by more. Landing one of your own clears a little of yours, and it fades if you stay out of trouble. When it is full they go groggy: wobbling, seeing stars and wide open until they shake it off by mashing. Two quick hits are free, and a third, or any strong one, puts them on the mat. Grappling a groggy opponent shrinks their zones.
+
+Three unanswered taps make the fourth a strong one. Away and kick is a leg sweep, which only trips someone already dazed. After landing a hit, away and punch is an uppercut. Hold sideways and press kick for a gut kick, which dazes more than it hurts. On the mat, tap to stomp or hold to drop on them. Presses are remembered for a moment, so early ones still count.
 
 **The grapple meter.** The orange bar under your momentum. A grapple uses half of it and a rope throw a quarter. Run it dry and you can't grab anyone until it is back past the notch. It refills slowly on its own and faster when your strikes land, and SUPA MODE fills it at once.
 
-**Defence.** Strikes beat grabs, grabs beat blocks, blocks beat strikes. A block takes a sliver of damage and wears down a guard meter; an empty meter means a broken guard. A block raised in the last sixth of a second is a parry and stuns the attacker. Hitting back right after a block does half as much damage again. A dodge avoids everything for a moment. Grapple just before a strike lands still catches it, and grapple as someone charges is a back body drop.
+**Defence.** Strikes beat grabs, grabs beat blocks, blocks beat strikes. A block takes a sliver of damage and wears down a guard meter; an empty meter means a broken guard. A block raised in the last sixth of a second is a parry and leaves the attacker groggy. The attacker is slow to recover from a block, and hitting back right away does half as much damage again. A dodge avoids everything for a moment. Grapple just before a strike lands still catches it, and grapple as someone charges is a back body drop.
 
-**The ropes.** Hold away and grapple to reach for a throw. They run straight past you from where they stand, or straight up, down, left or right if you hold that way, and they can't stop until they have bounced off both sides. A block shrugs it off and a quick strike beats it. At a run, punch and kick are different attacks: punches drive them back, kicks send them higher.
+**The ropes.** Hold away and grapple to reach for a throw. They run straight past you from where they stand, or straight up, down, left or right if you hold that way, and they can't stop until they have bounced off both sides. A block shrugs it off and a quick strike beats it. At a run, punch and kick are different attacks: both take them off their feet, and kicks send them higher.
 
 **Corners.** Hold a diagonal on a throw to send them into the buckles, where they hang. Work them over with strikes, or run and strike for a splash.
 

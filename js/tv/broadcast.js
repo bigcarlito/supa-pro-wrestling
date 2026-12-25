@@ -57,7 +57,9 @@ export class Broadcast {
       case 'press': if (!demo) { hud.lockPress(e.f, e.r); if (this.human[e.f.idx]) sfx(e.r.perfect ? 'perfect' : e.r.hit ? 'good' : 'bad', { v: .8, vary: 0 }); else sfx('tick', { v: .7, rate: 1.4 }); } break;
       case 'denied': if (this.human[e.f.idx]) sfx('bad', { v: .35 }); break;
       case 'resolve': { if (demo) break; hud.verdict(e.w); if (e.w >= 0 && this.human[0] !== this.human[1]) sfx(this.human[e.w] ? 'tier' : 'bad', { v: .9, vary: 0 }); if (e.w < 0) { hud.callout('STALEMATE!', { small: true, life: .9 }); say('stalemate', 3, { chance: .7 }); } else if (e.press[e.w].perfect) { hud.callout('PERFECT!', { small: true, color: '#ffe27a', side: e.w ? 'r' : 'l', life: .9 }); fx.sparks(m.f[e.w].x, 1.2, m.f[e.w].z, 24, '#ffe27a', 3, 4); say('perfect', 5, { chance: .8 }); } break; }
-      case 'groggy': sfx('ooh', { v: .4 }); say('groggy', 3, { chance: .6 }); break;
+      case 'answer': arena.roar(.45); if (!demo) hud.callout('ANSWERED!', { small: true, color: '#9dff6a', side: e.f.idx ? 'r' : 'l', life: .7 }); break;
+      case 'floored': sfx('pop', { v: .6 }); arena.roar(.75); director.shake(.45); if (!demo) hud.callout('DOWN GOES ' + e.f.def.short + '!', { small: true, color: '#ffd23e', side: e.by.idx ? 'r' : 'l', life: 1 }); break;
+      case 'groggy': sfx('ooh', { v: .6 }); arena.roar(.6); if (!demo) hud.callout('GROGGY!', { small: true, color: '#ffe27a', side: e.f.idx ? 'r' : 'l', life: 1.1 }); say('groggy', 3, { chance: .6 }); break;
       case 'secondWind': sfx('supa', { v: .5, rate: .9 }); sfx('pop'); if (!demo) hud.callout('SECOND WIND!', { small: true, color: '#9dff6a', side: e.f.idx ? 'r' : 'l' }); say('wind', 7); break;
       case 'taunt': sfx(e.f.def.align === 'villain' ? 'boo' : 'pop', { v: .8 }); say('taunt', 3, { chance: .7 }); break;
       case 'climb': say('climb', 5); break;
@@ -72,7 +74,7 @@ export class Broadcast {
   }
   keep(i, p, from, to, name, vic) { if (this.best[i] && p < this.best[i].p) return; this.app.tape.save(from, to, { name, by: i, vic }); this.best[i] = { p, clip: this.app.tape.clip }; }
   update(dt) {
-    const { app } = this, m = app.match; if (this.flash > 0 && (this.flash -= dt) <= 0) app.arena.flashRate = 1; if (this.back > 0 && (this.back -= dt) <= 0 && !m.move && !m.lock) app.director.set({ k: 'hard' });
+    const { app } = this, m = app.match; if (m) m.f.forEach((f, i) => app.fx.dizzy(i, f.w.boneWorld('head'), f.st === 'groggy' && !this.demo, dt)); if (this.flash > 0 && (this.flash -= dt) <= 0) app.arena.flashRate = 1; if (this.back > 0 && (this.back -= dt) <= 0 && !m.move && !m.lock) app.director.set({ k: 'hard' });
     if (this.dive && app.tape.t > this.dive.at) { const d = this.dive; this.dive = null; if (!m.move && !m.lock && !m.pin) app.director.set({ k: 'hard' }, false); if (d.f.opp.sinceHit < 2.2) this.keep(d.f.idx, 2, d.from, app.tape.t, d.name, d.f.opp.idx); }
     if (this.themeOf && this.themeOf.mom.supa <= 0 && !m.move && m.phase === 'live') this.theme(null);
     for (const f of m.f) if (f.mom.supa > 0 && f.w.root.visible && Math.random() < dt * 34) app.fx.aura(f.w.boneWorld('chest'), Math.random() < .5 ? f.def.color : '#ffd23e');

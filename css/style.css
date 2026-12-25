@@ -279,3 +279,9 @@ kbd{flex:none;display:inline-grid;place-items:center;min-width:2.7rem;height:2.7
 .gd{top:11rem}.plate .un{top:12rem}
 
 html:has(.panel) #pausebtn{visibility:hidden}
+
+/* how close each wrestler is to being out on their feet */
+.dz{position:absolute;top:11rem;height:.9rem;width:16rem;background:#0e1030;border:.2rem solid var(--ink);box-shadow:0 0 0 .12rem #ffe27a;transform:skewX(var(--cut));opacity:0;transition:opacity .25s}.dz.on{opacity:1}
+.dz i{position:absolute;inset:0;background:linear-gradient(#fff3a8,#ffd23e 60%,#d99a00);transform-origin:left}.plate.b .dz i{transform-origin:right}.plate.a .dz{left:28rem}.plate.b .dz{right:28rem}
+.dz span{position:absolute;top:-.35rem;font:italic 900 1.6rem/1 var(--tv);color:#ffe27a;transform:skewX(calc(-1*var(--cut)))}.plate.a .dz span{left:16.8rem}.plate.b .dz span{right:16.8rem}
+.dz.hot{animation:dz .3s infinite alternate}@keyframes dz{to{filter:brightness(1.6)}}@media (prefers-reduced-motion:reduce){.dz.hot{animation:none}}

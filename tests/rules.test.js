@@ -62,3 +62,13 @@ test('side-on camera: the stick follows the screen and throws stay square to the
   const r = R.screenPad({ x: 1, z: 0 }, .5, Math.cos(.3), -Math.sin(.3)); assert.ok(Math.abs(Math.atan2(r.x, r.z) - (Math.PI / 2 + .3)) < 1e-9, 'right heads straight for the opponent');
   for (let a = -4; a < 4; a += .23) { const s = R.screenPad({ x: 1, z: 0 }, a, Math.cos(a), -Math.sin(a)).aim / (Math.PI / 2); assert.ok(Math.abs(s - Math.round(s)) < 1e-9); }
 });
+test('trading blows: whoever is hit can always act first', () => {
+  for (const k of ['tap', 'strong', 'power']) { const T = R.TRADE[k]; assert.ok(T.rest - T.stun >= .28, k + ' leaves time to swing back'); assert.ok(T.rest - R.TRADE.guard > T.stun, k + ' cannot be covered before an answer starts'); }
+  assert.ok(R.TRADE.power.rest > R.TRADE.strong.rest && R.TRADE.strong.rest > R.TRADE.tap.rest, 'bigger swings leave you open longer');
+});
+test('daze: several taps or a couple of big ones, then groggy, then down', () => {
+  const need = (kind) => { let d = 0, n = 0; while (d < 100) { d += R.dazeFrom(kind); n++; } return n; }; assert.ok(need('jab') >= 6); assert.ok(need('heavyStrike') === 4); assert.equal(need('powerPunch'), 2);
+  assert.equal(R.reaction({ kind: 'powerPunch', daze: 60 }), 'reel', 'nobody leaves their feet from a standing punch'); assert.equal(R.reaction({ kind: 'jab', daze: 101 }), 'groggy');
+  assert.equal(R.reaction({ kind: 'jab', daze: 0, groggy: true, taken: 0 }), 'groggy'); assert.equal(R.reaction({ kind: 'jab', daze: 0, groggy: true, taken: 2 }), 'drop'); assert.equal(R.reaction({ kind: 'heavyStrike', daze: 0, groggy: true }), 'drop');
+  assert.equal(R.reaction({ kind: 'sweep', daze: 10 }), 'reel'); assert.equal(R.reaction({ kind: 'sweep', daze: 60 }), 'drop'); assert.ok(R.dazeFrom('jab', { hp: 10 }) > R.dazeFrom('jab'));
+});

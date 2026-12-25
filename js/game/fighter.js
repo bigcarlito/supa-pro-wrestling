@@ -20,7 +20,7 @@ export class Fighter {
     this.x = idx ? 1.1 : -1.1; this.z = 0; this.y = 0; this.yaw = idx ? -Math.PI / 2 : Math.PI / 2; this.vx = 0; this.vz = 0; this.phase = 0; this.pad = emptyPad();
     this.reset(); this.setState('idle');
   }
-  reset() { this.hp = 100; this.mom = new Momentum(this.stats.hype); this.grip = new Grip(); this.hb = 0; this.ht = 0; this.stun = 0; this.combo = 0; this.comboT = 0; this.sinceHit = 9; this.falls = 0; this.guardV = 100; this.guardAt = -9; this.blockT = 9; this.lastBig = 'none'; this.lastBigT = 9; this.wind = true; this.vy = 0; this.hits = 0; this.buf = null; this.counterT = 0; this.tally = { damage: 0, moves: 0, strikes: 0, reversals: 0, finishers: 0, biggest: 0, biggestName: '—', lockWins: 0, perfects: 0 }; }
+  reset() { this.hp = 100; this.mom = new Momentum(this.stats.hype); this.grip = new Grip(); this.hb = 0; this.ht = 0; this.daze = 0; this.dazeT = 9; this.rest = 0; this.reply = 0; this.combo = 0; this.comboT = 0; this.sinceHit = 9; this.falls = 0; this.guardV = 100; this.guardAt = -9; this.blockT = 9; this.lastBig = 'none'; this.lastBigT = 9; this.wind = true; this.vy = 0; this.hits = 0; this.buf = null; this.counterT = 0; this.tally = { damage: 0, moves: 0, strikes: 0, reversals: 0, finishers: 0, biggest: 0, biggestName: '—', lockWins: 0, perfects: 0 }; }
   get standing() { return !['down', 'getup', 'pinned', 'pin', 'move', 'dive', 'perch', 'climb', 'fall', 'air'].includes(this.st); }
   get speed() { return (2.15 + this.stats.speed * .15) * this.mom.boost.speed * (.82 + .18 * clamp(this.hp / 60)); }
   get runSpeed() { return (4.6 + this.stats.speed * .22) * this.mom.boost.speed; }
