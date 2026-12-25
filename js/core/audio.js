@@ -24,4 +24,4 @@ export class Audio {
   len(key) { return this.vi?.[key]?.[2] || 0; }
 }
 const bars = (bpm, n) => n * 240 / bpm;
-const LOOP = { title: bars(132, 16), select: bars(112, 8), steele: bars(126, 8), voltage: bars(160, 8), graves: bars(72, 4), kodiak: bars(92, 6), gideon: bars(114, 8), cometa: bars(150, 8), arashi: bars(138, 8), val: bars(120, 8) };
+const LOOP = { title: bars(132, 16), select: bars(112, 8), steele: bars(126, 8), voltage: bars(160, 8), graves: bars(72, 4), kodiak: bars(92, 6), gideon: bars(114, 8), cometa: bars(150, 8), arashi: bars(138, 8), val: bars(120, 8), jax: bars(124, 8) };

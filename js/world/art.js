@@ -78,7 +78,7 @@ export function crowdAtlas() {
   }
   return tex(k, { magFilter: THREE.NearestFilter, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: 1 });
 }
-export const SIGNS = ['STEELE #1', 'KODIAK ATE\nMY LUNCH', 'HI MOM!', 'ZAP HIM!', 'I DIG\nGRAVES', '24K = FAKE', 'VIVA\nCOMETA', 'VAL HALLA\nAWAITS', 'STORM\nWARNING', 'SUPA!!!', 'I SKIPPED\nSCHOOL', 'BONK!', 'MARRY ME\nGIDEON', 'DOWN IN\nFRONT', 'ROW 12\nRULES', 'OUCH!'];
+export const SIGNS = ['STEELE #1', 'KODIAK ATE\nMY LUNCH', 'HI MOM!', 'ZAP HIM!', 'I DIG\nGRAVES', '24K = FAKE', 'VIVA\nCOMETA', 'VAL HALLA\nAWAITS', 'STORM\nWARNING', 'SUPA!!!', 'I SKIPPED\nSCHOOL', 'BONK!', 'MARRY ME\nGIDEON', 'JAX\nATTACK', 'ROW 12\nRULES', 'OUCH!'];
 export function signAtlas() {
   const W = 128, H = 80, [k, c] = cv(W * 4, H * 4), bg = ['#fff', '#ffe95a', '#ff8ac4', '#9be8ff', '#fff', '#c4ff8a'], fg = ['#e01f2d', '#14141c', '#1746d1', '#a0129a'];
   SIGNS.forEach((s, i) => { const x = (i % 4) * W, y = (i >> 2) * H; c.fillStyle = bg[i % 6]; c.fillRect(x, y, W, H); c.strokeStyle = 'rgba(0,0,0,.35)'; c.lineWidth = 3; c.strokeRect(x + 2, y + 2, W - 4, H - 4); c.fillStyle = fg[(i * 3) % 4]; c.textAlign = 'center'; c.textBaseline = 'middle'; const l = s.split('\n'); let f = l.length > 1 ? 34 : 44; c.font = `${f}px Anton, Impact`; const m = Math.max(...l.map((q) => c.measureText(q).width)); if (m > W - 14) f *= (W - 14) / m; c.font = `${f}px Anton, Impact`; l.forEach((q, j) => c.fillText(q, x + W / 2, y + H / 2 + (j - (l.length - 1) / 2) * f * 1.02 + 2)); });

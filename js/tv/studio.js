@@ -1,8 +1,8 @@
 // The studio set: wrestler select, tale of the tape, backstage interviews and portraits.
 import * as THREE from 'three';
 import { Wrestler } from '../model/wrestler.js'; import { Rig } from '../anim/pose.js'; import { SOLO } from '../anim/clips.js'; import { logoCanvas, tex, cv } from '../world/art.js'; import { toon } from '../model/toon.js';
-const POSE = { steele: 'poseHero', voltage: 'poseFlex', graves: 'poseGhoul', kodiak: 'poseArms', gideon: 'poseFlex', cometa: 'poseHero', arashi: 'poseArms', val: 'poseHero' };
-const TAUNT = { gideon: 'tauntPreen', graves: 'tauntThroat', voltage: 'tauntRoar', kodiak: 'tauntRoar', cometa: 'tauntRoar', arashi: 'tauntThroat' };
+const POSE = { steele: 'poseHero', voltage: 'poseFlex', graves: 'poseGhoul', kodiak: 'poseArms', gideon: 'poseFlex', cometa: 'poseHero', arashi: 'poseArms', val: 'poseHero', jax: 'poseFlex' };
+const TAUNT = { gideon: 'tauntPreen', graves: 'tauntThroat', voltage: 'tauntRoar', kodiak: 'tauntRoar', cometa: 'tauntRoar', arashi: 'tauntThroat', jax: 'tauntRoar' };
 export const poseOf = (id) => POSE[id] || 'poseHero', tauntOf = (id) => TAUNT[id] || 'tauntFlex';
 export class Studio {
   constructor() {

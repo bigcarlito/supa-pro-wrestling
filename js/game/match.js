@@ -287,7 +287,7 @@ export class Match {
   special(f) {
     const o = f.opp, d = f.dist(o), c = this.corner(f); if (o.st === 'down' && d < 1.65) return this.startPin(f, o);
     if (c) { f.setState('climb', { ...c, a: Math.atan2(c.cx, c.cz) }); f.play('climb', { fade: .12, speed: 1.15 + f.stats.speed * .04 + .3 }); f.vx = f.vz = 0; this.emit('climb', { f }); return; }
-    const t = { gideon: 'tauntPreen', graves: 'tauntThroat', voltage: 'tauntRoar', kodiak: 'tauntRoar', cometa: 'tauntRoar', arashi: 'tauntThroat' }[f.def.id] || 'tauntFlex'; f.setState('taunt'); f.play(t, { speed: 1.3 }); f.vx = f.vz = 0;
+    const t = { gideon: 'tauntPreen', graves: 'tauntThroat', voltage: 'tauntRoar', kodiak: 'tauntRoar', cometa: 'tauntRoar', arashi: 'tauntThroat', jax: 'tauntRoar' }[f.def.id] || 'tauntFlex'; f.setState('taunt'); f.play(t, { speed: 1.3 }); f.vx = f.vz = 0;
   }
   dive(f) {
     const o = f.opp, id = f.def.moves.dive; let tx, tz; if (DOWNED.has(o.st)) ({ x: tx, z: tz } = o.chest); else { tx = o.x; tz = o.z; } const d = Math.hypot(tx - f.x, tz - f.z), max = 3.9; if (d > max) { tx = f.x + (tx - f.x) / d * max; tz = f.z + (tz - f.z) / d * max; }

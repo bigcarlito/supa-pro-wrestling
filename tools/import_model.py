@@ -1,9 +1,10 @@
 """Turn a rigged GLB (Mixamo bone names, T or A pose, facing +Z) into a wrestler the game can load.
 
-  python3 tools/import_model.py in.glb models/name [--size 1024]
+  python3 tools/import_model.py in.glb models/name [--size 1024] [--solid-head]
 
 Writes name.json (mesh, weights on the game's bones, joint positions, hand shapes), name.jpg (colour) and name-n.jpg (normals).
-Then add  model: 'name'  to a wrestler in js/data/roster.js. Needs numpy and Pillow."""
+Then add  model: 'name'  to a wrestler in js/data/roster.js. If the mouth or hair
+stretches when the head tips, import again with --solid-head. Needs numpy and Pillow."""
 import base64, io, json, struct, sys
 import numpy as np
 from PIL import Image
@@ -37,8 +38,17 @@ def to(s):
     for k, v in (('Shoulder', 'clav'), ('Arm', 'arm'), ('ForeArm', 'fore'), ('Hand', 'hand'), ('UpLeg', 'thigh'), ('Leg', 'shin'), ('Foot', 'foot'), ('Toe', 'foot')):
         if r == k or (k in ('Hand', 'Toe') and r.startswith(k)): return [(v + side, 1)]
     raise SystemExit('unknown bone ' + s)
-for i, s in enumerate(name):
+# extra bones the rigger added (feathers, braids, cuffs) move with whatever they hang from
+known = lambda s: s in ('Hips', 'Neck') or s.startswith(('Head', 'Spine', 'Left', 'Right')); up = {c: i for i, nd in enumerate(G['nodes']) for c in nd.get('children', [])}
+def owner(j):
+    while not known(G['nodes'][j]['name'].split(':')[-1]): j = up[j]
+    return G['nodes'][j]['name'].split(':')[-1]
+own = [owner(j) for j in skin['joints']]
+for i, s in enumerate(own):
     for b, k in to(s): g[:, BONES.index(b)] += full[:, i] * k
+if '--solid-head' in sys.argv:  # some riggers tie big hair and beards to the chest: hand the face, and all that is well above the shoulders, to the head
+    sm = lambda a, b, v: (lambda t: t * t * (3 - 2 * t))(np.clip((v - a) / (b - a), 0, 1)); ny = J['Neck'][1]; hh = P[:, 1].max() - ny; x, y, z = P[:, 0], P[:, 1], P[:, 2] - J['Neck'][2]
+    face = sm(ny - .11 * hh, ny + .05 * hh, y) * sm(.05 * hh, .2 * hh, z) * sm(.5 * hh, .38 * hh, np.abs(x)); s = np.maximum(face, sm(ny + .2 * hh, ny + .4 * hh, y))[:, None]; g = g * (1 - s); g[:, BONES.index('head')] += s[:, 0]
 top = np.argsort(-g, 1)[:, :4]; tw = np.take_along_axis(g, top, 1); tw /= tw.sum(1, keepdims=True)
 
 # hand shapes: curl the fingers toward the palm, keep the difference
@@ -65,7 +75,7 @@ b64 = lambda x, t: base64.b64encode(np.ascontiguousarray(x).astype(t).tobytes())
 def sparse(d): dp, dn = d; i = np.where(np.abs(dp).max(1) > 1e-5 * H)[0]; return {'i': b64(i, '<u2'), 'p': b64(dp[i], '<f4'), 'n': b64(np.clip(dn[i], -2, 2) * 16000, '<i2')}
 assert len(P) < 65536, 'too many vertices'
 json.dump({'n': len(P), 'lo': lo.tolist(), 'hi': hi.tolist(), 'pos': b64(np.round((P - lo) / (hi - lo) * 65535), '<u2'), 'nor': b64(np.clip(N, -1, 1) * 32767, '<i2'), 'uv': b64(U, '<f4'), 'bone': b64(top, 'u1'), 'weight': b64(np.round(tw * 65535), '<u2'), 'tri': b64(T, '<u2'),
-    'joints': {k: np.round(v, 5).tolist() for k, v in J.items() if 'Hand' not in k or k.endswith('Hand')}, 'hands': hands, 'morphs': {k: sparse(v) for k, v in morphs.items()}}, open(out + '.json', 'w'))
+    'joints': {k: np.round(v, 5).tolist() for k, v in J.items() if known(k) and 'Hand' not in k or k.endswith('Hand')}, 'hands': hands, 'morphs': {k: sparse(v) for k, v in morphs.items()}}, open(out + '.json', 'w'))
 mat = G['materials'][0]; img(mat['pbrMetallicRoughness']['baseColorTexture']['index']).save(out + '.jpg', quality=88)
 if 'normalTexture' in mat: img(mat['normalTexture']['index']).save(out + '-n.jpg', quality=88)
 print(len(P), 'vertices', len(T) // 3, 'triangles')

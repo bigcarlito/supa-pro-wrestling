@@ -200,6 +200,26 @@ export const ROSTER = [
       },
     },
   },
+  {
+    id: 'jax', model: 'jungle', name: 'JUNGLE JAX', short: 'JAX', nick: 'The Midnight Roar', from: 'Parts Overgrown', ht: `5'11"`, wt: 281, align: 'hero',
+    color: '#f0a01e', color2: '#1f9a5a', style: 'Wild-Hearted Brawler',
+    stats: { power: 8, speed: 7, stamina: 8, tech: 5, hype: 9 }, scale: 1.03,
+    moves: { light: ['headbutt', 'hiptoss', 'bodyslam'], heavy: ['powerslam', 'chokeslam', 'suplex'], finisher: 'backbreaker', finisherName: 'THE VINE SNAPPER', ground: 'splash', running: 'clothesline', dive: 'divingsplash', heavyStrike: 'doubleaxe' },
+    promo: ['You hear me before you see me! And by the time you see me... it is far too late to RUN!', 'Four corners! Three ropes! And one way out! Tonight, the jungle comes to YOU!'],
+    theme: { key: 40, bpm: 124, mode: 'minor', feel: 'stomp' },
+    look: { // worn only if the model cannot load
+      build: { bulk: 1.18, chest: 1.05, waist: .98, arms: 1.08, legs: 1.04 },
+      skin: '#c98a66', skinLine: '#5e2410', girth: 1.12, shoulder: 1.08, waist: .96, pecs: 1.1, legs: 1.04, pads: { wrist: 1 }, boots: { top: -.12 },
+      hair: { kind: 'long', color: '#1a1412' }, beard: { kind: 'full', color: '#1a1412' }, headScale: 1.05, head: { jaw: 1.1, brow: 1.25 },
+      face: { iris: '#5a3a20', brow: '#1a1412', browW: .014, angry: -.01 },
+      gear(p, back) {
+        const Y = '#e8a83a', K = '#2a1a10';
+        p.poly([[-.3, 1.045], [.3, 1.045], [.3, .86], [.215, .865], [.02, .765], [-.02, .765], [-.215, .865], [-.3, .86]], Y);
+        for (let i = 0; i < 34; i++) { const x = -.27 + (i * .137) % .54, y = 1.03 - (i * .047) % .17; p.ell(x, y, .014, .011, K).ell(x, y, .006, .005, Y); }
+        p.limb('fore', (q) => q.band(-.14, -.3, '#d8d0c0')); p.limb('shin', (q) => { q.band(.075, -.055, K); q.band(-.2, -.6, '#d8d0c0'); });
+      },
+    },
+  },
 ];
 export const byId = Object.fromEntries(ROSTER.map((r) => [r.id, r]));
 

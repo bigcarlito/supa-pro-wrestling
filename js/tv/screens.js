@@ -3,6 +3,8 @@ import { ROSTER, byId } from '../data/roster.js';
 import { el, copyCanvas } from './hud.js';
 import { starRating } from '../game/rules.js';
 import { logoCanvas } from '../world/art.js';
+/** Wrestlers in the top row of the select screen; the rest sit centred below. */
+const COLS = Math.ceil(ROSTER.length / 2);
 const $ = (s, r) => r.querySelector(s), STAT = [['power', 'POWER'], ['speed', 'SPEED'], ['stamina', 'STAMINA'], ['tech', 'SKILL'], ['hype', 'HYPE']];
 const face = (app, d) => copyCanvas(app.portraits[d.id]);
 export class Screens {
@@ -18,7 +20,7 @@ export class Screens {
     const draw = () => rows.forEach((b, n) => { const it = items[n]; b.classList.toggle('on', n === i); b.firstChild.textContent = it.t; b.lastChild.textContent = it.val ? it.val() : it.small || ''; }); const pick = () => { const it = items[i]; if (it.go) { self.snd('ui_ok'); it.go(); } else if (it.r) { it.r(); self.snd('ui_move'); } draw(); }; draw(); const node = wrap ? wrap(ul) : ul;
     return { node, draw, input(m) { if (m.u || m.d) { i = (i + (m.d ? 1 : -1) + items.length) % items.length; self.snd('ui_move'); draw(); } const it = items[i]; if (m.l && it.l) { it.l(); self.snd('ui_move'); draw(); } if (m.r && it.r) { it.r(); self.snd('ui_move'); draw(); } if (m.ok) pick(); else if (m.back && back) { self.snd('ui_back'); back(); } } };
   }
-  title(go) { const n = el('<div class="title"><div class="press ink">PRESS ANY BUTTON</div><div class="foot ink">Eight original wrestlers. One belt. Keyboard, gamepad or touch.</div></div>'), l = logoCanvas(); l.className = 'logo'; n.prepend(l); n.addEventListener('pointerdown', () => go()); return this.push({ node: n, input: (m) => { if (m.ok || m.start) go(); } }); }
+  title(go) { const n = el('<div class="title"><div class="press ink">PRESS ANY BUTTON</div><div class="foot ink">Nine original wrestlers. One belt. Keyboard, gamepad or touch.</div></div>'), l = logoCanvas(); l.className = 'logo'; n.prepend(l); n.addEventListener('pointerdown', () => go()); return this.push({ node: n, input: (m) => { if (m.ok || m.start) go(); } }); }
   main(items, back) { const n = el('<div class="title"></div>'), l = logoCanvas(); l.className = 'logo'; n.append(l); const s = this.list(items, { back }); n.append(s.node); return this.push({ ...s, node: n }); }
   pause(items, back) { const s = this.list(items, { cls: 'mid', back }); const n = el('<div class="panel"></div>'); n.append(s.node); return this.push({ ...s, node: n }); }
   options(done) {
@@ -42,10 +44,10 @@ export class Screens {
       const s = [ROSTER[cur[0]], shown(1) ? ROSTER[cur[1]] : null]; [0, 1].forEach((i) => { const e = $(i ? '.side.b' : '.side.a', n), q = i && !s[1] ? champ && champ(ROSTER[cur[0]].id) : s[i]; e.hidden = !q; if (!q) return; e.style.setProperty('--c', q.color); e.firstChild.textContent = q.short; e.lastChild.textContent = i && !s[1] ? 'SUPA PRO CHAMPION' : ok[i] ? 'READY!' : i && !two ? 'OPPONENT' : `PLAYER ${i + 1}`; e.classList.toggle('ok', ok[i]); });
       const rx = 2.05 * Math.min(1, st.cam.aspect / 1.78), r = s[1] || (champ && champ(ROSTER[cur[0]].id)); st.put(0, s[0], { x: -rx, yaw: .30, attire: true }); st.put(1, r, { x: rx, yaw: -.30, attire: true, belt: !s[1] && !!r }); st.colors(s[0], r);
     }; let last = 0;
-    const mv = (p, i, quiet) => { cur[p] = i; last = p; if (!quiet) self.snd('ui_move'); draw(); }, lock = (p) => { const o = 1 - p; if (ok[o] && cur[o] === cur[p]) { self.snd('bad'); return; } ok[p] = true; last = p; self.snd('ui_ok'); app.audio.play('pop', { v: .4 }); app.com.reset(); app.audio.say(`name_${ROSTER[cur[p]].id}_0`); st.play(p, app.tauntOf(ROSTER[cur[p]].id)); if (!two && foe && p === 0) { if (cur[1] === cur[0]) cur[1] = (cur[0] + 1) % 8; } draw(); st.play(p, app.tauntOf(ROSTER[cur[p]].id)); if (active() < 0 && !over) over = 1.5; };
+    const mv = (p, i, quiet) => { cur[p] = i; last = p; if (!quiet) self.snd('ui_move'); draw(); }, lock = (p) => { const o = 1 - p; if (ok[o] && cur[o] === cur[p]) { self.snd('bad'); return; } ok[p] = true; last = p; self.snd('ui_ok'); app.audio.play('pop', { v: .4 }); app.com.reset(); app.audio.say(`name_${ROSTER[cur[p]].id}_0`); st.play(p, app.tauntOf(ROSTER[cur[p]].id)); if (!two && foe && p === 0) { if (cur[1] === cur[0]) cur[1] = (cur[0] + 1) % ROSTER.length; } draw(); st.play(p, app.tauntOf(ROSTER[cur[p]].id)); if (active() < 0 && !over) over = 1.5; };
     draw(); st.shot([0, 1.25, 7.0], [0, .93, 0], 26);
     return this.push({ node: n, tick(dt) { if (over > 0 && (over -= dt) <= 0) done(ROSTER[cur[0]], shown(1) ? ROSTER[cur[1]] : null); }, input(m) {
-      if (over) return; const go = (p, k) => { if (ok[p]) { if (k.back) { ok[p] = false; self.snd('ui_back'); draw(); return true; } return; } let i = cur[p]; if (k.l) i = i % 4 ? i - 1 : i + 3; if (k.r) i = i % 4 === 3 ? i - 3 : i + 1; if (k.u || k.d) i = (i + 4) % 8; if (i !== cur[p]) mv(p, i); if (k.ok) { lock(p); return true; } };
+      if (over) return; const go = (p, k) => { if (ok[p]) { if (k.back) { ok[p] = false; self.snd('ui_back'); draw(); return true; } return; } let i = cur[p]; const N = ROSTER.length, row = Math.floor(i / COLS) * COLS, w = Math.min(COLS, N - row); if (k.l) i = row + (i - row + w - 1) % w; if (k.r) i = row + (i - row + 1) % w; if (k.u || k.d) { const to = row ? 0 : COLS, half = (COLS - (N - COLS)) / 2; i = to + Math.max(0, Math.min((to ? N - COLS : COLS) - 1, Math.floor(i - row + (to ? -half : half) + .01))); } if (i !== cur[p]) mv(p, i); if (k.ok) { lock(p); return true; } };
       if (two) { go(0, m.p[0]); go(1, m.p[1]); if (m.back) back(); } else { const p = active(); if (m.back) { if (p === 1) { ok[0] = false; self.snd('ui_back'); draw(); } else back(); return; } if (p >= 0) go(p, { ...m.p[0] }); }
     } });
   }

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Generates the broadcast voices from js/data/commentary.js with Kokoro-82M (Apache-2.0).
-Usage: python3 tools/make_voices.py <kokoro.onnx> <voices dir with *.bin>
+Usage: python3 tools/make_voices.py <kokoro.onnx> <voices dir with *.bin> [--add]   (--add keeps every recorded line and makes only the missing ones)
 Needs: pip install onnxruntime kokoro-onnx numpy scipy. Output: audio/voices.mp3 + audio/voices.json"""
 import json, os, subprocess, sys, tempfile
 import numpy as np
@@ -12,7 +12,7 @@ ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'); SR = 2400
 CAST = {
  'buck': (['am_michael', 'am_fenrir'], 1.20, 1.05, 2.6, .05, 'en-us'), 'mouth': (['am_puck'], 1.16, 1.03, 2.0, .05, 'en-us'), 'ring': (['am_onyx', 'bm_george'], .92, .98, 2.2, .55, 'en-us'), 'ref': (['am_eric'], 1.1, 1.04, 3.0, .25, 'en-us'),
  'steele': (['am_fenrir'], 1.10, .95, 2.8, .12, 'en-us'), 'voltage': (['am_puck', 'am_fenrir'], 1.28, 1.02, 4.5, .12, 'en-us'), 'graves': (['am_onyx'], .78, .84, 1.6, .60, 'en-us'), 'kodiak': (['am_onyx', 'am_adam'], .86, .80, 2.4, .2, 'en-us'),
- 'gideon': (['bm_fable'], .98, 1.0, 1.4, .10, 'en-gb'), 'cometa': (['em_alex'], 1.08, 1.02, 2.0, .12, 'en-us'), 'arashi': (['jm_kumo'], .92, .95, 1.5, .15, 'en-us'), 'val': (['bf_emma', 'bf_isabella'], 1.02, .96, 1.9, .14, 'en-gb'),
+ 'gideon': (['bm_fable'], .98, 1.0, 1.4, .10, 'en-gb'), 'cometa': (['em_alex'], 1.08, 1.02, 2.0, .12, 'en-us'), 'arashi': (['jm_kumo'], .92, .95, 1.5, .15, 'en-us'), 'jax': (['am_fenrir', 'am_onyx'], 1.14, .88, 5.0, .16, 'en-us'), 'val': (['bf_emma', 'bf_isabella'], 1.02, .96, 1.9, .14, 'en-gb'),
 }
 _k = None
 def engine():
@@ -45,6 +45,7 @@ def speak(job):
 if __name__ == '__main__':
     src = "import('%s/js/data/commentary.js').then(m=>console.log(JSON.stringify(m.SCRIPT)))" % os.path.abspath(ROOT); script = json.loads(subprocess.run(['node', '-e', src], capture_output=True, text=True, check=True).stdout)
     jobs = [(f'{t}_{i}', l[0], l[2] if len(l) > 2 and l[2] else l[1]) for t, ls in script.items() for i, l in enumerate(ls)]; index, blob = {}, b''
+    if '--add' in sys.argv: index = json.load(open(os.path.join(ROOT, 'audio', 'voices.json'))); blob = open(os.path.join(ROOT, 'audio', 'voices.mp3'), 'rb').read(); jobs = [j for j in jobs if j[0] not in index]
     with ProcessPoolExecutor(4) as ex:
         for key, dur, data in ex.map(speak, jobs, chunksize=4): index[key] = [len(blob), len(data), round(dur, 2)]; blob += data
     open(os.path.join(ROOT, 'audio', 'voices.mp3'), 'wb').write(blob); json.dump(index, open(os.path.join(ROOT, 'audio', 'voices.json'), 'w'), separators=(',', ':')); print(len(jobs), 'lines', round(len(blob) / 1e6, 2), 'MB', round(sum(v[2] for v in index.values())), 's')
