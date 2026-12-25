@@ -278,4 +278,4 @@ kbd{flex:none;display:inline-grid;place-items:center;min-width:2.7rem;height:2.7
 .gr.no,.gl.no{animation:nogrip .3s}@keyframes nogrip{25%{translate:-.8rem}50%{translate:.8rem;filter:brightness(2.2)}75%{translate:-.4rem}}
 .gd{top:11rem}.plate .un{top:12rem}
 
-body:has(.panel) #pausebtn{display:none}
+html:has(.panel) #pausebtn{visibility:hidden}
