@@ -1,8 +1,9 @@
 // The broadcast truck: picks shots, keeps the action framed, shakes on impact.
 import * as THREE from 'three';
+import { profileTurn } from '../game/rules.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 export class Director {
-  constructor(cam) { this.cam = cam; this.pos = V(0, 3, 9); this.look = V(0, 1, 0); this.fov = 34; this.shot = { k: 'hard' }; this.t = 0; this.trauma = 0; this.n = 0; this.free = null; this.amount = 1; this.b = 0; this.bv = 0; this.punch = 0; }
+  constructor(cam) { this.cam = cam; this.pos = V(0, 3, 9); this.look = V(0, 1, 0); this.fov = 34; this.shot = { k: 'hard' }; this.t = 0; this.trauma = 0; this.n = 0; this.free = null; this.amount = 1; this.b = 0; this.bv = 0; this.punch = 0; this.side = false; this.ang = 0; this.av = 0; }
   shake(v) { this.trauma = Math.min(1, this.trauma + v * this.amount); }
   /** One hard bounce: the picture drops, kicks in towards the action and springs back. */
   jolt(v) { v *= this.amount; this.bv = Math.max(-3.2, this.bv - v * 2.2); this.punch = Math.max(this.punch, Math.min(1.3, v)); }
@@ -10,12 +11,24 @@ export class Director {
   /** Absolute shot used by entrances, menus and replays. */
   manual(pos, look, fov = 40, ease = 0) { this.free = { pos: V(...pos), look: V(...look), fov, ease }; if (!ease) { this.pos.copy(this.free.pos); this.look.copy(this.free.look); this.fov = fov; } }
   release(cut = true) { this.free = null; this.set({ k: 'hard' }, cut); }
+  /** Side-on mode: swing round the ring so the pair stay in profile, like a 2D fighter. Holds still through throws and when they are too close to tell. */
+  track(dt, m) {
+    const [a, b] = m.f, dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz), t = m.move ? 0 : profileTurn(this.ang, dx, dz), off = Math.sign(t) * Math.max(0, Math.abs(t) - .06), w = Math.max(0, Math.min(1, (d - .4) / .6));
+    if (this.snap) { this.ang += t; this.av = 0; } this.av += (Math.max(-1.7, Math.min(1.7, off * 4.5)) * w - this.av) * (1 - Math.exp(-dt * 8)); this.ang += this.av * dt;
+  }
+  /** Is this shot the side-on view? Finishers, pins and celebrations keep their own cameras. */
+  get profile() { const s = this.shot; return this.side && !this.free && (s.k === 'hard' || s.k === 'lock' || s.k === 'dive' || (s.k === 'move' && !s.M.finisher)); }
   update(dt, m) {
     this.t += dt; const p = V(0, 0, 0), l = V(0, 0, 0); let fov = 34, ease = 5; const as = this.cam.aspect, wide = as < 1.45 ? 1.45 / as : 1;
     if (this.free) { p.copy(this.free.pos); l.copy(this.free.look); fov = this.free.fov; ease = this.free.ease || 99; }
     else if (m) {
       const [a, b] = m.f, A = a.w.boneWorld('hips'), Bp = b.w.boneWorld('hips'), mx = (A.x + Bp.x) / 2, mz = (A.z + Bp.z) / 2, my = (A.y + Bp.y) / 2, spread = Math.hypot(A.x - Bp.x, (A.z - Bp.z) * .8), s = this.shot, k = s.k;
-      if (k === 'hard') { const d = (5.35 + Math.max(0, spread - 1.2) * .92) * Math.pow(wide, .85) * (s.zoom || 1); p.set(mx * .62, 2.05 + d * .115 + Math.max(0, Math.max(A.y, Bp.y) - 1.3) * .4, mz * .45 + d); l.set(mx * .86, .92 + (my - .9) * .35, mz * .5 - .25); if (s.up) { p.y += s.up; l.y += s.up; } ease = 6; fov = 35; }
+      if (this.side) this.track(dt, m); m.camAng = this.profile ? this.ang : null;
+      if (this.profile) {
+        fov = 33; ease = 9; const gap = Math.hypot(b.x - a.x, b.z - a.z), d = Math.max(4.9, (gap / 2 + 1.0) / (Math.tan(fov * Math.PI / 360) * as)) * (k === 'move' ? .94 : s.zoom ? (1 + s.zoom) / 2 : 1), hi = Math.max(0, Math.max(A.y, Bp.y) - 1.2), sx = Math.sin(this.ang), sz = Math.cos(this.ang);
+        p.set(mx + sx * d, 1.12 + d * .10 + hi * .35 + (s.up || 0), mz + sz * d); l.set(mx, .98 + hi * .40 + (s.up || 0), mz);
+      }
+      else if (k === 'hard') { const d = (5.35 + Math.max(0, spread - 1.2) * .92) * Math.pow(wide, .85) * (s.zoom || 1); p.set(mx * .62, 2.05 + d * .115 + Math.max(0, Math.max(A.y, Bp.y) - 1.3) * .4, mz * .45 + d); l.set(mx * .86, .92 + (my - .9) * .35, mz * .5 - .25); if (s.up) { p.y += s.up; l.y += s.up; } ease = 6; fov = 35; }
       else if (k === 'lock') {
         // Side-on to the pair, so neither hides the other, with player 1 on the left to match the meter unless that means shooting from the entrance side.
         const d = 4.35 * wide, ax = Bp.x - A.x, az = Bp.z - A.z, n = Math.hypot(ax, az) || 1; let sx = -az / n, sz = ax / n; if (sz < -.3) { sx = -sx; sz = -sz; }

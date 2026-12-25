@@ -1,4 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
+import * as R from '../js/game/rules.js';
 import { Momentum, TIERS, SUPA_TIME, GRADES, marker, SWEEPS, scorePress, settled, resolveLockup, zoneHalf, kickoutHalf, damage, starRating, fatigue, blockHit, comboEnder, pickStrike, pickBack, pressLevel, LONG, FULL, Grip, GRIP, pickRunStrike, STRING, deliberate, READY, CALM, aimWhip, PARRY } from '../js/game/rules.js';
 const press = (o) => scorePress({ center: .5, half: zoneHalf(o.grade), ...o });
 
@@ -50,3 +51,14 @@ test('punch and kick are different attacks at a run', () => {
 test('only distance decides, whatever the move', () => { assert.equal(resolveLockup(press({ grade: 'heavy', x: .53 }), press({ grade: 'light', x: .55 })), 0); assert.equal(resolveLockup(press({ grade: 'finisher', x: .52 }), press({ grade: 'whip', x: .51 })), 1); });
 test('being caught or hurt shrinks the zone, technique widens it', () => { assert.ok(zoneHalf('light', { hold: .62 }) < zoneHalf('light')); assert.ok(zoneHalf('light', { tech: 9 }) > zoneHalf('light')); });
 test('the hold settles as soon as nobody can get closer', () => { const a = press({ grade: 'light', x: .45 }); assert.equal(settled(a, null, .5, .5), false); assert.equal(settled(a, null, .56, .5), true); assert.equal(settled(null, press({ grade: 'light', x: .1 }), .9, .5), false, 'a miss leaves the door open'); });
+
+test('side-on camera: never turns more than a quarter, and swapping places needs no turn', () => {
+  assert.ok(Math.abs(R.profileTurn(0, 2, 0)) < 1e-9); assert.ok(Math.abs(R.profileTurn(0, -2, 0)) < 1e-9);
+  for (let a = -7; a < 7; a += .37) for (let b = 0; b < 6.3; b += .41) { const t = R.profileTurn(a, Math.cos(b), Math.sin(b)); assert.ok(Math.abs(t) <= Math.PI / 2 + 1e-9); const g = a + t; assert.ok(Math.abs(Math.sin(g) * Math.cos(b) + Math.cos(g) * Math.sin(b)) < 1e-9, 'camera looks square at the pair'); }
+});
+test('side-on camera: the stick follows the screen and throws stay square to the ropes', () => {
+  const p = R.screenPad({ x: 1, z: 0, strike: 1 }, 0, 2, 0); assert.ok(Math.abs(p.x - 1) < 1e-9 && Math.abs(p.z) < 1e-9); assert.equal(p.strike, 1); assert.equal(p.sx, 1);
+  const q = R.screenPad({ x: 0, z: -1 }, Math.PI / 2, 0, -2); assert.ok(Math.abs(q.x + 1) < 1e-9, 'up walks away from the camera');
+  const r = R.screenPad({ x: 1, z: 0 }, .5, Math.cos(.3), -Math.sin(.3)); assert.ok(Math.abs(Math.atan2(r.x, r.z) - (Math.PI / 2 + .3)) < 1e-9, 'right heads straight for the opponent');
+  for (let a = -4; a < 4; a += .23) { const s = R.screenPad({ x: 1, z: 0 }, a, Math.cos(a), -Math.sin(a)).aim / (Math.PI / 2); assert.ok(Math.abs(s - Math.round(s)) < 1e-9); }
+});

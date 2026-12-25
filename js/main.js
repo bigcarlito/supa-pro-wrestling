@@ -8,6 +8,7 @@ import { Post } from './world/post.js';
 import { Fx } from './world/fx.js';
 import { logoCanvas } from './world/art.js';
 import { Match, moveName } from './game/match.js';
+import { screenPad } from './game/rules.js';
 import { Director } from './tv/director.js';
 import { Studio, poseOf, tauntOf } from './tv/studio.js';
 import { Hud, el } from './tv/hud.js';
@@ -23,7 +24,7 @@ const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ease = (u) => u 
 
 class App {
   constructor() {
-    this.byId = byId; this.moveName = moveName; this.tauntOf = tauntOf; this.portraits = {}; this.opts = { diff: 1, style: 'hd', quality: 'auto', music: .6, sfx: .9, voice: 1, hints: true, shake: matchMedia('(prefers-reduced-motion: reduce)').matches ? .45 : 1, ...store.get('opts', {}) };
+    this.byId = byId; this.moveName = moveName; this.tauntOf = tauntOf; this.portraits = {}; this.opts = { diff: 1, style: 'hd', quality: 'auto', music: .6, sfx: .9, voice: 1, hints: true, cam: 'tv', shake: matchMedia('(prefers-reduced-motion: reduce)').matches ? .45 : 1, ...store.get('opts', {}) };
     this.input = new Input(); this.audio = new Audio(); this.hud = new Hud(this); this.screens = new Screens(this); this.com = new Commentary(this); this.tape = new Tape(); this.view = 'arena'; this.q = 1; this.ft = []; this.seq = null; this.wait = 0;
   }
   async boot() {
@@ -39,7 +40,7 @@ class App {
     await step('Showtime', 1); this.title(); this.last = performance.now(); requestAnimationFrame((t) => this.loop(t)); setTimeout(() => document.querySelector('#boot').classList.add('gone'), 80); window.ready = true;
   }
   // ---------------------------------------------------------------- picture
-  applyOpts(quiet) { const o = this.opts; this.post.style = o.style; this.director.amount = o.shake; this.audio.setVol('music', o.music); this.audio.setVol('sfx', o.sfx); this.audio.setVol('voice', o.voice); if (o.quality !== 'auto') this.q = o.quality === 'low' ? .55 : 1; this.post.bloom = o.quality !== 'low'; if (!quiet) store.set('opts', o); this.fit(); }
+  applyOpts(quiet) { const o = this.opts; this.post.style = o.style; this.director.amount = o.shake; this.director.side = o.cam === 'side' && !this.demo; this.audio.setVol('music', o.music); this.audio.setVol('sfx', o.sfx); this.audio.setVol('voice', o.voice); if (o.quality !== 'auto') this.q = o.quality === 'low' ? .55 : 1; this.post.bloom = o.quality !== 'low'; if (!quiet) store.set('opts', o); this.fit(); }
   fit(cssOnly) { const w = innerWidth, h = innerHeight; this.rem = Math.max(Math.min(w / 1280, h / 720), .46) * 10; document.documentElement.style.fontSize = this.rem + 'px'; if (cssOnly || !this.r) return; const d = Math.min(devicePixelRatio || 1, this.opts.quality === 'high' ? 2 : 1.5), cap = this.opts.quality === 'high' ? 3.7e6 : 2.3e6; let s = d * this.q; s = Math.min(s, Math.sqrt(cap / (w * h)) * this.q); const W = Math.max(2, Math.round(w * s)), H = Math.max(2, Math.round(h * s)); this.r.setPixelRatio(1); this.r.setSize(W, H, false); this.post.size(W, H); this.fx.pts.material.uniforms.h.value = H * 1.6; for (const c of [this.cam, this.studio.cam]) { c.aspect = w / h; c.updateProjectionMatrix(); } }
   /** A menu is open and owns the buttons. Passive screens are only pictures, so skipping still works over them. */
   get busy() { const c = this.screens.cur; return !!c && !c.passive; }
@@ -49,11 +50,14 @@ class App {
     requestAnimationFrame((q) => this.loop(q)); const raw = (t - this.last) / 1000; this.last = t; if (raw <= 0) return; this.adapt(raw); this.step(Math.min(raw, .05)); this.draw(Math.min(raw, .05));
   }
   step(dt) {
-    const I = this.input.poll(), S = this.screens; if (this.input.anyKey) { this.input.anyKey = false; this.audio.unlock(); } this.hud.wipeTick(dt); this.hud.update(this.paused ? 0 : dt); this.com.update(dt); const c = S.cur, busy = this.busy; if (c) { c.tick?.(dt); if (S.cur === c) c.input(I.menu); } else if (I.menu.start && this.match?.phase === 'live' && !this.demo) this.pause();
+    const I = this.input.poll(), S = this.screens; if (this.input.anyKey) { this.input.anyKey = false; this.audio.unlock(); } this.hud.wipeTick(dt); this.hud.update(this.paused ? 0 : dt); this.com.update(dt); const c = S.cur, busy = this.busy; if (c) { c.tick?.(dt); if (S.cur === c) c.input(I.menu); } else if (I.menu.start && this.match?.phase === 'live' && !this.demo) this.pause(); if (I.menu.cam && !busy && !this.paused && !this.demo && this.match?.phase === 'live') this.toggleCam();
     if (this.paused) return; const m = this.match; if (this.seq) this.runSeq(dt, this.tap || (!busy && (I.menu.ok || I.menu.start))); this.tap = false; if (this.tick) this.tick(dt); if (this.view === 'studio') this.studio.update(dt, this.talk);
-    else { if (m && !this.replaying) { m.update(dt, c && !this.demo ? null : I.pads); if (m.phase !== 'pre') this.tape.record(m.dt, m); this.cast?.update(dt); } if (this.beltUp && m?.winner) { const h = m.winner.w.boneWorld('handL', undefined, [0, -.085, 0]), b = this.beltUp; b.visible = !this.replaying; b.position.set(h.x, h.y + .015, h.z + .055); b.rotation.z = Math.sin(m.time * 2.6) * .10; } this.fx.update(this.replaying ? dt * this.replaying : (m?.dt ?? dt)); this.director.update(dt, m); this.arena.clearRopes(this.cam.position, dt, !this.director.free && this.director.shot.k === 'lock' ? 8 : 5.5); this.arena.update(dt); }
+    else { if (m && !this.replaying) { m.update(dt, c && !this.demo ? null : this.steer(I.pads, m)); if (m.phase !== 'pre') this.tape.record(m.dt, m); this.cast?.update(dt); } if (this.beltUp && m?.winner) { const h = m.winner.w.boneWorld('handL', undefined, [0, -.085, 0]), b = this.beltUp; b.visible = !this.replaying; b.position.set(h.x, h.y + .015, h.z + .055); b.rotation.z = Math.sin(m.time * 2.6) * .10; } this.fx.update(this.replaying ? dt * this.replaying : (m?.dt ?? dt)); this.director.update(dt, m); this.arena.clearRopes(this.cam.position, dt, !this.director.free && (this.director.shot.k === 'lock' || this.director.profile) ? 12 : 5.5, this.director.profile ? 2.9 : 2.1); this.arena.update(dt); }
     this.post.punch = Math.max(0, this.post.punch - dt * 5); this.crowdT = (this.crowdT || 0) - dt; if (this.crowdT < 0) { this.crowdT = .12; this.audio.crowd(this.view === 'arena' && !this.demo, this.arena.hype); }
   }
+  /** With the side-on camera, the stick means what it looks like on screen. */
+  steer(pads, m) { const D = this.director; if (!D.side) return pads; const [a, b] = m.f; return pads.map((p) => screenPad(p, D.ang, b.x - a.x, b.z - a.z)); }
+  toggleCam() { this.opts.cam = this.opts.cam === 'side' ? 'tv' : 'side'; this.applyOpts(); this.audio.play('ui_move'); this.hud.callout(this.opts.cam === 'side' ? 'SIDE-ON CAMERA' : 'TV CAMERA', { small: true, life: 1.1 }); }
   draw(dt) { const u = this.post.mf.uniforms; u.punch.value = this.post.punch; u.slow.value = this.replaying ? 1 : 0; const s = this.view === 'studio' ? this.studio : this; this.post.render(s.scene, s.cam, dt); }
 
   // ---------------------------------------------------------------- running order
@@ -64,7 +68,7 @@ class App {
   *cut(fn) { let done = false; this.hud.wipe(() => { fn(); done = true; }); yield { until: () => done }; yield { hold: .30 }; }
   *shot(d, fn) { let t = 0; fn(0, 0, 0); this.tick = (dt) => { t += dt; fn(clamp(t / d), t, dt); }; try { yield d; } finally { this.tick = null; } }
 
-  makeMatch(cfg) { this.killMatch(); const human = cfg.ctrl.map((c) => c !== 'cpu'); this.cast = new Broadcast(this, { demo: cfg.demo, human }); this.demo = !!cfg.demo; this.tape = new Tape(); this.match = new Match({ scene: this.scene, arena: this.arena, defs: cfg.defs, ctrl: cfg.ctrl, level: cfg.level, title: cfg.title, emit: (t, d) => this.cast.on(t, d) }); this.human = human; this.director.release(); this.arena.setMode('match'); this.arena.showLogo(); return this.match; }
+  makeMatch(cfg) { this.killMatch(); const human = cfg.ctrl.map((c) => c !== 'cpu'); this.cast = new Broadcast(this, { demo: cfg.demo, human }); this.demo = !!cfg.demo; this.director.side = this.opts.cam === 'side' && !this.demo; this.director.ang = 0; this.tape = new Tape(); this.match = new Match({ scene: this.scene, arena: this.arena, defs: cfg.defs, ctrl: cfg.ctrl, level: cfg.level, title: cfg.title, emit: (t, d) => this.cast.on(t, d) }); this.human = human; this.director.release(); this.arena.setMode('match'); this.arena.showLogo(); return this.match; }
   killMatch() { this.match?.dispose(); this.beltUp?.removeFromParent(); this.beltUp = null; this.match = null; this.replaying = 0; this.tick = null; }
 
   title() { this.seq = null; this.paused = false; this.input.two = false; this.hud.show(false); this.hud.clear(); this.hud.letter(false); this.com.reset(); this.com.mute = true; this.view = 'arena'; this.studio.clear(); this.attract(); this.screens.clear(); this.audio.music('title'); this.screens.title(() => { this.audio.unlock(); this.screens.clear(); this.audio.play('ui_ok'); setTimeout(() => this.audio.say('ui_title_0'), 350); this.menu(); }); }
@@ -131,6 +135,6 @@ class App {
     this.hud.letter(true); this.audio.music('victory'); this.arena.hypeTarget = 1; this.director.set({ k: 'win', off: .8 }); this.com.reset(); this.com.say('champ', 9, { force: true, i: 1 }); this.arena.showName(w.def, 'SUPA PRO CHAMPION'); const S = this.screens; let k = 0; this.tick = (dt) => { if (Math.random() < dt * 24) this.fx.confetti(6); if ((k -= dt) < 0) { k = 1.3; this.fx.boom((Math.random() - .5) * 7, 4.4, -2 - Math.random() * 3, pickOne(['#ffc61a', '#ff4aa8', '#38d0ff', w.def.color])); this.audio.play('pyro', { v: .4 }); } this.arena.roar(.9); };
     S.card(`<div class="sel"><div class="credits"><h2>${w.def.short} IS THE CHAMPION</h2><p class="ink">Five matches. Five pinfalls. One belt.</p><p class="ink" style="margin-top:2rem">${w.def.promo[1]}</p><p class="ink" style="margin-top:2.4rem;color:var(--gold)">Thanks for playing Supa Pro Wrestling.</p></div></div>`, null, [{ t: 'MAIN MENU', go: () => { this.tick = null; this.title(); S.clear(); this.menu(); } }]); yield { until: () => false };
   }
-  pause() { if (this.paused || this.demo || this.match?.phase !== 'live' || this.screens.cur) return; this.paused = true; const S = this.screens, res = () => { S.pop(); this.paused = false; this.last = performance.now(); }; this.com.reset(); this.audio.play('ui_ok'); S.pause([{ t: 'RESUME', go: res }, { t: 'HOW TO PLAY', go: () => S.how(() => S.pop()) }, { t: 'OPTIONS', go: () => S.options(() => { S.pop(); }) }, { t: 'QUIT MATCH', go: () => { this.paused = false; this.title(); S.clear(); this.menu(); } }], res); }
+  pause() { if (this.paused || this.demo || this.match?.phase !== 'live' || this.screens.cur) return; this.paused = true; const S = this.screens, res = () => { S.pop(); this.paused = false; this.last = performance.now(); }; this.com.reset(); this.audio.play('ui_ok'); S.pause([{ t: 'RESUME', go: res }, { t: 'HOW TO PLAY', go: () => S.how(() => S.pop()) }, S.camera(), { t: 'OPTIONS', go: () => S.options(() => { S.pop(); }) }, { t: 'QUIT MATCH', go: () => { this.paused = false; this.title(); S.clear(); this.menu(); } }], res); }
 }
 const app = window.spw = new App(); app.boot().catch((e) => { console.error(e); document.querySelector('#bootmsg').textContent = /webgl/i.test(String(e)) ? 'This browser cannot start WebGL, which the game needs.' : 'The ring collapsed: ' + e.message; });

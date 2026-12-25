@@ -277,3 +277,5 @@ kbd{flex:none;display:inline-grid;place-items:center;min-width:2.7rem;height:2.7
 .plate.spent .gr{box-shadow:0 0 0 .15rem #ff4a4a}.plate.spent .gr i{background:repeating-linear-gradient(115deg,#a01424 0 .6rem,#5a0a16 .6rem 1.2rem)}.plate.spent .gl{color:#ff6a6a;text-decoration:line-through}
 .gr.no,.gl.no{animation:nogrip .3s}@keyframes nogrip{25%{translate:-.8rem}50%{translate:.8rem;filter:brightness(2.2)}75%{translate:-.4rem}}
 .gd{top:11rem}.plate .un{top:12rem}
+
+body:has(.panel) #pausebtn{display:none}

@@ -18,6 +18,7 @@ Then open <http://localhost:5173>. There is nothing to install and no build step
 | Grapple | L | H | L | A / Cross |
 | Run | O or Shift | R | O | RB or RT |
 | Star | I | T | I | B / Circle |
+| Switch camera | Q | Q | Q |
 | Block | H | Space | U | LB or LT |
 | Pause | Esc or P | Esc or P | Esc or P | Start |
 

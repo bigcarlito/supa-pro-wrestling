@@ -103,6 +103,17 @@ export class Grip {
 const RUN_PUNCH = ['clothesline', 'shoulderblock'];
 /** Punch and kick are different attacks at a run. Everyone keeps their own signature on the button it belongs to. */
 export function pickRunStrike({ button, signature, big }) { const kick = button === 2; return RUN_PUNCH.includes(signature) !== kick ? signature : kick ? (big ? 'bigboot' : 'dropkick') : 'clothesline'; }
+const TAU = Math.PI * 2, halfTurn = (a) => a - TAU * Math.round(a / TAU);
+/** Side-on camera: the turn that puts a pair in profile. Either side of them will do, so it never needs more than a quarter turn, even when they swap places. */
+export const profileTurn = (ang, dx, dz) => { const d = halfTurn(Math.atan2(-dz, dx) - ang); return Math.abs(d) > Math.PI / 2 ? d - Math.sign(d) * Math.PI : d; };
+/** A stick direction as seen on screen, turned into the ring for a camera standing at `ang`. Left and right lock on to the line through both wrestlers.
+ *  `aim` is where a rope throw goes: straight on the stick stays straight in the ring, a diagonal finds a corner. */
+export function screenPad(p, ang, dx, dz) {
+  const x = p.x, z = p.z, m = Math.hypot(x, z); if (m < .01) return p; let a = Math.atan2(x, z) + ang; const line = Math.atan2(dx, dz);
+  if (Math.abs(z) < .3 * m) for (const l of [line, line + Math.PI]) if (Math.abs(halfTurn(l - a)) < .7) { a = l; break; }
+  const q = Math.PI / 2, diag = Math.min(Math.abs(x), Math.abs(z)) > .38 * m, aim = halfTurn(diag ? (Math.floor(a / q) + .5) * q : Math.round(a / q) * q);
+  return { ...p, x: Math.sin(a) * m, z: Math.cos(a) * m, sx: x, sz: z, aim };
+}
 /** Where a throw from (x, z) ends up. Ropes are always hit square on: the heading snaps to straight up, down, left or right.
     Only a diagonal the thrower is `held`ing goes for the buckles, when that corner is close enough to its line. */
 export function aimWhip(x, z, a, held = false, edge = 2.6, pull = 1.25) {

@@ -166,7 +166,7 @@ export class Match {
   reach(f) { f.setState('grab', { whip: true }); f.yaw = f.angTo(f.opp); f.play(GRAB, { fade: .05, speed: 1.2 }); f.vx = f.vz = 0; f.combo = 0; this.emit('swing', { f }); }
   throwOff(f) {
     const o = f.opp, p = f.pad; if (o.st === 'guard') { f.setState('hit'); f.play('hitGut', { fade: .05 }); f.vx = -Math.sin(f.yaw) * 2.4; f.vz = -Math.cos(f.yaw) * 2.4; o.counterT = this.time + .6; o.blockT = 0; this.hitstop(.05); this.emit('block', { f: o, by: f, kind: 'reach', pos: o.w.boneWorld('foreR') }); this.emit('throwBlocked', { f: o }); return; }
-    this.fling(f, o, Math.hypot(p.x, p.z) > .35 ? Math.atan2(p.x, p.z) : null);
+    this.fling(f, o, Math.hypot(p.x, p.z) > .35 ? p.aim ?? Math.atan2(p.x, p.z) : null);
   }
   /** Send `o` running from right where they stand. By default that is straight past the thrower, who steps out of the lane and hauls them through. */
   fling(f, o, held) {
@@ -237,14 +237,14 @@ export class Match {
   }
   /** Direction held picks which of the wrestler's moves each button performs. */
   options(f) { const i = f.pick ?? 0, m = f.def.moves, supa = f.mom.supa > 0, z = f.mom.boost.zone, L = this.lock, base = { zone: z, tired: f.tired, tech: f.stats.tech, hold: L.groggy === f ? HURT : L.behind === f ? CAUGHT : 1 }; return { light: { id: m.light[i], half: zoneHalf('light', { ...base, stat: f.stats.speed }) }, heavy: { id: m.heavy[i], half: zoneHalf('heavy', { ...base, stat: f.stats.power }) }, finisher: supa ? { id: m.finisher, half: zoneHalf('finisher', { ...base, stat: f.stats.tech }) } : null, whip: { id: 'whip', half: zoneHalf('whip', { ...base, stat: f.stats.speed }) } }; }
-  aim() { const L = this.lock; for (const f of this.f) { const p = f.pad; f.pick = p.z < -.4 ? 1 : p.z > .4 ? 2 : Math.abs(p.x) > .4 ? (p.x > 0 ? 1 : 2) : 0; L.mv[f.idx] = this.options(f); } }
+  aim() { const L = this.lock; for (const f of this.f) { const p = f.pad, x = p.sx ?? p.x, z = p.sz ?? p.z; f.pick = z < -.4 ? 1 : z > .4 ? 2 : Math.abs(x) > .4 ? (x > 0 ? 1 : 2) : 0; L.mv[f.idx] = this.options(f); } }
   updateLock(dt) {
     const L = this.lock; L.t += dt * (L.mt < 0 ? .22 : 1 + .5 * Math.sin(L.t * 3)); L.mt += dt; this.aim(); const calm = this.f.map((f) => { const p = f.pad; if (!(p.strike || p.grapple || p.run || p.special)) return true; const ok = deliberate(L.mt, L.tap[f.idx]); L.tap[f.idx] = L.mt; if (!ok && !L.press[f.idx]) this.emit('early', { f }); return ok; });
     if (L.mt < 0) return; if (!L.go) { L.go = 1; this.emit('go', L); } const m = marker(L.mt); L.m = m;
     if (m.pass > L.pass) { L.pass = m.pass; this.emit('sweep', { n: m.pass }); }
     for (const f of this.f) {
       if (L.press[f.idx] || m.pass < 0 || !calm[f.idx]) continue; const p = f.pad, o = L.mv[f.idx]; let g = p.strike ? 'light' : p.grapple ? 'heavy' : p.run ? 'whip' : p.special ? (o.finisher ? 'finisher' : null) : null; if (p.special && !o.finisher) this.emit('denied', { f }); if (!g) continue;
-      const r = scorePress({ grade: g, x: m.x, center: L.center, half: o[g].half }); if (g === 'whip') r.aim = Math.hypot(p.x, p.z) > .35 ? Math.atan2(p.x, p.z) : null; r.id = o[g].id; r.x = m.x; r.pass = m.pass; L.press[f.idx] = r; this.emit('press', { f, r });
+      const r = scorePress({ grade: g, x: m.x, center: L.center, half: o[g].half }); if (g === 'whip') r.aim = Math.hypot(p.x, p.z) > .35 ? p.aim ?? Math.atan2(p.x, p.z) : null; r.id = o[g].id; r.x = m.x; r.pass = m.pass; L.press[f.idx] = r; this.emit('press', { f, r });
     }
     if (m.pass < 0 || settled(...L.press, m.x, L.center)) this.resolve();
   }
