@@ -62,8 +62,8 @@ test('side-on camera: the stick follows the screen and throws stay square to the
   const r = R.screenPad({ x: 1, z: 0 }, .5, Math.cos(.3), -Math.sin(.3)); assert.ok(Math.abs(Math.atan2(r.x, r.z) - (Math.PI / 2 + .3)) < 1e-9, 'right heads straight for the opponent');
   for (let a = -4; a < 4; a += .23) { const s = R.screenPad({ x: 1, z: 0 }, a, Math.cos(a), -Math.sin(a)).aim / (Math.PI / 2); assert.ok(Math.abs(s - Math.round(s)) < 1e-9); }
 });
-test('trading blows: whoever is hit can always act first', () => {
-  for (const k of ['tap', 'strong', 'power']) { const T = R.TRADE[k]; assert.ok(T.rest - T.stun >= .28, k + ' leaves time to swing back'); assert.ok(T.rest - R.TRADE.guard > T.stun, k + ' cannot be covered before an answer starts'); }
+test('trading blows: a fresh wrestler who is hit acts first, a dazed one is beaten to it', () => {
+  for (const k of ['tap', 'strong', 'power']) { const T = R.TRADE[k]; assert.ok(T.rest - R.stunFor(k, 13) >= .14, k + ' leaves time to swing back'); assert.ok(R.stunFor(k, 95) > T.rest, k + ' beats a badly dazed wrestler'); assert.ok(T.stun < T.rest, k + ' can always be blocked next time'); }
   assert.ok(R.TRADE.power.rest > R.TRADE.strong.rest && R.TRADE.strong.rest > R.TRADE.tap.rest, 'bigger swings leave you open longer');
 });
 test('daze: several taps or a couple of big ones, then groggy, then down', () => {

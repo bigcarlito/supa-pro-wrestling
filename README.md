@@ -40,7 +40,7 @@ Hold a direction to switch between three quick and three power moves. Hold a dir
 
 **Momentum.** Damage you deal without taking any snowballs the meter through Warmed Up, Rolling and On Fire. Each tier makes you faster, hits harder and widens your zones. Getting hit wipes most of it, and it drains if you stall. A full meter lights SUPA MODE: 13 seconds, best boosts, finisher unlocked, your theme music on the speakers.
 
-**Strikes.** Fights are a trade. Whoever takes a hit recovers before whoever threw it, so every blow hands over the turn: hit back, block, or dodge. Nobody can be hit again before they have had the chance to act.
+**Strikes.** Fights are a trade. Take a hit while you are fresh and you recover before whoever threw it, so you can hit back, block, or dodge. The fuller your daze meter, the slower you answer, until they can land a second before you swing. You can always get a block up in time.
 
 Punch and kick each have three levels. Tap for a quick hit, press a little longer for a strong one, or hold until your wrestler glows gold and let go for a power strike, which goes straight through a block. Bigger hits hurt more but leave you open for longer, and getting hit while holding knocks you out of it.
 

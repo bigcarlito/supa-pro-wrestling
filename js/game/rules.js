@@ -71,15 +71,19 @@ export function blockHit({ kind, guard, since }) {
   const g = guard - (GUARD_COST[kind] ?? 20); return g <= 0 ? { result: 'break', guard: 60, chip: CHIP } : { result: 'block', guard: g, chip: CHIP };
 }
 // ------------------------------------------------------------------ trading blows
-// Whoever takes a hit recovers before whoever threw it, so every blow hands over the turn: hit back, or block and wait for the next one.
+// A fresh wrestler who takes a hit recovers before whoever threw it: hit back, or block and wait for the next one. The more dazed they are the slower they answer, until the attacker beats them to it.
 export const TRADE = {
-  tap: { stun: .26, rest: .56 }, strong: { stun: .44, rest: .78 }, power: { stun: .66, rest: 1.0 }, // how long the one hit is stuck, and how long until the attacker can throw another
-  free: .26, // rest between blows on someone who cannot answer
-  guard: .13, // the attacker gets their guard up this much before they can swing again
+  tap: { stun: .17, rest: .36 }, strong: { stun: .30, rest: .52 }, power: { stun: .50, rest: .72 }, // how long the one hit is stuck, and how long until the attacker can throw another
+  slow: .26, // added to the time stuck, at a full daze meter
+  drag: .25, // and how much slower their own strikes come out
+  free: .20, // rest between blows on someone who cannot answer
+  guard: .03, // the attacker gets their guard up this much before they can swing again
   reply: .95, // a hit back inside this long is an answer
 };
+/** How long a hit keeps someone from hitting back, given how dazed it leaves them. */
+export const stunFor = (size, daze) => TRADE[size].stun + TRADE.slow * clamp(daze / 100) ** 1.6;
 /** What each clean hit adds to the daze meter. At 100 they are out on their feet. */
-export const DAZE = { jab: 15, kick: 17, heavyStrike: 31, uppercut: 36, gutkick: 36, sweep: 16, powerPunch: 56, powerKick: 50, running: 40 };
+export const DAZE = { jab: 13, kick: 15, heavyStrike: 28, uppercut: 36, gutkick: 36, sweep: 16, powerPunch: 56, powerKick: 50, running: 40 };
 export const DAZE_HOLD = 1.6, DAZE_FADE = 9, DAZE_ANSWER = 7, TRIP = 45; // seconds before it fades, how fast, how much landing one of your own clears, and how dazed they must be for a sweep to work
 export function dazeFrom(kind, { boost = 1, hp = 100, scale = 1 } = {}) { return (DAZE[kind] ?? 15) * scale * (.5 + boost * .5) * (1.35 - .35 * clamp(hp / 100)); }
 /** What a clean blow does to someone standing: 'reel' leaves them on their feet and next to act, 'groggy' leaves them open, 'drop' puts them on the mat. */
@@ -143,7 +147,7 @@ export function aimWhip(x, z, a, held = false, edge = 2.6, pull = 1.25) {
 }
 
 // ------------------------------------------------------------------ damage and pins
-export const DMG = { jab: 2.1, kick: 2.4, uppercut: 4.6, heavyStrike: 4.8, powerPunch: 8, powerKick: 8.4, sweep: 3, gutkick: 3.4, corner: 3.4, stomp: 1.5, ground: 4.4, running: 5.4, dive: 12, light: 5.6, heavy: 10.4, finisher: 25, backdrop: 8, counter: 6, crash: 6 };
+export const DMG = { jab: 1.9, kick: 2.2, uppercut: 4.6, heavyStrike: 4.8, powerPunch: 8, powerKick: 8.4, sweep: 3, gutkick: 3.4, corner: 3.4, stomp: 1.5, ground: 4.4, running: 5.4, dive: 12, light: 5.6, heavy: 10.4, finisher: 25, backdrop: 8, counter: 6, crash: 6 };
 export function damage(kind, att, def, boost = 1, scale = 1) { return DMG[kind] * scale * (0.82 + att.power * 0.035) * (1.14 - def.stamina * 0.024) * boost; }
 /** Long matches wear both wrestlers down, so nothing drags. */
 export const fatigue = (clock) => 1 + clamp((clock - 75) / 110) * 0.8;
