@@ -4,7 +4,8 @@
 
 Writes name.json (mesh, weights on the game's bones, joint positions, hand shapes), name.jpg (colour) and name-n.jpg (normals).
 Then add  model: 'name'  to a wrestler in js/data/roster.js. If the mouth or hair
-stretches when the head tips, import again with --solid-head. Needs numpy and Pillow."""
+stretches when the head tips, import again with --solid-head. Aim for about
+10,000 to 20,000 triangles: heavier meshes should be simplified first (tools/simplify_model.mjs). Needs numpy and Pillow."""
 import base64, io, json, struct, sys
 import numpy as np
 from PIL import Image

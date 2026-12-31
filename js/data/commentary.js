@@ -47,7 +47,7 @@ for (const w of ROSTER) {
   const nm = say || w.name.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase()); const wt = `${w.wt} pounds`;
   SCRIPT['ent_' + w.id] = [[R, `From ${w.from}, weighing ${wt}... ${w.name}!`, `From ${w.from}. Weighing in at ${wt}. ${nm}!`]];
   SCRIPT['win_' + w.id] = [[R, `Here is your winner... ${w.name}!`, `Here is your winner! ${nm}!`]];
-  SCRIPT['fin_' + w.id] = [[B, `${w.moves.finisherName}!`, { graves: 'Six feet down! Six feet down!', cometa: 'Cola de Cometa! Cola de Cometa!', val: 'The Ragnarok Spin! Ragnarok!' }[w.id] || `The ${w.moves.finisherName.toLowerCase().replace(/^the /, '')}! The ${w.moves.finisherName.toLowerCase().replace(/^the /, '')}!`]];
+  SCRIPT['fin_' + w.id] = [[B, `${w.moves.finisherName}!`, { graves: 'Six feet down! Six feet down!', cometa: 'Cola de Cometa! Cola de Cometa!', val: 'The Ragnarok Spin! Ragnarok!', dash: "That's a wrap! That is a wrap!" }[w.id] || `The ${w.moves.finisherName.toLowerCase().replace(/^the /, '')}! The ${w.moves.finisherName.toLowerCase().replace(/^the /, '')}!`]];
   SCRIPT['promo_' + w.id] = w.promo.map((t) => [w.id, t]);
   SCRIPT['name_' + w.id] = [[R, `${w.name}!`, `${nm}!`]];
 }

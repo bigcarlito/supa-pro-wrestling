@@ -220,6 +220,26 @@ export const ROSTER = [
       },
     },
   },
+  {
+    id: 'dash', model: 'star', name: 'DASH HOLLYWOOD', short: 'DASH', nick: 'The Leading Man', from: 'Every Billboard in Hollywood', ht: `6'0"`, wt: 241, align: 'villain',
+    color: '#b45cff', color2: '#ff2fa8', style: 'Insufferable Superstar',
+    stats: { power: 6, speed: 8, stamina: 6, tech: 7, hype: 10 }, scale: 1.03,
+    moves: { light: ['kneelift', 'armdrag', 'hiptoss'], heavy: ['cutter', 'backbreaker', 'ddt'], finisher: 'piledriver', finisherName: "THAT'S A WRAP", ground: 'elbowdrop', running: 'bigboot', dive: 'divingelbow', heavyStrike: 'haymaker' },
+    promo: ["You're welcome! For what? For ME! I do my own stunts, I write my own reviews, and baby, they are ALL five stars!", 'Listen up, nobodies! There are no second takes with Dash Hollywood. I walk in, I look incredible, and THAT is a wrap!'],
+    theme: { key: 42, bpm: 128, mode: 'mixo', feel: 'glam' },
+    look: { // worn only if the model cannot load
+      build: { bulk: 1.12, chest: 1.03, waist: .97, arms: 1.05, legs: 1.0 },
+      skin: '#e0a074', skinLine: '#8a4420', girth: 1.0, shoulder: 1.05, waist: .92, pecs: 1.04, legs: .98, pads: { knee: 1, wrist: 1 }, boots: { top: -.1 },
+      hair: { kind: 'long', color: '#d9b56a' }, headScale: 1.02, head: { jaw: 1.08, nose: .95 }, cape: { color: '#ff2fa8', lining: '#18c4cc', len: .8 }, shades: '#1a1420',
+      face: { iris: '#3a8ac0', brow: '#a07a3a', smirk: 1, angry: .002 },
+      gear(p, back) {
+        const V = '#6a22b8', P = '#ff2fa8', T = '#18b8c0', G = '#f0cf7a', W = '#fff6fb';
+        p.band(1.045, .3, V, .32); p.band(1.05, 1.03, G, .32);
+        p.limb('thigh', (q, s) => { q.band(.1, -.5, V); q.poly([[s * .0, .04], [s * .13, .06], [s * .05, -.2], [s * .13, -.2], [s * .0, -.46], [s * .03, -.24], [-s * .04, -.22]], back ? T : P); if (!back) q.star(-s * .04, -.32, .04, W, 5, .45); });
+        p.limb('fore', (q) => { q.band(-.14, -.3, W); q.band(-.18, -.25, P); }); p.limb('shin', (q) => { q.band(.08, -.055, G); q.star(0, .012, .034, W, 5, .45); q.band(-.055, -.12, T); q.band(-.095, -.6, W); q.band(-.095, -.122, G); q.band(-.5, -.6, P); });
+      },
+    },
+  },
 ];
 export const byId = Object.fromEntries(ROSTER.map((r) => [r.id, r]));
 
