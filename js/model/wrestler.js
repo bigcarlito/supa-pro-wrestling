@@ -143,7 +143,7 @@ export class Wrestler {
   }
   /** One imported mesh with its own gear and face, on the same bones. Hands change shape instead of being swapped. */
   dressModel({ geo, map, normalMap }, rig, skel, ink) {
-    const m = toon({ map, normalMap, spec: .20, ao: false }); this.mats.push(m); this.headMat = null; this.entrance = new THREE.Group(); this.hands = { L: { cur: 'open' }, R: { cur: 'open' } };
+    const m = toon({ map, normalMap, spec: .20, ao: false, soft: .14 }); m.normalScale.set(.6, .6); this.mats.push(m); this.headMat = null; this.entrance = new THREE.Group(); this.hands = { L: { cur: 'open' }, R: { cur: 'open' } };
     const body = this.body = new THREE.SkinnedMesh(geo, m); rig.add(body); body.bind(skel, new THREE.Matrix4().copy(rig.matrixWorld)); body.castShadow = body.receiveShadow = true; body.frustumCulled = false;
     if (ink) { const o = this.inkBody = new THREE.SkinnedMesh(geo, inkMaterial(0x0a0610, 1)); rig.add(o); o.bind(skel, body.bindMatrix); o.frustumCulled = false; o.morphTargetInfluences = body.morphTargetInfluences; }
   }

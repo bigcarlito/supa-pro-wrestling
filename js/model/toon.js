@@ -13,7 +13,8 @@ uniform vec3 uGlow; uniform float uGlowAmt; uniform float uFlash; uniform float 
 uniform sampler2D uTex; uniform vec4 uBounds; uniform vec4 uFront; uniform vec4 uBack;
 #endif
 uniform vec4 uShine; uniform float uSweat;
-${MIRROR}float bandStep(float e, float x){ float w = max(fwidth(x)*0.9, 0.012); return smoothstep(e-w, e+w, x); }
+${MIRROR}uniform float uSoft; // 0: hard comic bands. Detailed models need softer ones, or every dent in the skin becomes a blotch.
+float bandStep(float e, float x, float k){ float w = max(fwidth(x)*0.9, 0.012 + uSoft * k); return smoothstep(e-w, e+w, x); }
 `;
 
 const FRAG_COLOR = /* glsl */`
@@ -36,7 +37,7 @@ const FRAG_OUT = /* glsl */`
   vec3 lc = mix(vec3(1.0), clamp(irr / max(L, 0.02), 0.0, 1.8), 0.55);
   float a = mix(1.0, vAo, 0.85);
   float s = L * a;
-  float ramp = 0.30 * bandStep(0.20, s) + 0.34 * bandStep(0.42, s) + 0.26 * bandStep(0.66, s) + 0.10 * bandStep(1.02, s);
+  float ramp = 0.30 * bandStep(0.20, s, .8) + 0.34 * bandStep(0.42, s, 1.0) + 0.26 * bandStep(0.66, s, 1.2) + 0.10 * bandStep(1.02, s, 1.6);
   ramp = mix(ramp, clamp(s, 0.0, 1.0), 0.22);
   vec3 dark = base * uShade;
   vec3 col = mix(dark, base * 1.12, ramp) * lc * mix(0.55, 1.0, clamp(L * 1.5, 0.0, 1.0));
@@ -44,8 +45,8 @@ const FRAG_OUT = /* glsl */`
   float ndv = clamp(dot(normal, V), 0.0, 1.0);
   vec3 H = normalize(V + normalize(vec3(-0.35, 0.95, 0.35)));
   float sp = pow(max(dot(normal, H), 0.0), 34.0);
-  col += uSpec * bandStep(0.55, sp) * a * vec3(1.0, 0.94, 0.84) * clamp(L, 0.0, 1.0);
-  float rim = bandStep(0.62, (1.0 - ndv) * (0.6 + 0.4 * normal.y + 0.25 * abs(normal.x)));
+  col += uSpec * bandStep(0.55, sp, 3.0) * a * vec3(1.0, 0.94, 0.84) * clamp(L, 0.0, 1.0);
+  float rim = bandStep(0.62 + uSoft * .9, (1.0 - ndv) * (0.6 + 0.4 * normal.y + 0.25 * abs(normal.x)), 1.9);
   col += rim * uRim * uRimCol * (0.35 + base) * clamp(L * 1.4, 0.15, 1.0);
   if (uShine.x + uShine.y > 0.0) { // polished things: part paint, part picture of the arena
     vec3 rf = mirror(normal, vViewPosition, uShine.z); float q = pow(1.0 - ndv, 3.0);
@@ -64,11 +65,11 @@ const FRAG_OUT = /* glsl */`
 `;
 
 export function toon(opts = {}) {
-  const { color = 0xffffff, proj = null, spec = 0, rim = 0.55, shade = [0.34, 0.24, 0.40], rimCol = [0.75, 0.88, 1.0], ao = true, rest = false, map = null, normalMap = null, side = THREE.FrontSide, emissive = 0, transparent = false, shine = null } = opts;
+  const { color = 0xffffff, proj = null, spec = 0, rim = 0.55, shade = [0.34, 0.24, 0.40], rimCol = [0.75, 0.88, 1.0], ao = true, rest = false, map = null, normalMap = null, side = THREE.FrontSide, emissive = 0, transparent = false, shine = null, soft = 0 } = opts;
   const m = new THREE.MeshLambertMaterial({ color, map, normalMap, side, emissive, transparent });
   const u = m.userData.u = {
     uShade: { value: new THREE.Vector3(...shade) }, uRimCol: { value: new THREE.Vector3(...rimCol) }, uRim: { value: rim }, uSpec: { value: spec },
-    uGlow: { value: new THREE.Color(1, 0.6, 0.1) }, uGlowAmt: { value: 0 }, uFlash: { value: 0 }, uTime: { value: 0 }, uSweat: { value: 0 }, uShine: { value: new THREE.Vector4(...(shine || [0, 0, 0, 0])) },
+    uGlow: { value: new THREE.Color(1, 0.6, 0.1) }, uGlowAmt: { value: 0 }, uFlash: { value: 0 }, uTime: { value: 0 }, uSweat: { value: 0 }, uSoft: { value: soft }, uShine: { value: new THREE.Vector4(...(shine || [0, 0, 0, 0])) },
   };
   if (proj) {
     u.uTex = { value: proj.tex }; u.uBounds = { value: new THREE.Vector4(...proj.bounds) };
