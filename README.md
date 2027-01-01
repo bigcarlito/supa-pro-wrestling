@@ -24,7 +24,7 @@ Then open <http://localhost:5173>. There is nothing to install and no build step
 
 Punch, kick, grapple, a click or a tap skips an entrance, promo or replay.
 
-Star does whatever fits the moment: pin a downed opponent, climb when you are in a corner, taunt anywhere else, and hit your finisher from a lock-up in SUPA MODE. Phones and tablets get an on-screen stick and buttons.
+Star does whatever fits the moment: pin a downed opponent, climb when you are in a corner, leave the ring when you lean on the ropes, roll back in from outside, taunt anywhere else, and hit your finisher from a lock-up in SUPA MODE. Phones and tablets get an on-screen stick and buttons.
 
 Screen shake can be turned down or off in Options.
 
@@ -55,6 +55,10 @@ Three unanswered taps make the fourth a strong one. Away and kick is a leg sweep
 **The ropes.** Hold away and grapple to reach for a throw. They run straight past you from where they stand, or straight up, down, left or right if you hold that way, and they can't stop until they have bounced off both sides. A block shrugs it off and a quick strike beats it. At a run, punch and kick are different attacks: both take them off their feet, and kicks send them higher.
 
 **Corners.** Hold a diagonal on a throw to send them into the buckles, where they hang. Work them over with strikes, or run and strike for a splash.
+
+**Outside the ring.** Lean on the ropes and press Star to climb out, and press it again beside the ring to roll back in under the bottom rope. With your back to the ropes, hold away and grapple to throw someone over the top. A running attack, or a full-power strike on someone groggy, sends them over too if they are near the ropes. Out there you can fight as usual, throw them into the barricade, the steps or the announce table, or throw them back in. You can also dive on them from a corner. Nobody can be pinned on the floor.
+
+**The count.** Stay out for a count of 20 and you lose. The referee is usually slow to start, four to nine seconds, and quicker each time someone goes out. Each wrestler has their own count, and if both reach 20 together nobody wins. He holds the last number until a move has finished. The numbers are in `RingCount` in `js/game/rules.js`.
 
 **Pins.** The pinned wrestler gets one press per count, in a green zone that shrinks with damage and with whatever just hit them.
 

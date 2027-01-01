@@ -2,7 +2,7 @@
 import { Wrestler } from '../model/wrestler.js';
 import { Rig } from '../anim/pose.js';
 import { SOLO, MOVES } from '../anim/clips.js';
-import { Momentum, Grip, clamp } from './rules.js';
+import { Momentum, Grip, clamp, FLOOR, STRIP, keepOut, sideOf } from './rules.js';
 import { RING } from '../world/arena.js';
 
 const D = Math.PI / 180, TAU = Math.PI * 2;
@@ -20,20 +20,23 @@ export class Fighter {
     this.x = idx ? 1.1 : -1.1; this.z = 0; this.y = 0; this.yaw = idx ? -Math.PI / 2 : Math.PI / 2; this.vx = 0; this.vz = 0; this.phase = 0; this.pad = emptyPad();
     this.reset(); this.setState('idle');
   }
-  reset() { this.hp = 100; this.mom = new Momentum(this.stats.hype); this.grip = new Grip(); this.hb = 0; this.ht = 0; this.daze = 0; this.dazeT = 9; this.rest = 0; this.reply = 0; this.combo = 0; this.comboT = 0; this.sinceHit = 9; this.falls = 0; this.guardV = 100; this.guardAt = -9; this.blockT = 9; this.lastBig = 'none'; this.lastBigT = 9; this.wind = true; this.vy = 0; this.hits = 0; this.buf = null; this.counterT = 0; this.tally = { damage: 0, moves: 0, strikes: 0, reversals: 0, finishers: 0, biggest: 0, biggestName: '—', lockWins: 0, perfects: 0 }; }
-  get standing() { return !['down', 'getup', 'pinned', 'pin', 'move', 'dive', 'perch', 'climb', 'fall', 'air'].includes(this.st); }
+  /** Height of whatever they are standing on: the mat, or the arena floor. */
+  get base() { return this.out ? FLOOR : 0; }
+  reset() { this.hp = 100; this.out = false; this.mom = new Momentum(this.stats.hype); this.grip = new Grip(); this.hb = 0; this.ht = 0; this.daze = 0; this.dazeT = 9; this.rest = 0; this.reply = 0; this.combo = 0; this.comboT = 0; this.sinceHit = 9; this.falls = 0; this.guardV = 100; this.guardAt = -9; this.blockT = 9; this.lastBig = 'none'; this.lastBigT = 9; this.wind = true; this.vy = 0; this.hits = 0; this.buf = null; this.counterT = 0; this.tally = { damage: 0, moves: 0, strikes: 0, reversals: 0, finishers: 0, biggest: 0, biggestName: '—', lockWins: 0, perfects: 0 }; }
+  get standing() { return !['down', 'getup', 'pinned', 'pin', 'move', 'dive', 'perch', 'climb', 'fall', 'air', 'exit', 'enter'].includes(this.st); }
   get speed() { return (2.15 + this.stats.speed * .15) * this.mom.boost.speed * (.82 + .18 * clamp(this.hp / 60)); }
   get runSpeed() { return (4.6 + this.stats.speed * .22) * this.mom.boost.speed; }
   get tired() { return 1 - clamp(this.hp / 70); }
   setState(s, o = {}) { if (s !== 'idle' && s !== 'hit') this.buf = null; this.prev = this.st; this.st = s; this.t = 0; this.o = o; }
   play(name, { fade = .1, speed = 1 } = {}) { this.clip = typeof name === 'string' ? SOLO[name] : name; this.clipName = name; this.ct = 0; this.cs = speed; this.rig.fade(fade); }
-  dist(o) { return Math.hypot(o.x - this.x, o.z - this.z); }
+  /** How far away someone is. The ring apron counts as out of reach. */
+  dist(o) { return Math.hypot(o.x - this.x, o.z - this.z) + (this.out === o.out ? 0 : 4); }
   angTo(o) { return Math.atan2(o.x - this.x, o.z - this.z); }
   facing(o, tol = 1.1) { return Math.abs(wrap(this.angTo(o) - this.yaw)) < tol; }
   /** Direction the head points when lying down. */
   get headDir() { const s = this.downType === 'prone' ? 1 : -1; return [Math.sin(this.yaw) * s, Math.cos(this.yaw) * s]; }
   get chest() { const h = this.headDir, k = .30 * this.scale; return { x: this.x + h[0] * k, z: this.z + h[1] * k }; }
-  clampRing(lim = LIMIT) { const px = this.x, pz = this.z; this.x = clamp(this.x, -lim, lim); this.z = clamp(this.z, -lim, lim); return px !== this.x || pz !== this.z; }
+  clampRing(lim = LIMIT) { if (this.out) { const k = keepOut(this.x, this.z); this.x = k.x; this.z = k.z; return k.hit; } const px = this.x, pz = this.z; this.x = clamp(this.x, -lim, lim); this.z = clamp(this.z, -lim, lim); return px !== this.x || pz !== this.z; }
   /** Fold a clip's root travel into the fighter's world position. */
   bake(c, anchor, kx = 1) { const k = this.scale * kx, s = Math.sin(anchor.yaw), q = Math.cos(anchor.yaw), lx = c[0] * k, lz = c[2] * k; this.x = anchor.x + lx * q + lz * s; this.z = anchor.z - lx * s + lz * q; this.yaw = wrap(anchor.yaw + c[4] * D); }
 
@@ -66,7 +69,12 @@ export class Fighter {
 }
 
 /** Farthest points each move reaches, so pairs are nudged away from the ropes. */
-export function fitAnchor(clip, anchor, sc) {
+export function fitAnchor(clip, anchor, sc, out) {
+  if (out) { // on the floor: turn to run along the strip, where there is room, and keep off the ring and the barricade
+    const [nx, nz] = sideOf(anchor.x, anchor.z), sg = Math.sin(anchor.yaw) * nz + Math.cos(anchor.yaw) * nx >= 0 ? 1 : -1, yaw = Math.atan2(nz * sg, nx * sg); let lo = 0, hi = 0, r0 = 0, r1 = 0; if (clip) for (const cl of [clip.a, clip.v]) for (const k of cl.keys) { const q = k.c[1] < .4 ? .8 : .3; lo = Math.min(lo, k.c[2] * sc - q); hi = Math.max(hi, k.c[2] * sc + q); const w = k.c[0] * sc * sg * (nx ? 1 : -1); r0 = Math.min(r0, w); r1 = Math.max(r1, w); }
+    const t = anchor.x * nz + anchor.z * nx, r = anchor.x * nx + anchor.z * nz, A = sg > 0 ? lo : -hi, B = sg > 0 ? hi : -lo, T = clamp(t, -STRIP.out - A, STRIP.out - B), table = nx < 0 && T + B > -2.2 && T + A < 1, steps = nz !== 0 && T + A < -1.9 && T + B > -4.1, R = clamp(r, steps ? 5.15 : table ? 4.3 : 4.35 - r0, table ? 4.7 : steps ? 5.45 : 5.45 - r1);
+    return { x: nx * R + nz * T, y: FLOOR, z: nz * R + nx * T, yaw };
+  }
   const a = { ...anchor }, s = Math.sin(a.yaw), c = Math.cos(a.yaw); let dx = 0, dz = 0;
   for (const cl of [clip.a, clip.v]) for (const k of cl.keys) { const y = k.c[1], reach = y < .4 ? .55 : .1, lx = k.c[0] * sc, lz = k.c[2] * sc, x = a.x + lx * c + lz * s, z = a.z - lx * s + lz * c, L = 2.62 - reach * .5; if (x > L) dx = Math.min(dx, L - x); if (x < -L) dx = Math.max(dx, -L - x); if (z > L) dz = Math.min(dz, L - z); if (z < -L) dz = Math.max(dz, -L - z); }
   a.x += dx; a.z += dz; return a;

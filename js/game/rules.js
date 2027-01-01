@@ -160,3 +160,41 @@ export function kickoutHalf({ hp, count, after = 'none', edge = 0, falls = 0 }) 
 export const gauss = (r = Math.random) => Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(6.28318 * r());
 /** TV-style star rating from how good the match was. */
 export function starRating({ time, moves, nearFalls, leadChanges, finishers, reversals }) { const s = 1 + Math.min(1, moves / 16) + Math.min(1, nearFalls * 0.34) + Math.min(0.8, leadChanges * 0.16) + Math.min(0.6, finishers * 0.4) + Math.min(0.4, reversals * 0.12) + (time > 60 && time < 420 ? 0.3 : 0); return Math.round(clamp(s, 0.5, 5) * 4) / 4; }
+
+// ------------------------------------------------------------------ outside the ring
+// The ring is a square island. Around it runs a strip of floor with a barricade on the far side.
+export const FLOOR = -1.12, STRIP = { in: 3.80, out: 6.0, mid: 4.85 };
+/** Things standing on the floor, as boxes that already include room for a body: [name, x0, x1, z0, z1]. */
+export const BLOCKS = [['STEEL STEPS', -3.75, -2.25, 3.4, 4.72], ['STEEL STEPS', 2.25, 3.75, -4.72, -3.4], ['ANNOUNCE TABLE', -7, -5.2, -.85, 2.05]];
+/** Keep a point on the floor strip. `hit` names whatever it ran into, or is null. */
+export function keepOut(x, z) {
+  let hit = null; const L = STRIP.out; if (Math.abs(x) > L) { x = Math.sign(x) * L; hit = 'BARRICADE'; } if (Math.abs(z) > L) { z = Math.sign(z) * L; hit = 'BARRICADE'; }
+  if (Math.abs(x) < STRIP.in && Math.abs(z) < STRIP.in) { hit = 'RING'; if (Math.abs(x) > Math.abs(z)) x = (Math.sign(x) || 1) * STRIP.in; else z = (Math.sign(z) || 1) * STRIP.in; }
+  for (const [n, x0, x1, z0, z1] of BLOCKS) if (x > x0 && x < x1 && z > z0 && z < z1) { hit ||= n; const o = [[x - x0, x0, z], [x1 - x, x1, z], [z - z0, x, z0], [z1 - z, x, z1]].filter(([, a, b]) => Math.max(Math.abs(a), Math.abs(b)) >= STRIP.in && Math.max(Math.abs(a), Math.abs(b)) <= L).sort((a, b) => a[0] - b[0])[0]; if (o) [, x, z] = o; }
+  return { x, z, hit };
+}
+/** Which side of the ring a point is on, as a unit vector pointing away from the ring. */
+export const sideOf = (x, z) => (Math.abs(x) > Math.abs(z) ? [Math.sign(x) || 1, 0] : [0, Math.sign(z) || 1]);
+/** The next point to walk to on the way round the ring. Straight there unless the ring is in between. */
+export function wayRound(x, z, tx, tz) {
+  const clear = (ax, az, bx, bz) => { for (let i = 1; i < 16; i++) { const u = i / 16, k = keepOut(ax + (bx - ax) * u, az + (bz - az) * u); if (k.hit && k.hit !== 'BARRICADE') return false; } return true; }; if (clear(x, z, tx, tz)) return [tx, tz];
+  const C = 5.1, P = [[C, C], [C, -C], [-C, -C], [-C, C], [-3, 5.5], [3, -5.5], [-4.5, .6], [-1.7, 5.2], [1.7, -5.2]], N = P.length, d = P.map(([a, b]) => (clear(a, b, tx, tz) ? Math.hypot(a - tx, b - tz) : 1e9));
+  for (let k = 0; k < N; k++) for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) if (d[j] < 1e8 && clear(...P[i], ...P[j])) d[i] = Math.min(d[i], d[j] + Math.hypot(P[i][0] - P[j][0], P[i][1] - P[j][1]));
+  let b = null, bc = 1e9; P.forEach(([a, c], i) => { const q = Math.hypot(a - x, c - z); if (q > .25 && clear(x, z, a, c) && q + d[i] < bc) { bc = q + d[i]; b = P[i]; } }); return b || [tx, tz];
+}
+export const COUNT_OUT = 20;
+/** The referee's count. Each wrestler has a tally of their own, so leaving late never costs you someone else's seconds.
+ *  He is usually in no hurry to start, but he gets less patient every time somebody goes out. */
+export class RingCount {
+  constructor(r = Math.random) { this.r = r; this.n = [0, 0]; this.was = [false, false]; this.trips = 0; this.t = 0; this.wait = 0; this.on = false; this.away = 0; }
+  delay() { const quick = this.r() < .15, s = quick ? 1.5 + this.r() * 1.5 : 4 + this.r() * 5; return Math.max(1.5, s * .88 ** (this.trips - 1)); }
+  get top() { return Math.max(...this.n); }
+  /** `hold` stops him finishing the count while a move is under way. Returns null or { start }, { n }, { back, n } or { out: [bool, bool] }. */
+  tick(dt, out, hold = false) {
+    let ev = null; if (!this.was[0] && !this.was[1] && (out[0] || out[1])) { this.trips++; this.t = 0; this.on = false; this.away = 0; this.wait = this.delay(); }
+    for (const i of [0, 1]) { if (this.was[i] && !out[i]) { if (this.n[i]) ev = { back: i, n: this.n[i] }; this.n[i] = 0; } this.was[i] = out[i]; }
+    if (!out[0] && !out[1]) { this.on = false; return ev; } this.away += dt; if (ev) return ev; this.t += dt;
+    if (!this.on) { if (this.t < this.wait) return null; this.on = true; this.t = 1; } if (this.t < 1) return null; if (hold && this.top >= COUNT_OUT - 1) { this.t = 1; return null; } this.t -= 1; for (const i of [0, 1]) if (out[i]) this.n[i]++;
+    return this.top >= COUNT_OUT ? { out: this.n.map((n) => n >= COUNT_OUT), n: this.top } : { n: this.top, start: this.top === 1 };
+  }
+}

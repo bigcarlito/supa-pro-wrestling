@@ -72,3 +72,18 @@ test('daze: several taps or a couple of big ones, then groggy, then down', () =>
   assert.equal(R.reaction({ kind: 'jab', daze: 0, groggy: true, taken: 0 }), 'groggy'); assert.equal(R.reaction({ kind: 'jab', daze: 0, groggy: true, taken: 2 }), 'drop'); assert.equal(R.reaction({ kind: 'heavyStrike', daze: 0, groggy: true }), 'drop');
   assert.equal(R.reaction({ kind: 'sweep', daze: 10 }), 'reel'); assert.equal(R.reaction({ kind: 'sweep', daze: 60 }), 'drop'); assert.ok(R.dazeFrom('jab', { hp: 10 }) > R.dazeFrom('jab'));
 });
+test('the floor: nobody ends up inside the ring, the steps, the table or the crowd', () => {
+  const L = R.STRIP, bad = (x, z) => (Math.abs(x) < L.in - 1e-9 && Math.abs(z) < L.in - 1e-9) || Math.max(Math.abs(x), Math.abs(z)) > L.out + 1e-9 || R.BLOCKS.some(([, a, b, c, d]) => x > a + 1e-9 && x < b - 1e-9 && z > c + 1e-9 && z < d - 1e-9);
+  for (let x = -7; x <= 7; x += .23) for (let z = -7; z <= 7; z += .23) { const k = R.keepOut(x, z); assert.ok(!bad(k.x, k.z), `${x},${z}`); } assert.equal(R.keepOut(0, 3.5).hit, 'RING'); assert.equal(R.keepOut(6.4, 0).hit, 'BARRICADE'); assert.equal(R.keepOut(0, 4.8).hit, null);
+});
+test('the way round the ring gets there from anywhere', () => {
+  for (let i = 0; i < 150; i++) { const at = () => { const a = Math.random() * 7, k = R.keepOut(Math.cos(a) * 5.2, Math.sin(a) * 5.2); return [k.x, k.z]; }, t = at(); let [x, z] = at(), n = 0; while (Math.hypot(x - t[0], z - t[1]) > .3 && n++ < 400) { const [a, b] = R.wayRound(x, z, ...t), d = Math.hypot(a - x, b - z) || 1, k = R.keepOut(x + (a - x) / d * .12, z + (b - z) / d * .12); x = k.x; z = k.z; } assert.ok(n < 400, `stuck at ${x},${z} on the way to ${t}`); }
+});
+test('the count: a slow start, then one a second to twenty', () => {
+  const run = (out, r) => { const c = new R.RingCount(r); let t = 0, first = 0; for (;;) { const e = c.tick(1 / 60, out(t, c)); t += 1 / 60; if (e?.start) first = t; if (e?.out || t > 90) return { t, first, e, c }; } };
+  const q = run(() => [true, false], () => .5); assert.ok(q.first > 5 && q.first < 8, 'he takes his time'); assert.ok(Math.abs(q.t - q.first - 19) < .1); assert.deepEqual(q.e.out, [true, false]);
+  let n = 0; for (let i = 0; i < 2000; i++) { const c = new R.RingCount(); c.trips = 1; if (c.delay() > 3.5) n++; } assert.ok(n > 1600 && n < 1850, 'usually slow, not always');
+  assert.deepEqual(run((t) => [true, t > 15], () => .5).e.out, [true, false], 'leaving late never costs you their seconds'); assert.deepEqual(run(() => [true, true], () => .5).e.out, [true, true]);
+  const back = run((t, c) => [c.top < 10 && t < 40, false], () => .5); assert.ok(!back.e, 'getting back in stops it'); assert.equal(back.c.top, 0);
+});
+test('the count waits for a move to finish before the last number', () => { const c = new R.RingCount(() => 0); for (let i = 0; i < 3000; i++) assert.ok(!c.tick(1 / 60, [true, true], true)?.out); assert.equal(c.top, 19); let e; for (let i = 0; i < 90 && !e?.out; i++) e = c.tick(1 / 60, [true, false]) ?? e; assert.deepEqual(e.out, [true, false]); });

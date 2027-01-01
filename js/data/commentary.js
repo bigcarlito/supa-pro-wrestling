@@ -40,6 +40,15 @@ export const SCRIPT = {
   three: [[B, 'One, two, three! It is all over!'], [B, 'Got the three count! What a match!'], [M, "I need a drink after that one, Buck."]],
   champ: [[R, 'And, the new, Supa Pro World Champion!', 'And, the new, Soopah Pro, World Champion!'], [B, 'We have a new champion! The place has come unglued!']],
   replay: [[B, "Let's take another look at that!"], [M, 'Oh, roll that back! I love it!'], [B, 'Watch this, right here!']],
+  over: [[B, 'Over the top rope and down to the floor!'], [B, 'Out of the ring! What a fall!'], [M, 'That is a long way down, Buck!'], [B, 'Sent clean over the top!']],
+  outside: [[B, 'Taking it outside!'], [B, 'We are spilling out to the floor!'], [M, "Get back in there, they can't pay you from the parking lot!"]],
+  slowref: [[M, "Any day now, ref! Start counting!"], [B, 'The referee is in no hurry to start this count!'], [M, 'Somebody wake up the referee!'], [B, 'Still no count from the official!']],
+  latecount: [[B, 'Better get back in there! Running out of time!'], [B, 'The count is getting high!'], [M, 'Leave them out there, ref! Count faster!']],
+  beatcount: [[B, 'Just beat the count!'], [B, 'Back in with no time to spare!'], [M, 'Oh, come on! That was twenty!']],
+  smash: [[B, 'Right into the steel! Oh my!'], [B, 'There is nothing soft out there!'], [M, 'I felt that from my seat, Buck!']],
+  countout: [[B, 'Counted out! It is over!'], [M, 'Twenty! Ring the bell! That counts!'], [B, 'Did not make it back in time!']],
+  doublecount: [[B, 'They are both counted out! Nobody wins this one!'], [M, 'Nobody wins? I want my money back!']],
+  oc: ['One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen', 'Twenty'].map((n) => [F, n + '!']),
   count1: [[F, 'One!']], count2: [[F, 'Two!']], count3: [[F, 'Three!']], twoonly: [[F, 'Two count! Only two!']],
 };
 for (const w of ROSTER) {

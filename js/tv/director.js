@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { profileTurn } from '../game/rules.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 export class Director {
-  constructor(cam) { this.cam = cam; this.pos = V(0, 3, 9); this.look = V(0, 1, 0); this.fov = 34; this.shot = { k: 'hard' }; this.t = 0; this.trauma = 0; this.n = 0; this.free = null; this.amount = 1; this.b = 0; this.bv = 0; this.punch = 0; this.side = false; this.ang = 0; this.av = 0; }
+  constructor(cam) { this.cam = cam; this.pos = V(0, 3, 9); this.look = V(0, 1, 0); this.fov = 34; this.shot = { k: 'hard' }; this.t = 0; this.trauma = 0; this.n = 0; this.free = null; this.amount = 1; this.b = 0; this.bv = 0; this.punch = 0; this.side = false; this.o = 0; this.ang = 0; this.av = 0; }
   shake(v) { this.trauma = Math.min(1, this.trauma + v * this.amount); }
   /** One hard bounce: the picture drops, kicks in towards the action and springs back. */
   jolt(v) { v *= this.amount; this.bv = Math.max(-3.2, this.bv - v * 2.2); this.punch = Math.max(this.punch, Math.min(1.3, v)); }
@@ -23,10 +23,14 @@ export class Director {
     if (this.free) { p.copy(this.free.pos); l.copy(this.free.look); fov = this.free.fov; ease = this.free.ease || 99; }
     else if (m) {
       const [a, b] = m.f, A = a.w.boneWorld('hips'), Bp = b.w.boneWorld('hips'), mx = (A.x + Bp.x) / 2, mz = (A.z + Bp.z) / 2, my = (A.y + Bp.y) / 2, spread = Math.hypot(A.x - Bp.x, (A.z - Bp.z) * .8), s = this.shot, k = s.k;
+      const isOut = a.out || b.out, floor = isOut && (k === 'move' ? a.out : k === 'dive' ? s.f.o.y1 < 0 || s.f.out : true); this.o = this.snap ? +isOut : this.o + (isOut - this.o) * (1 - Math.exp(-dt * 5)); const o = this.o; // how far the picture has moved from the ring to the floor outside it
       if (this.side) this.track(dt, m); m.camAng = this.profile ? this.ang : null;
       if (this.profile) {
         fov = 33; ease = 9; const gap = Math.hypot(b.x - a.x, b.z - a.z), d = Math.max(4.9, (gap / 2 + 1.0) / (Math.tan(fov * Math.PI / 360) * as)) * (k === 'move' ? .94 : s.zoom ? (1 + s.zoom) / 2 : 1), hi = Math.max(0, Math.max(A.y, Bp.y) - 1.2), sx = Math.sin(this.ang), sz = Math.cos(this.ang);
-        p.set(mx + sx * d, 1.12 + d * .10 + hi * .35 + (s.up || 0), mz + sz * d); l.set(mx, .98 + hi * .40 + (s.up || 0), mz);
+        p.set(mx + sx * d, 1.12 + d * .10 + hi * .35 + (s.up || 0), mz + sz * d); l.set(mx, .98 + hi * .40 + (s.up || 0), mz); if (o > .01) { const D = d + .5 * o; p.set(mx + sx * D, p.y + (2.75 - p.y + (s.up || 0) * .6) * o, mz + sz * D); l.y += (my - .2 + (s.up || 0) * .7 - l.y) * o; }
+      }
+      else if (floor && (k === 'hard' || k === 'lock' || k === 'move' || k === 'dive')) { // from above the ring or the front row, always looking the same way so the stick keeps its meaning
+        const sp = Math.hypot(A.x - Bp.x, (A.z - Bp.z) * .8, A.y - Bp.y), d = (5.3 + Math.max(0, sp - 1.2) * .95) * Math.pow(wide, .85) * (k === 'move' ? .86 : s.zoom || 1); p.set(mx * .84, 2.35 + d * .12 + (s.up || 0) * .8 + (a.out !== b.out && mz < 0 ? Math.min(2.2, -mz * 1.1) : mz < -2 ? .5 : 0), mz + d); l.set(mx * .97, my - .25 + (s.up || 0) * .8, mz - .1); ease = 5; fov = 35;
       }
       else if (k === 'hard') { const d = (5.35 + Math.max(0, spread - 1.2) * .92) * Math.pow(wide, .85) * (s.zoom || 1); p.set(mx * .62, 2.05 + d * .115 + Math.max(0, Math.max(A.y, Bp.y) - 1.3) * .4, mz * .45 + d); l.set(mx * .86, .92 + (my - .9) * .35, mz * .5 - .25); if (s.up) { p.y += s.up; l.y += s.up; } ease = 6; fov = 35; }
       else if (k === 'lock') {
