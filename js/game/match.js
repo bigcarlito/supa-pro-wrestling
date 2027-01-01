@@ -1,6 +1,6 @@
 // Match flow: who may do what, what connects, who gets the move, and the three-count.
 import { Fighter, wrap, turn, LIMIT, CAN_ACT, DOWNED, fitAnchor, SOLO, MOVES, RING, emptyPad } from './fighter.js';
-import { LOCKUP, PIN } from '../anim/clips.js';
+import { overTop, LOCKUP, PIN } from '../anim/clips.js';
 import { posePair } from '../anim/pair.js';
 import { blockHit, pickStrike, pickBack, comboEnder, pressLevel, HOLD_MAX, GRIP, pickRunStrike, STRING, aimWhip, marker, scorePress, resolveLockup, settled, HURT, CAUGHT, zoneHalf, damage, kickoutHalf, fatigue, COUNT_TIME, clamp, DMG, TRADE, DAZE_HOLD, DAZE_FADE, DAZE_ANSWER, dazeFrom, stunFor, reaction, SWEEPS, READY, deliberate, FLOOR, STRIP, keepOut, sideOf, RingCount, HARD, overSide } from './rules.js';
 import { Brain } from './ai.js';
@@ -61,7 +61,7 @@ export class Match {
     if (f.y > f.base || f.vy > 0) return; f.y = f.base; const p = Math.min(1.35, .45 - f.vy * .14); this.emit('thud', { f, y: f.base, x: f.x, z: f.z, p: f.o.bounced ? p * .6 : p });
     if (f.o.over) { f.o.over = 0; f.clampRing(); this.hurt(f, f.opp, 'crash', { scale: .8 * HARD, name: 'OVER THE TOP ROPE', big: true, pos: { x: f.x, y: f.y + .4, z: f.z } }); this.hitstop(.12); }
     else if (!f.o.bounced) this.splat(f);
-    if (!f.o.bounced) { f.o.bounced = 1; f.vy = 2.1; f.vx *= .5; f.vz *= .5; } else if (f.o.roll) { f.bake(f.clip.keys[f.clip.keys.length - 1].c, f); this.toDown(f, 'prone'); } else this.toDown(f, 'supine');
+    if (!f.o.bounced) { f.o.bounced = 1; f.vy = 2.1; f.vx *= .5; f.vz *= .5; } else this.toDown(f, f.o.prone ? 'prone' : 'supine');
   }
   /** Out on their feet: wobbling, wide open, and unable to do anything but shake it off. */
   groggy(f, t = 2.3) { f.setState('groggy', { dur: t, hits: 0 }); f.play('groggy', { fade: .16 }); f.daze = 0; f.vx = f.vz = 0; f.combo = f.hits = 0; this.emit('groggy', { f }); }
@@ -339,7 +339,7 @@ export class Match {
   atRopes(f) { if (f.out) return null; const [nx, nz] = sideOf(f.x, f.z), p = f.pad; return Math.max(Math.abs(f.x), Math.abs(f.z)) > 2.3 && (p.x * nx + p.z * nz > .35 || f.opp.out) ? [nx, nz] : null; }
   nearRing(f) { return f.out && Math.max(Math.abs(f.x), Math.abs(f.z)) < STRIP.in + .8; }
   overTop(f, by, [nx, nz]) {
-    const vy = 4.7, T = (vy + Math.sqrt(vy * vy - 2 * GRAV * FLOOR)) / GRAV, k = keepOut(nx ? nx * 4.7 : clamp(f.x, -2.6, 2.6), nz ? nz * 4.7 : clamp(f.z, -2.6, 2.6)); f.yaw = f.angTo(by); f.out = true; f.setState('air', { over: 1, roll: 1, nx, nz }); f.play('overTop', { fade: .05 }); f.vy = vy; f.vx = (k.x - f.x) / T; f.vz = (k.z - f.z) / T; f.daze = 0; f.combo = f.hits = 0; this.emit('overTop', { f, by });
+    const vy = 4.7, T = (vy + Math.sqrt(vy * vy - 2 * GRAV * FLOOR)) / GRAV, k = keepOut(nx ? nx * 4.7 : clamp(f.x, -2.6, 2.6), nz ? nz * 4.7 : clamp(f.z, -2.6, 2.6)); const out = Math.atan2(nx, nz), turn = wrap(f.angTo(by) - out) * 180 / Math.PI; f.yaw = out; f.out = true; f.setState('air', { over: 1, prone: 1, nx, nz }); f.play(overTop(turn), { fade: .05 }); f.vy = vy; f.vx = (k.x - f.x) / T; f.vz = (k.z - f.z) / T; f.daze = 0; f.combo = f.hits = 0; this.emit('overTop', { f, by });
   }
   /** Knocked off their feet outside: the floor does damage of its own. */
   splat(f) { if (f.out && this.phase === 'live') this.hurt(f, f.opp, 'crash', { scale: .25 * HARD, name: 'THE ARENA FLOOR', pos: { x: f.x, y: f.y + .3, z: f.z } }); }
