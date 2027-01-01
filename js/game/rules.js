@@ -175,12 +175,17 @@ export function keepOut(x, z) {
 }
 /** Which side of the ring a point is on, as a unit vector pointing away from the ring. */
 export const sideOf = (x, z) => (Math.abs(x) > Math.abs(z) ? [Math.sign(x) || 1, 0] : [0, Math.sign(z) || 1]);
-/** The next point to walk to on the way round the ring. Straight there unless the ring is in between. */
+/** Can someone walk straight from a to b? `room` asks for that much space beside the way, except close to b itself. */
+const clearWay = (ax, az, bx, bz, room = 0) => {
+  const L = Math.hypot(bx - ax, bz - az), n = Math.ceil(L / .1); for (let i = 1; i < n; i++) { const x = ax + (bx - ax) * i / n, z = az + (bz - az) * i / n, r = Math.min(room, Math.max(0, L * (1 - i / n) - .2) * .7), q = STRIP.in + r - 1e-6; if (Math.abs(x) < q && Math.abs(z) < q) return false; for (const [, x0, x1, z0, z1] of BLOCKS) if (x > x0 - r && x < x1 + r && z > z0 - r && z < z1 + r) return false; } return true;
+};
+const WAY = [[5.1, 5.1], [5.1, -5.1], [-5.1, -5.1], [-5.1, 5.1], [-3, 5.5], [3, -5.5], [-4.5, .6], [-1.7, 5.2], [1.7, -5.2]], LINK = WAY.map((a) => WAY.map((b) => (a !== b && clearWay(...a, ...b, .1) ? Math.hypot(a[0] - b[0], a[1] - b[1]) : 1e9)));
+/** The next point to walk to on the way round the ring. Straight there unless something is in between. */
 export function wayRound(x, z, tx, tz) {
-  const clear = (ax, az, bx, bz) => { for (let i = 1; i < 16; i++) { const u = i / 16, k = keepOut(ax + (bx - ax) * u, az + (bz - az) * u); if (k.hit && k.hit !== 'BARRICADE') return false; } return true; }; if (clear(x, z, tx, tz)) return [tx, tz];
-  const C = 5.1, P = [[C, C], [C, -C], [-C, -C], [-C, C], [-3, 5.5], [3, -5.5], [-4.5, .6], [-1.7, 5.2], [1.7, -5.2]], N = P.length, d = P.map(([a, b]) => (clear(a, b, tx, tz) ? Math.hypot(a - tx, b - tz) : 1e9));
-  for (let k = 0; k < N; k++) for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) if (d[j] < 1e8 && clear(...P[i], ...P[j])) d[i] = Math.min(d[i], d[j] + Math.hypot(P[i][0] - P[j][0], P[i][1] - P[j][1]));
-  let b = null, bc = 1e9; P.forEach(([a, c], i) => { const q = Math.hypot(a - x, c - z); if (q > .25 && clear(x, z, a, c) && q + d[i] < bc) { bc = q + d[i]; b = P[i]; } }); return b || [tx, tz];
+  if (clearWay(x, z, tx, tz)) return [tx, tz]; const N = WAY.length, next = WAY.map(() => -1), d = WAY.map(([a, b]) => (clearWay(a, b, tx, tz, .16) ? Math.hypot(a - tx, b - tz) : 1e9));
+  for (let k = 0; k < N; k++) for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) if (LINK[i][j] + d[j] < d[i] - 1e-9) { d[i] = LINK[i][j] + d[j]; next[i] = j; }
+  let b = -1, bc = 1e9; WAY.forEach(([a, c], i) => { const q = Math.hypot(a - x, c - z); if (q + d[i] < bc && (q < .15 || clearWay(x, z, a, c))) { bc = q + d[i]; b = i; } }); if (b < 0) return [tx, tz];
+  return Math.hypot(WAY[b][0] - x, WAY[b][1] - z) > .15 ? WAY[b] : next[b] < 0 ? [tx, tz] : WAY[next[b]]; // as good as there: head for the one after
 }
 export const COUNT_OUT = 20;
 /** The referee's count. Each wrestler has a tally of their own, so leaving late never costs you someone else's seconds.
