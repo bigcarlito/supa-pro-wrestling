@@ -6,7 +6,9 @@ import { toon } from '../model/toon.js';
 export const RING = { half: 2.82, ropes: 3.02, post: 3.18, floor: -1.12, heights: [.50, .88, 1.26] };
 const lam = (o) => new THREE.MeshLambertMaterial(o);
 
-const SHIRTS = ['#e01f2d', '#ffc61a', '#2a7cf0', '#f2f2f2', '#16b47e', '#ff5aa8', '#7d44f0', '#ff7a1a', '#2a2d40', '#b9c2d6', '#0fa3b8', '#8a1a2c'], SKINS = ['#ffffff', '#ffffff', '#ffffff', '#f6e0d2', '#e2bfae', '#c49a88', '#a57c6c', '#8a6558']; // skins multiply the painted one
+const SHIRTS = ['#e01f2d', '#ffc61a', '#2a7cf0', '#f2f2f2', '#16b47e', '#ff5aa8', '#7d44f0', '#ff7a1a', '#2a2d40', '#b9c2d6', '#0fa3b8', '#8a1a2c'], SKINS = ['#ffffff', '#ffffff', '#ffffff', '#f6e0d2', '#e2bfae', '#cfa695']; // skins multiply the painted one
+// one entry per fan in models/fans.webp: how common, how big (kids stand on their seats in the front row)
+const FANS = [[5, 1], [5, 1], [5, 1], [5, 1], [6, 1], [6, 1], [4, .8], [4, .84], [2, 1.05], [4, 1], [2, .95], [3, .92], [3, .88], [4, 1], [4, .95], [4, 1]];
 
 function ropeMaterial(color, u) {
   const m = lam({ color, emissive: color, emissiveIntensity: .16 });
@@ -67,7 +69,7 @@ export class Arena {
     const strip = new THREE.MeshBasicMaterial({ color: '#ff3a8a' }); this.strips = strip; for (const s of [1, -1]) { const m = new THREE.Mesh(new THREE.BoxGeometry(.06, .04, 14), strip); m.position.set(s * 1.62, RING.floor + .03, -12.6); this.g.add(m); }
   }
   crowd(n) {
-    const signs = signAtlas(), sheets = 1, H = 1.36, W = H * 224 / 216, LEG = .36; // LEG: how far the jeans run on below the picture
+    const signs = signAtlas(), sheets = 4, H = 1.36, W = H * 224 / 216, LEG = .36; // LEG: how far the jeans run on below the picture
     const atlas = new THREE.TextureLoader().load('models/fans.webp', () => this.fansIn(), undefined, () => this.fansIn()); this.ready = new Promise((ok) => (this.fansIn = ok)); atlas.colorSpace = THREE.SRGBColorSpace; atlas.anisotropy = 1;
     const geo = new THREE.PlaneGeometry(W, H + LEG); geo.translate(0, (H - LEG) / 2, 0);
     const u = this.cu = { uT: { value: 0 }, uHype: { value: .3 }, uBoo: { value: 0 }, uPop: { value: 9 }, uPopK: { value: 0 }, uEdge: { value: 0 }, uWave: { value: 99 }, uMap: { value: atlas }, uTint: { value: new THREE.Color(.92, .90, 1.12) }, uDim: { value: 1 } };
@@ -89,7 +91,7 @@ export class Arena {
         float pt = max(0.0, uPop - b * .16); jump += uPopK * exp(-pt * 3.2) * abs(sin(pt * 7.5)) * .34 * (.4 + a) * (1.0 - calm);
         float stand = (up * .20 + w * .30 + edge * .16 + boo * .08) - calm * .16;
         float clapNow = step(.5, pose) * step(pose, 1.5), booNow = step(2.5, pose);
-        vec2 p = position.xy * (.90 + .20 * h1(ph + 4.0)); float hi = clamp(position.y / ${H.toFixed(2)}, 0.0, 1.0);
+        vec2 p = position.xy * instanceMatrix[0][0] * (.90 + .20 * h1(ph + 4.0)); float hi = clamp(position.y / ${H.toFixed(2)}, 0.0, 1.0);
         p.x *= 1.0 + clapNow * .05 * sin(T * 17.0) * smoothstep(.2, .4, hi) * smoothstep(.75, .5, hi) * 2.0;
         p.y += clapNow * .012 * sin(T * 17.0) + booNow * .035 * abs(sin(T * 6.5)) + .008 * sin(T * 1.9) * hi;
         p.x += hi * (sin(T * (.7 + .5 * b)) * .035 + up * sin(T * (2.3 + b)) * .07 + booNow * sin(T * 3.2) * .03);
@@ -104,11 +106,13 @@ export class Arena {
         vec2 g = vec2(${(4 * sheets).toFixed(1)}, 8.0), at = (floor(vCell + .01) + q) / g; vec4 t = texture2D(uMap, at + vec2(0.0, .5)); if (t.a < mix(.5, .32, smoothstep(6.0, 16.0, vD))) discard;
         vec3 k = texture2D(uMap, at).rgb, c = t.rgb; c = mix(c, vShirt * k.g * 1.9, k.r); c *= mix(vec3(1.0), vSkin, k.b); c *= 1.0 - .75 * legs;
         c *= vShade * uTint * uDim; c = mix(c, fogColor, smoothstep(fogNear, fogFar, vD) * .9); gl_FragColor = vec4(c, 1.0); }` });
-    const seats = [], front = [], M = new THREE.Matrix4(), R = Math.random, kinds = 4 * sheets; let last = 0; // `front` sits where the TV camera stands, so it is only shown from the other side
-    for (let row = 0; row < 24; row++) { const d = 7.3 + row * .92, y = row < 4 ? RING.floor + row * .04 : RING.floor + (row - 3) * .46, step = .70; for (let side = 0; side < 4; side++) for (let q = -d + (row % 2) * .35; q < d; q += step) { let x = side % 2 ? (side === 1 ? d : -d) : q, z = side % 2 ? q : (side === 0 ? d : -d); if (z < 0 && Math.abs(x) < 3.2) continue; if (z < -15.5 && Math.abs(x) < 9.5) continue; last = (last + 1 + (R() * (kinds - 1) | 0)) % kinds; (z > 6 && row < 12 && Math.abs(x) < 7 && row > 0 ? front : seats).push([x + (R() - .5) * .16, y, z + (R() - .5) * .16, d, last]); } }
+    const seats = [], front = [], M = new THREE.Matrix4(), R = Math.random, bag = FANS.flatMap(([n], i) => Array(n).fill(i)), recent = []; // nobody sits right by their twin
+    const pick = () => { let k; do k = bag[R() * bag.length | 0]; while (recent.includes(k)); recent.push(k); if (recent.length > 4) recent.shift(); return k; };
+    // `front` sits where the TV camera stands, so it is only shown from the other side
+    for (let row = 0; row < 24; row++) { const d = 7.3 + row * .92, y = row < 4 ? RING.floor + row * .04 : RING.floor + (row - 3) * .46, step = .70; for (let side = 0; side < 4; side++) for (let q = -d + (row % 2) * .35; q < d; q += step) { let x = side % 2 ? (side === 1 ? d : -d) : q, z = side % 2 ? q : (side === 0 ? d : -d); if (z < 0 && Math.abs(x) < 3.2) continue; if (z < -15.5 && Math.abs(x) < 9.5) continue; const k = pick(), up = row ? 0 : .2 + (1 - FANS[k][1]) * 1.1; (z > 6 && row < 12 && Math.abs(x) < 7 && row > 0 ? front : seats).push([x + (R() - .5) * .16, y + up, z + (R() - .5) * .16, d, k]); } }
     seats.sort((a, b) => a[3] - b[3] + (R() - .5) * 9); const N = Math.min(n, seats.length), col = new THREE.Color();
     const fill = (g, seats, N) => { const im = new THREE.InstancedMesh(g, m, N), data = new Float32Array(N * 4), shirt = new Float32Array(N * 3), skin = new Float32Array(N * 3);
-      for (let i = 0; i < N; i++) { const s = seats[i]; M.makeTranslation(s[0], s[1], s[2]); im.setMatrixAt(i, M); data.set([s[4], R(), Math.max(.16, .92 - (s[3] - 7.3) * .040) * (.8 + R() * .3), Math.atan2(s[0], s[2])], i * 4); col.set(SHIRTS[R() * SHIRTS.length | 0]).toArray(shirt, i * 3); col.set(SKINS[R() * SKINS.length | 0]).toArray(skin, i * 3); }
+      for (let i = 0; i < N; i++) { const s = seats[i]; const z = FANS[s[4]][1]; M.makeScale(z, z, z).setPosition(s[0], s[1], s[2]); im.setMatrixAt(i, M); data.set([s[4], R(), Math.max(.16, .92 - (s[3] - 7.3) * .040) * (.8 + R() * .3), Math.atan2(s[0], s[2])], i * 4); col.set(SHIRTS[R() * SHIRTS.length | 0]).toArray(shirt, i * 3); col.set(SKINS[R() * SKINS.length | 0]).toArray(skin, i * 3); }
       for (const [k, v, w] of [['aData', data, 4], ['aShirt', shirt, 3], ['aSkin', skin, 3]]) g.setAttribute(k, new THREE.InstancedBufferAttribute(v, w)); im.frustumCulled = false; this.g.add(im); return im; };
     this.im = fill(geo, seats, N); this.front = fill(geo.clone(), front, front.length); this.front.visible = false;
     // risers

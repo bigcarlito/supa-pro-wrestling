@@ -108,4 +108,4 @@ python3 tools/import_model.py wrestler.glb models/name
 
 Then add `model: 'name'` to that wrestler in `js/data/roster.js`. The game fits the body to its own skeleton as it loads, so all moves work. Take the line out, or lose the files, and the sculpted body is back. `modelFit: { head: .9 }` changes the head size.
 
-**The crowd.** `art/fans-*.png` are the fan sheets: 4x4 on bright green, one fan per row, columns watching, clapping, cheering, booing. `python3 tools/make_fans.py` cuts them out into `models/fans.webp`, with a mask so shirts and skin can be recolored. For more sheets, add the files, run it again and set `sheets` in `js/world/arena.js`. How the fans behave is in the vertex shader there.
+**The crowd.** `art/fans-*.png` are the fan sheets: 4x4 on bright green, one fan per row, columns watching, clapping, cheering, booing. `python3 tools/make_fans.py` cuts them out into `models/fans.webp`, with a mask so shirts and skin can be recolored. For more sheets, add the files, run it again, set `sheets` in `js/world/arena.js` and add the fans to `FANS` there. How the fans behave is in the vertex shader there.
