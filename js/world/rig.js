@@ -7,9 +7,9 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), C = (c) => new TH
 const HOUSE = ['#ffd9a0', '#58b4ff', '#ff5fb4', '#ffe2b0', '#58b4ff', '#ff5fb4'].map(C), WHITE = C('#fff4de'), GOLD = C('#ffc61a');
 /** How each look is lit. house: how much of the crowd you can see. hemi, key, fill: the main lights. beam: haze beams. spot: coloured light landing in the ring. speed and wide: how the heads move. */
 const LOOKS = {
-  match: { house: .42, hemi: .58, key: 2.95, fill: .62, beam: .34, spot: .8, sweep: .95, speed: .30, wide: 1 },
+  match: { house: .42, hemi: .34, key: 3.7, fill: .2, beam: .34, spot: .3, sweep: .95, speed: .30, wide: 1 },
   supa: { house: .40, hemi: .62, key: 2.15, fill: .6, beam: .42, spot: 2.1, sweep: 1.3, speed: 1.15, wide: 1 },
-  pin: { house: .26, hemi: .60, key: 2.35, fill: .55, beam: .30, spot: .9, sweep: .0, speed: .15, wide: .12 },
+  pin: { house: .26, hemi: .36, key: 3.1, fill: .2, beam: .30, spot: .5, sweep: .0, speed: .15, wide: .12 },
   finisher: { house: .17, hemi: .46, key: 2.0, fill: .45, beam: .55, spot: 2.3, sweep: .25, speed: .5, wide: .10 },
   entrance: { house: .26, hemi: .30, key: .5, fill: .32, beam: .55, spot: .9, sweep: 1.5, speed: 1.0, wide: 1 },
   celebrate: { house: .50, hemi: .74, key: 2.3, fill: .7, beam: .50, spot: 1.6, sweep: 1.5, speed: 1.0, wide: 1 },

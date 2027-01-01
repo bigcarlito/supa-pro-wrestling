@@ -61,7 +61,7 @@ class App {
   /** With the side-on camera, the stick means what it looks like on screen. */
   steer(pads, m) { const D = this.director; if (!D.side) return pads; const [a, b] = m.f; return pads.map((p) => screenPad(p, D.ang, b.x - a.x, b.z - a.z)); }
   toggleCam() { this.opts.cam = this.opts.cam === 'side' ? 'tv' : 'side'; this.applyOpts(); this.audio.play('ui_move'); this.hud.callout(this.opts.cam === 'side' ? 'SIDE-ON CAMERA' : 'TV CAMERA', { small: true, life: 1.1 }); }
-  draw(dt) { const u = this.post.mf.uniforms; u.punch.value = this.post.punch; u.slow.value = this.replaying ? 1 : 0; const s = this.view === 'studio' ? this.studio : this; if (s === this) { const m = this.match; const who = m ? [m.f[0].w.root, m.f[1].w.root, m.ref.w.root] : []; this.mirror?.update(who); this.mirror?.floor(this.cam, m?.f.some((f) => f.w.root.visible && f.w.root.position.y < -.6) ? 'floor' : 'mat', who); } this.post.render(s.scene, s.cam, dt); }
+  draw(dt) { const u = this.post.mf.uniforms; u.punch.value = this.post.punch; u.slow.value = this.replaying ? 1 : 0; const s = this.view === 'studio' ? this.studio : this; if (s === this) { const m = this.match; const who = m ? [m.f[0].w.root, m.f[1].w.root, m.ref.w.root] : []; this.mirror?.update(who); this.mirror?.floor(this.cam, m?.f.some((f) => f.w.root.visible && f.w.root.position.y < -.6) ? 'floor' : null, who); } this.post.render(s.scene, s.cam, dt); }
 
   // ---------------------------------------------------------------- running order
   /** Sequences are generators: yield seconds, a condition, or { hold } to refuse skipping. */

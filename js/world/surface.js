@@ -25,13 +25,13 @@ export function shiny(m, { k = .1, edge = .4, blur = 3, metal = 0, plane = null 
   const old = m.onBeforeCompile, key = m.customProgramCacheKey?.bind(m), had = Object.hasOwn(m, 'onBeforeCompile'), u = m.userData.shine = { uSh: { value: new THREE.Vector4(k, edge, blur, metal) } };
   m.onBeforeCompile = (s, r) => {
     if (had) old.call(m, s, r); Object.assign(s.uniforms, env, u, plane && { ...planar, uPlanK: plane.k });
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 uSh;\n' + MIRROR + (plane ? 'uniform sampler2D uPlan; uniform mat4 uPlanM; uniform float uPlanK;\n' : '')).replace('#include <opaque_fragment>', `{ float q = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 4.0); vec3 rf = mirror(normal, vViewPosition, uSh.z);${plane ? ` if (uPlanK > 0.0) { vec3 wp = cameraPosition + (vec4(-vViewPosition, 0.0) * viewMatrix).xyz, wn = (vec4(normal, 0.0) * viewMatrix).xyz; vec4 c = uPlanM * vec4(wp, 1.0); vec2 p = c.xy / c.w + wn.xz * (uPlanK > .3 ? .05 : .012); vec4 a = textureLod(uPlan, p, 1.0) * .4 + textureLod(uPlan, p, 2.5) * .6; rf *= 1.0 - a.a * .8; outgoingLight = mix(outgoingLight, a.rgb / max(a.a, .001), clamp(a.a * uPlanK * (.55 + 1.1 * q), 0.0, .8)); }` : ''} outgoingLight = mix(outgoingLight, outgoingLight * .45, uSh.w) + rf * mix(vec3(1.0), diffuseColor.rgb * 1.5, uSh.w) * (uSh.x + uSh.y * q); }\n#include <opaque_fragment>`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 uSh;\n' + MIRROR + (plane ? 'uniform sampler2D uPlan; uniform mat4 uPlanM; uniform float uPlanK;\n' : '')).replace('#include <opaque_fragment>', `{ float q = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 4.0); vec3 rf = mirror(normal, vViewPosition, uSh.z);${plane ? ` if (uPlanK > 0.0) { vec3 wp = cameraPosition + (vec4(-vViewPosition, 0.0) * viewMatrix).xyz, wn = (vec4(normal, 0.0) * viewMatrix).xyz; vec4 c = uPlanM * vec4(wp, 1.0); vec2 p = c.xy / c.w + wn.xz * .05; vec4 a = textureLod(uPlan, p, 1.0) * .4 + textureLod(uPlan, p, 2.5) * .6; rf *= 1.0 - a.a * .8; outgoingLight = mix(outgoingLight, a.rgb / max(a.a, .001), clamp(a.a * uPlanK * (.55 + 1.1 * q), 0.0, .8)); }` : ''} outgoingLight = mix(outgoingLight, outgoingLight * .45, uSh.w) + rf * mix(vec3(1.0), diffuseColor.rgb * 1.5, uSh.w) * (uSh.x + uSh.y * q); }\n#include <opaque_fragment>`);
   };
   m.customProgramCacheKey = () => 'shiny' + (plane ? 'P' : '') + (had ? old.toString().length + (key ? key() : '') : ''); return m;
 }
 
-/** The two floors that mirror people: the ring and the ground around it. Only the one being fought on is drawn. */
-export const PLANES = { mat: { y: 0, k: { value: 0 }, full: .24 }, floor: { y: -1.12, k: { value: 0 }, full: .42 } };
+/** Floors that mirror people: the ground around the ring. The mat is canvas, so it has no shine at all. */
+export const PLANES = { floor: { y: -1.12, k: { value: 0 }, full: .42 } };
 const planar = { uPlan: { value: null }, uPlanM: { value: new THREE.Matrix4() } }, LAYER = 3, BIAS = new THREE.Matrix4().set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1), pl = new THREE.Plane(), v4 = new THREE.Vector4(), q4 = new THREE.Vector4(), black = new THREE.Color(0, 0, 0), keep = new THREE.Color();
 /** Let something be seen in the floor. */
 export const mirrored = (o) => { o.traverse((c) => { if (!c.userData.noMirror) c.layers.enable(LAYER); }); return o; };
@@ -46,7 +46,7 @@ export class Mirror {
   }
   /** Draw the people (and whatever else is `mirrored`) upside down for the floor under them. */
   floor(cam, which, people) {
-    for (const k in PLANES) PLANES[k].k.value = this.every && k === which ? PLANES[k].full : 0; if (!this.every || cam.position.y < PLANES[which].y + .05) { PLANES[which].k.value = 0; return; }
+    for (const k in PLANES) PLANES[k].k.value = this.every && k === which ? PLANES[k].full : 0; if (!this.every || !which || cam.position.y < PLANES[which].y + .05) { if (which) PLANES[which].k.value = 0; return; }
     const r = this.r, y = PLANES[which].y, c = this.vc ||= new THREE.PerspectiveCamera(), size = r.getDrawingBufferSize(this.sz ||= new THREE.Vector2()), w = Math.max(2, size.x >> 1), h = Math.max(2, size.y >> 1); this.pt ||= new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); if (this.pt.width !== w || this.pt.height !== h) this.pt.setSize(w, h);
     for (const o of people) if (!o.userData.mir) { o.userData.mir = 1; mirrored(o); } if (!this.lit) { this.lit = true; this.scene.traverse((o) => { if (o.isLight) o.layers.enable(LAYER); }); }
     cam.updateMatrixWorld(); const d = V(0, 0, -1).applyQuaternion(cam.quaternion), up = V(0, 1, 0).applyQuaternion(cam.quaternion), p = cam.position; c.position.set(p.x, 2 * y - p.y, p.z); c.up.set(up.x, -up.y, up.z); c.lookAt(p.x + d.x, 2 * y - p.y - d.y, p.z + d.z); c.near = cam.near; c.far = cam.far; c.updateMatrixWorld(); c.projectionMatrix.copy(cam.projectionMatrix); c.layers.set(LAYER);

@@ -32,8 +32,8 @@ export class Arena {
     const g = this.g, R = RING, S = 3.42;
     this.dent = { value: new THREE.Vector4(0, 0, 0, 0) }; this.glow = { value: 0 };
     { const b = new THREE.Mesh(new THREE.BoxGeometry(S * 2, .8, S * 2), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false })); b.position.y = -.62; b.castShadow = true; g.add(b); } // never seen, only its shadow on the floor
-    const mat = lam({ map: matTexture(), normalMap: canvasWeave([5, 5]) }); mat.onBeforeCompile = (s) => { s.uniforms.uDent = this.dent; s.uniforms.uGlowK = this.glow; s.fragmentShader = 'uniform float uGlowK; varying vec2 vAt;\n' + s.fragmentShader.replace('#include <opaque_fragment>', 'float rr = length(vAt); outgoingLight *= mix(1.0, mix(.58, .38, uGlowK), smoothstep(.6, 4.6, rr));\n#include <opaque_fragment>'); s.vertexShader = 'uniform vec4 uDent; varying vec2 vAt;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = position.xy; float dr = distance(position.xy, vec2(uDent.x, -uDent.y)); transformed.z -= uDent.z * exp(-dr * dr * 1.1) + uDent.w * sin(dr * 7.0) * exp(-dr * .9);'); };
-    shiny(mat, { k: .02, edge: .30, blur: 4.6, plane: PLANES.mat }); const m = new THREE.Mesh(new THREE.PlaneGeometry(S * 2, S * 2, 56, 56), mat); m.rotation.x = -Math.PI / 2; m.receiveShadow = true; g.add(m);
+    const mat = lam({ map: matTexture(), normalMap: canvasWeave([5, 5]) }); mat.onBeforeCompile = (s) => { s.uniforms.uDent = this.dent; s.uniforms.uGlowK = this.glow; s.fragmentShader = 'uniform float uGlowK; varying vec2 vAt;\n' + s.fragmentShader.replace('#include <opaque_fragment>', 'float rr = length(vAt); outgoingLight *= mix(1.0, mix(.72, .38, uGlowK), smoothstep(.6, 4.6, rr));\n#include <opaque_fragment>'); s.vertexShader = 'uniform vec4 uDent; varying vec2 vAt;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = position.xy; float dr = distance(position.xy, vec2(uDent.x, -uDent.y)); transformed.z -= uDent.z * exp(-dr * dr * 1.1) + uDent.w * sin(dr * 7.0) * exp(-dr * .9);'); };
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(S * 2, S * 2, 56, 56), mat); m.rotation.x = -Math.PI / 2; m.receiveShadow = true; g.add(m);
     const at = apronTexture(), cloth = shiny(lam({ map: at, normalMap: folds([2, 1]) }), { k: .03, edge: .2, blur: 4.5 }); for (let i = 0; i < 4; i++) { const p = new THREE.Mesh(new THREE.PlaneGeometry(S * 2, 1.10), cloth); const a = i * Math.PI / 2; p.position.set(Math.sin(a) * S, -.57, Math.cos(a) * S); p.rotation.y = a; g.add(mirrored(p)); const lip = new THREE.Mesh(new THREE.BoxGeometry(S * 2 + .06, .07, .07), lam({ color: '#0f2c9a' })); lip.position.set(Math.sin(a) * S, -.02, Math.cos(a) * S); lip.rotation.y = a; g.add(lip); }
     // posts & pads
     const steel = toon({ color: '#aab4cc', ao: false, spec: .4, normalMap: brushed([2, 8]), shine: [.55, .5, 1.6, .65] }), vinyl = padded(.17, .27), padC = ['#e01f2d', '#f4f6ff', '#1746d1'];
@@ -44,10 +44,11 @@ export class Arena {
     }
     this.corners.forEach(mirrored);
     // ropes: four sides, each with its own spring
-    this.ropes = []; const twist = ropeTwist(R.ropes * 2 - .1, .033);
+    this.ropes = []; const twist = ropeTwist(R.ropes * 2 - .1, .033); const caster = new THREE.CylinderGeometry(.029, .029, R.ropes * 2 - .1, 5, 1).rotateZ(Math.PI / 2), unseen = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }); // plain tubes cast the ropes' shadows, which is far quicker with several lights
+    
     for (let i = 0; i < 4; i++) {
       const u = { uPush: { value: new THREE.Vector3(0, 0, 0) } }, side = new THREE.Group(); side.rotation.y = i * Math.PI / 2;
-      R.heights.forEach((h, j) => { const r = new THREE.Mesh(twist.geo, ropeMaterial(padC[2 - j], u, twist)); r.position.set(0, h, R.ropes); r.castShadow = true; r.frustumCulled = false; side.add(mirrored(r)); });
+      R.heights.forEach((h, j) => { const r = new THREE.Mesh(twist.geo, ropeMaterial(padC[2 - j], u, twist)); r.position.set(0, h, R.ropes); r.frustumCulled = false; side.add(mirrored(r)); const c = new THREE.Mesh(caster, unseen); c.position.copy(r.position); c.castShadow = true; side.add(c); });
       g.add(side); this.ropes.push({ u, side, v: 0, x: 0, target: 0, p: 0 });
     }
   }
@@ -142,16 +143,22 @@ export class Arena {
   showName(def, sub) { const { c, tex: t } = this.screen, g = c.createLinearGradient(0, 0, 1024, 512); g.addColorStop(0, def.color2); g.addColorStop(1, '#0a0718'); c.fillStyle = g; c.fillRect(0, 0, 1024, 512); c.globalAlpha = .5; for (let i = 0; i < 9; i++) { c.fillStyle = def.color; c.beginPath(); c.moveTo(i * 150 - 200, 512); c.lineTo(i * 150 - 140, 512); c.lineTo(i * 150 + 120, 0); c.lineTo(i * 150 + 60, 0); c.fill(); } c.globalAlpha = 1; c.textAlign = 'center'; c.fillStyle = '#fff'; c.strokeStyle = '#0a0714'; c.lineWidth = 22; c.lineJoin = 'round'; c.font = '190px "Dela Gothic One"'; c.strokeText(def.short, 512, 300, 940); c.fillText(def.short, 512, 300, 940); c.font = 'italic 800 64px "Barlow Condensed"'; c.lineWidth = 12; c.strokeText((sub || def.nick || '').toUpperCase(), 512, 410, 940); c.fillStyle = def.color; c.fillText((sub || def.nick || '').toUpperCase(), 512, 410, 940); t.needsUpdate = true; }
   lights() {
     const s = this.scene; this.hemi = new THREE.HemisphereLight('#c4d6ff', '#2c4bb8', .95); s.add(this.hemi);
-    const k = this.key = new THREE.DirectionalLight('#fff1d8', 2.5); k.position.set(-4.3, 9, 1.9); k.castShadow = true; k.shadow.mapSize.set(2048, 2048); Object.assign(k.shadow.camera, { left: -4.6, right: 4.6, top: 4.6, bottom: -4.6, near: 2, far: 18 }); k.shadow.bias = -.0005; k.shadow.normalBias = .025; s.add(k, k.target);
+    // the ring lights: the same strength from every side, so nobody has one dark shadow but several faint ones. 4 or 6 are on, see `detail`.
+    this.keys = [...Array(6)].map(() => { const k = new THREE.DirectionalLight('#fff1d8', .7); k.shadow.bias = -.0006; k.shadow.normalBias = .03; s.add(k, k.target); return k; });
     this.fill = new THREE.DirectionalLight('#7fb0ff', .75); this.fill.position.set(4, 3, 4); s.add(this.fill);
     this.rimA = new THREE.DirectionalLight('#ff4aa8', .55); this.rimA.position.set(-6, 4, -7); s.add(this.rimA); this.rimB = new THREE.DirectionalLight('#38d0ff', .55); this.rimB.position.set(6, 4, -7); s.add(this.rimB);
-    this.rig = new Rig(this.g, s, pools); soft(k, this.softness = .055);
+    this.rig = new Rig(this.g, s, pools); this.detail(1);
     this.spot = new THREE.SpotLight('#ffffff', 0, 40, .16, .5, 0); this.spot.position.set(0, 13, 6); s.add(this.spot, this.spot.target);
   }
   /** Shadows are sharpest over the ring, so they only stretch to the floor when someone is down there. */
-  wide(on) { if (on === !!this.isWide) return; this.isWide = on; const c = this.key.shadow.camera, v = on ? 7.2 : 4.6; Object.assign(c, { left: -v, right: v, top: v, bottom: -v, far: on ? 22 : 18 }); c.updateProjectionMatrix(); soft(this.key, this.softness); }
+  wide(on) { if (on === !!this.isWide) return; this.isWide = on; this.aim(); }
+  /** Size every ring light's shadow to what is being fought on: the ring, or the ring and the floor around it. */
+  aim() { const v = this.isWide ? 7.2 : 4.4; for (const k of this.keys) { Object.assign(k.shadow.camera, { left: -v, right: v, top: v, bottom: -v, near: 2, far: 20 }); k.shadow.camera.updateProjectionMatrix(); soft(k, this.softness); } }
   /** 0: light and quick. 1: soft shadows and coloured spotlights. 2: the same with finer shadows. */
-  detail(n) { this.softness = n ? .055 : 0; soft(this.key, this.softness); this.rig.detail(n > 0); const q = n > 1 ? 4096 : 2048, k = this.key.shadow; if (k.mapSize.x !== q) { k.mapSize.set(q, q); k.map?.dispose(); k.map = null; } }
+  detail(n) {
+    this.softness = n ? .026 : 0; this.rig.detail(n > 0); const N = this.lamps = n > 1 ? 6 : 4, q = n > 1 ? 2048 : 1024;
+    this.keys.forEach((k, i) => { const a = (i + .5) / N * Math.PI * 2 + .22; k.visible = i < N; k.castShadow = i < N && (n > 0 || i % 2 === 0); k.position.set(Math.sin(a) * 6.3, 9, Math.cos(a) * 6.3); const m = k.shadow; if (m.mapSize.x !== q) { m.mapSize.set(q, q); m.map?.dispose(); m.map = null; } }); this.aim();
+  }
   /** mode: match | entrance | dark | celebrate */
   setMode(m, color) { this.mode = m; this.cue = null; this.accent = new THREE.Color(color || '#ff3a8a'); }
   impact(x, z, p) { this.dent.value.set(x, z, .085 * p, 0); this.dv = .5 * p; for (const r of this.ropes) r.v += (Math.random() - .3) * 1.1 * p; }
@@ -168,7 +175,7 @@ export class Arena {
     { const u = this.cu; this.booed = Math.max(0, (this.booed || 0) - dt * .42); u.uBoo.value = Math.min(1, this.booed * 1.4); u.uPop.value += dt; this.edge = Math.max(0, (this.edge || 0) - dt); u.uEdge.value += ((this.edge > 0 ? 1 : 0) - u.uEdge.value) * Math.min(1, dt * 9);
       if (this.wave == null) { this.lull = (this.lull ?? 14) - dt * (this.hype < .55 ? 1 : .3); if (this.lull < 0 && m === 'match') this.wave = 0; } else if ((this.wave += dt * 1.7) > Math.PI * 4) { this.wave = null; this.lull = 30 + Math.random() * 30; } u.uWave.value = this.wave == null ? 99 : this.wave % (Math.PI * 2); }
     const L = (o, k, v, r = 3) => { o[k] += (v - o[k]) * Math.min(1, dt * r); };
-    const cue = m === 'match' ? this.cue : null, K = this.rig.update(dt, cue ? cue.k : m, cue ? cue.col && (this.cc ||= new THREE.Color()).set(cue.col) : m === 'match' ? null : this.accent, cue?.at); this.hemi.intensity = K.hemi; this.key.intensity = K.key * (1 + K.flare * .12); this.fill.intensity = K.fill; this.cu.uDim.value = K.house * (1 + K.flare * .5); L(this.spot, 'intensity', ent ? 3.4 : 0, 5); this.glow.value += ((cue && cue.k !== 'supa' ? 1 : 0) - this.glow.value) * Math.min(1, dt * 5);
+    const cue = m === 'match' ? this.cue : null, K = this.rig.update(dt, cue ? cue.k : m, cue ? cue.col && (this.cc ||= new THREE.Color()).set(cue.col) : m === 'match' ? null : this.accent, cue?.at); this.hemi.intensity = K.hemi; for (const k of this.keys) k.intensity = K.key * 1.08 / this.lamps * (1 + K.flare * .12); this.fill.intensity = K.fill; this.cu.uDim.value = K.house * (1 + K.flare * .5); L(this.spot, 'intensity', ent ? 3.4 : 0, 5); this.glow.value += ((cue && cue.k !== 'supa' ? 1 : 0) - this.glow.value) * Math.min(1, dt * 5);
     const ac = this.accent || this.strips.color; if (ent || cel) { this.rimA.color.lerp(ac, dt * 3); this.strips.color.lerp(ac, dt * 3); this.portal.material.color.lerp(ac, dt * 3); L(this.rimA, 'intensity', 1.4); } else { this.rimA.color.lerp(_pink, dt * 2); L(this.rimA, 'intensity', .55); }
     this.portal.material.opacity = .55 + Math.sin(t * 6) * .18;
     const d = this.dent.value; d.z *= Math.exp(-dt * 9); this.dv = (this.dv || 0) * Math.exp(-dt * 5); d.w = Math.sin(t * 42) * .035 * this.dv;

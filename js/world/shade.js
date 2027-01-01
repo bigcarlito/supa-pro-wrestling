@@ -12,7 +12,7 @@ float ignoise(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(.06711056, .0
 vec2 vogel(float i, float n, float a){ float r = sqrt((i + .5) / n); a += i * 2.39996; return vec2(cos(a), sin(a)) * r; }
 float softShadow(sampler2D map, vec2 size, float radius, vec3 c, vec3 cx, vec3 cy){
   float det = cx.x * cy.y - cx.y * cy.x; vec2 g = abs(det) < 1e-12 ? vec2(0.0) : vec2(cy.y * cx.z - cx.y * cy.z, cx.x * cy.z - cy.x * cx.z) / det; g = clamp(g, -1.0, 1.0);
-  float a = ignoise(gl_FragCoord.xy) * 6.2832, K = radius * .01, sum = 0.0, n = 0.0; const float B = 12.0, T = 20.0;
+  float a = ignoise(gl_FragCoord.xy) * 6.2832, K = radius * .01, sum = 0.0, n = 0.0; float B = size.x > 1500.0 ? 10.0 : 7.0, T = size.x > 1500.0 ? 16.0 : 11.0; // there are several lights, so each needs fewer looks
   for (float i = 0.0; i < B; i++) { vec2 o = vogel(i, B, a) * .014; float d = unpackRGBAToDepth(texture2D(map, c.xy + o)); if (d < c.z + dot(o, g) - .0012) { sum += d; n++; } }
   if (n < .5) return 1.0;
   float w = clamp((c.z - sum / n) * K, 1.3 / size.x, .030), s = 0.0;
