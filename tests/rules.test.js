@@ -87,3 +87,8 @@ test('the count: a slow start, then one a second to twenty', () => {
   const back = run((t, c) => [c.top < 10 && t < 40, false], () => .5); assert.ok(!back.e, 'getting back in stops it'); assert.equal(back.c.top, 0);
 });
 test('the count waits for a move to finish before the last number', () => { const c = new R.RingCount(() => 0); for (let i = 0; i < 3000; i++) assert.ok(!c.tick(1 / 60, [true, true], true)?.out); assert.equal(c.top, 19); let e; for (let i = 0; i < 90 && !e?.out; i++) e = c.tick(1 / 60, [true, false]) ?? e; assert.deepEqual(e.out, [true, false]); });
+test('whips next to the ropes go over them, unless steered back into the ring', () => {
+  const E = Math.PI / 2, o = (fx, fz, ox, oz, a, held) => R.overSide({ x: fx, z: fz }, { x: ox, z: oz }, a, held);
+  assert.deepEqual(o(2.6, 0, 1.6, 0, E, true), [1, 0], 'back to the ropes'); assert.deepEqual(o(1.6, 0, 2.5, 0, E, true), [1, 0], 'they are on the ropes'); assert.deepEqual(o(2.5, .5, 2.5, -.5, 0, true), [1, 0], 'side by side along the ropes');
+  assert.equal(o(1.6, 0, 2.5, 0, -E, true), null, 'held back into the ring'); assert.deepEqual(o(1.6, 0, 2.5, 0, -E, false), [1, 0]); for (const a of [0, E, -E, 3]) for (const h of [true, false]) assert.equal(o(-.5, 0, .5, 0, a, h), null, 'mid-ring is an ordinary whip');
+});

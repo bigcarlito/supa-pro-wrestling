@@ -187,6 +187,13 @@ export function wayRound(x, z, tx, tz) {
   let b = -1, bc = 1e9; WAY.forEach(([a, c], i) => { const q = Math.hypot(a - x, c - z); if (q + d[i] < bc && (q < .15 || clearWay(x, z, a, c))) { bc = q + d[i]; b = i; } }); if (b < 0) return [tx, tz];
   return Math.hypot(WAY[b][0] - x, WAY[b][1] - z) > .15 ? WAY[b] : next[b] < 0 ? [tx, tz] : WAY[next[b]]; // as good as there: head for the one after
 }
+/** There is no give in the arena floor: anything that lands a body on it does this many times the damage. */
+export const HARD = 2;
+/** Does a throw go over the ropes? Yes if either of them is up against a side, unless the thrower is holding a direction back into the ring. Returns that side, or null.
+ *  `a` is where the throw is heading, `held` whether the thrower is steering it. */
+export function overSide(f, o, a, held) {
+  const s = Math.sin(a), c = Math.cos(a); let best = null, bs = -9; for (const n of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const go = 2.66 - (o.x * n[0] + o.z * n[1]), near = Math.min(go, 2.66 - (f.x * n[0] + f.z * n[1])), dot = s * n[0] + c * n[1]; if (near < (dot > .7 ? 1 : .7) && go < 2.4 && (!held || dot > -.4) && dot - near > bs) { bs = dot - near; best = n; } } return best;
+}
 export const COUNT_OUT = 20;
 /** The referee's count. Each wrestler has a tally of their own, so leaving late never costs you someone else's seconds.
  *  He is usually in no hurry to start, but he gets less patient every time somebody goes out. */
