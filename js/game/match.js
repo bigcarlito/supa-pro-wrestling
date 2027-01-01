@@ -61,7 +61,7 @@ export class Match {
     if (f.y > f.base || f.vy > 0) return; f.y = f.base; const p = Math.min(1.35, .45 - f.vy * .14); this.emit('thud', { f, y: f.base, x: f.x, z: f.z, p: f.o.bounced ? p * .6 : p });
     if (f.o.over) { f.o.over = 0; f.clampRing(); this.hurt(f, f.opp, 'crash', { scale: .8 * HARD, name: 'OVER THE TOP ROPE', big: true, pos: { x: f.x, y: f.y + .4, z: f.z } }); this.hitstop(.12); }
     else if (!f.o.bounced) this.splat(f);
-    if (!f.o.bounced) { f.o.bounced = 1; f.vy = 2.1; f.vx *= .5; f.vz *= .5; } else this.toDown(f, 'supine');
+    if (!f.o.bounced) { f.o.bounced = 1; f.vy = 2.1; f.vx *= .5; f.vz *= .5; } else if (f.o.roll) { f.bake(f.clip.keys[f.clip.keys.length - 1].c, f); this.toDown(f, 'prone'); } else this.toDown(f, 'supine');
   }
   /** Out on their feet: wobbling, wide open, and unable to do anything but shake it off. */
   groggy(f, t = 2.3) { f.setState('groggy', { dur: t, hits: 0 }); f.play('groggy', { fade: .16 }); f.daze = 0; f.vx = f.vz = 0; f.combo = f.hits = 0; this.emit('groggy', { f }); }
@@ -173,7 +173,7 @@ export class Match {
   /** Lunge for a throw into the ropes. A raised guard shrugs it off and a quick strike beats it to the punch. */
   reach(f) { f.setState('grab', { whip: true }); f.yaw = f.angTo(f.opp); f.play(GRAB, { fade: .05, speed: 1.2 }); f.vx = f.vz = 0; f.combo = 0; this.emit('swing', { f }); }
   throwOff(f) {
-    const o = f.opp, p = f.pad; if (o.st === 'guard') { f.setState('hit'); f.play('hitGut', { fade: .05 }); f.vx = -Math.sin(f.yaw) * 2.4; f.vz = -Math.cos(f.yaw) * 2.4; o.counterT = this.time + .6; o.blockT = 0; this.hitstop(.05); this.emit('block', { f: o, by: f, kind: 'reach', pos: o.w.boneWorld('foreR') }); this.emit('throwBlocked', { f: o }); return; }
+    const o = f.opp, p = f.pad; if (o.st === 'guard') { f.setState('hit', { dur: .5, cover: .4 }); f.play('hitGut', { fade: .05 }); f.vx = -Math.sin(f.yaw) * 2.4; f.vz = -Math.cos(f.yaw) * 2.4; o.counterT = this.time + .6; o.blockT = 0; this.hitstop(.05); this.emit('block', { f: o, by: f, kind: 'reach', pos: o.w.boneWorld('foreR') }); this.emit('throwBlocked', { f: o }); return; }
     this.fling(f, o, Math.hypot(p.x, p.z) > .35 ? p.aim ?? Math.atan2(p.x, p.z) : null);
   }
   /** Send `o` running from right where they stand. By default that is straight past the thrower, who steps out of the lane and hauls them through. */
@@ -339,7 +339,7 @@ export class Match {
   atRopes(f) { if (f.out) return null; const [nx, nz] = sideOf(f.x, f.z), p = f.pad; return Math.max(Math.abs(f.x), Math.abs(f.z)) > 2.3 && (p.x * nx + p.z * nz > .35 || f.opp.out) ? [nx, nz] : null; }
   nearRing(f) { return f.out && Math.max(Math.abs(f.x), Math.abs(f.z)) < STRIP.in + .8; }
   overTop(f, by, [nx, nz]) {
-    const vy = 4.7, T = (vy + Math.sqrt(vy * vy - 2 * GRAV * FLOOR)) / GRAV, k = keepOut(nx ? nx * 4.7 : clamp(f.x, -2.6, 2.6), nz ? nz * 4.7 : clamp(f.z, -2.6, 2.6)); f.yaw = f.angTo(by); f.out = true; f.setState('air', { over: 1, nx, nz }); f.play('launched', { fade: .05 }); f.vy = vy; f.vx = (k.x - f.x) / T; f.vz = (k.z - f.z) / T; f.daze = 0; f.combo = f.hits = 0; this.emit('overTop', { f, by });
+    const vy = 4.7, T = (vy + Math.sqrt(vy * vy - 2 * GRAV * FLOOR)) / GRAV, k = keepOut(nx ? nx * 4.7 : clamp(f.x, -2.6, 2.6), nz ? nz * 4.7 : clamp(f.z, -2.6, 2.6)); f.yaw = f.angTo(by); f.out = true; f.setState('air', { over: 1, roll: 1, nx, nz }); f.play('overTop', { fade: .05 }); f.vy = vy; f.vx = (k.x - f.x) / T; f.vz = (k.z - f.z) / T; f.daze = 0; f.combo = f.hits = 0; this.emit('overTop', { f, by });
   }
   /** Knocked off their feet outside: the floor does damage of its own. */
   splat(f) { if (f.out && this.phase === 'live') this.hurt(f, f.opp, 'crash', { scale: .25 * HARD, name: 'THE ARENA FLOOR', pos: { x: f.x, y: f.y + .3, z: f.z } }); }
