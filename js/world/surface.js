@@ -87,7 +87,7 @@ export function steelSheet(w, h, tread = false) {
 }
 /** A rope of three strands, really twisted together: the strands are in the shape, the yarns that make them up are in the bump map. Runs along x, `r` is the radius at the fattest. */
 export function ropeTwist(len, r) {
-  const N = 3, lay = .20, R = 15, L = Math.round(len / .0145), pos = [], nor = [], uv = [], idx = [], turn = (x) => x / lay * Math.PI * 2;
+  const N = 3, lay = .20, R = 12, L = Math.round(len / .022), pos = [], nor = [], uv = [], idx = [], turn = (x) => x / lay * Math.PI * 2;
   // three round strands side by side: how far out is the surface at this angle?
   const sr = r * .56, sc = r - sr, out = (a) => { const q = ((a % (Math.PI * 2 / N)) + Math.PI * 2 / N) % (Math.PI * 2 / N) - Math.PI / N, d = sc * Math.sin(q); return sc * Math.cos(q) + Math.sqrt(Math.max(0, sr * sr - d * d)); };
   const at = (x, a) => { const k = out(a - turn(x)); return V(x, Math.cos(a) * k, Math.sin(a) * k); };

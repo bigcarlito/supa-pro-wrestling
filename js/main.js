@@ -25,7 +25,7 @@ const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ease = (u) => u 
 
 class App {
   constructor() {
-    this.byId = byId; this.moveName = moveName; this.tauntOf = tauntOf; this.portraits = {}; this.opts = { diff: 1, style: 'hd', quality: 'auto', music: .6, sfx: .9, voice: 1, hints: true, cam: 'tv', shake: matchMedia('(prefers-reduced-motion: reduce)').matches ? .45 : 1, ...store.get('opts', {}) };
+    this.byId = byId; this.moveName = moveName; this.tauntOf = tauntOf; this.portraits = {}; this.opts = { diff: 1, style: 'hd', quality: 'auto', lights: 'all', music: .6, sfx: .9, voice: 1, hints: true, cam: 'tv', shake: matchMedia('(prefers-reduced-motion: reduce)').matches ? .45 : 1, ...store.get('opts', {}) };
     this.input = new Input(); this.audio = new Audio(); this.hud = new Hud(this); this.screens = new Screens(this); this.com = new Commentary(this); this.tape = new Tape(); this.view = 'arena'; this.q = 1; this.ft = []; this.seq = null; this.wait = 0;
   }
   async boot() {
@@ -43,11 +43,11 @@ class App {
   // ---------------------------------------------------------------- picture
   applyOpts(quiet) { const o = this.opts; this.post.style = o.style; this.director.amount = o.shake; this.director.side = o.cam === 'side' && !this.demo; this.audio.setVol('music', o.music); this.audio.setVol('sfx', o.sfx); this.audio.setVol('voice', o.voice); if (o.quality !== 'auto') this.q = o.quality === 'low' ? .55 : 1; this.post.bloom = o.quality !== 'low'; this.detail({ low: 0, high: 1, ultra: 2 }[o.quality] ?? (this.slow || matchMedia('(pointer: coarse)').matches ? 0 : 1)); if (!quiet) store.set('opts', o); this.fit(); }
   /** How rich the lighting is: 0 is the quick version, 1 adds soft shadows, spotlights and contact shading, 2 does the same more finely. */
-  detail(n) { if (n === this.lod) return; this.lod = n; this.arena.detail(n); this.post.detail(n); (this.mirror ||= new Mirror(this.r, this.scene)).detail(n); }
+  detail(n) { const one = this.opts.lights === 'one'; if (n === this.lod && one === this.one) return; this.lod = n; this.one = one; this.arena.detail(n, one); this.post.detail(n); (this.mirror ||= new Mirror(this.r, this.scene)).detail(n); }
   fit(cssOnly) { const w = innerWidth, h = innerHeight; this.rem = Math.max(Math.min(w / 1280, h / 720), .46) * 10; document.documentElement.style.fontSize = this.rem + 'px'; if (cssOnly || !this.r) return; const d = Math.min(devicePixelRatio || 1, ['high', 'ultra'].includes(this.opts.quality) ? 2 : 1.5), cap = { high: 3.7e6, ultra: 8.3e6 }[this.opts.quality] || 2.3e6; let s = d * this.q; s = Math.min(s, Math.sqrt(cap / (w * h)) * this.q); const W = Math.max(2, Math.round(w * s)), H = Math.max(2, Math.round(h * s)); this.r.setPixelRatio(1); this.r.setSize(W, H, false); this.post.size(W, H); this.fx.pts.material.uniforms.h.value = H * 1.6; for (const c of [this.cam, this.studio.cam]) { c.aspect = w / h; c.updateProjectionMatrix(); } }
   /** A menu is open and owns the buttons. Passive screens are only pictures, so skipping still works over them. */
   get busy() { const c = this.screens.cur; return !!c && !c.passive; }
-  adapt(raw) { if (this.opts.quality !== 'auto' || document.hidden) return; this.ft.push(raw); if (this.ft.length < 70) return; const s = [...this.ft].sort((a, b) => a - b), med = s[35]; this.ft = []; if (med > .0215 && this.lod) { this.slow = true; this.detail(0); this.ft = Array(20).fill(0); } else if (med > .0215 && this.q > .5) { this.q = Math.max(.5, this.q * (med > .035 ? .72 : .86)); if (this.q < .75) this.post.bloom = false; this.fit(); } }
+  adapt(raw) { if (this.opts.quality !== 'auto' || document.hidden) return; this.ft.push(raw); if (this.ft.length < 70) return; const s = [...this.ft].sort((a, b) => a - b), med = s[35]; this.ft = []; if (med > .0215 && this.lod && this.q > .8) { this.q *= med > .035 ? .76 : .87; this.fit(); } else if (med > .0215 && this.lod) { this.slow = true; this.detail(0); this.ft = Array(20).fill(0); } else if (med > .0215 && this.q > .5) { this.q = Math.max(.5, this.q * (med > .035 ? .72 : .86)); if (this.q < .75) this.post.bloom = false; this.fit(); } }
   project(p) { const v = new THREE.Vector3(p.x, p.y, p.z).project(this.cam); return v.z > 1 ? null : [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; }
   loop(t) {
     requestAnimationFrame((q) => this.loop(q)); const raw = (t - this.last) / 1000; this.last = t; if (raw <= 0) return; this.adapt(raw); this.step(Math.min(raw, .05)); this.draw(Math.min(raw, .05));

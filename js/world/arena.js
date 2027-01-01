@@ -51,6 +51,9 @@ export class Arena {
       R.heights.forEach((h, j) => { const r = new THREE.Mesh(twist.geo, ropeMaterial(padC[2 - j], u, twist)); r.position.set(0, h, R.ropes); r.frustumCulled = false; side.add(mirrored(r)); const c = new THREE.Mesh(caster, unseen); c.position.copy(r.position); c.castShadow = true; side.add(c); });
       g.add(side); this.ropes.push({ u, side, v: 0, x: 0, target: 0, p: 0 });
     }
+    // The ring never moves, so everything in it that casts a shadow is drawn as one piece. With several lights that saves hundreds of draws a frame.
+    const pos = [], p = new THREE.Vector3(), done = []; g.updateMatrixWorld(true); g.traverse((o) => { if (!o.isMesh || !o.castShadow) return; o.castShadow = false; if (o.material === unseen) done.push(o); const q = o.geometry.toNonIndexed().attributes.position; for (let i = 0; i < q.count; i++) { p.fromBufferAttribute(q, i).applyMatrix4(o.matrixWorld); pos.push(p.x, p.y, p.z); } }); for (const o of done) o.removeFromParent();
+    const all = new THREE.BufferGeometry(); all.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); const c = new THREE.Mesh(all, unseen); c.castShadow = true; g.add(c);
   }
   /** Fade the ropes between a close camera and the action. */
   clearRopes(cam, dt, far = 5.5, post = 2.1, look = null) { this.camZ = cam.z; for (const w of this.walls) w.visible = cam.x * w.userData.nx + cam.z * w.userData.nz < 6.3; const lk = look && [look.z, look.x, -look.z, -look.x]; this.front.visible = cam.z < 3; for (const k of this.corners) k.visible = Math.hypot(cam.x - k.userData.x, cam.z - k.userData.z) > post; const c = [cam.z, cam.x, -cam.z, -cam.x]; this.ropes.forEach((r, i) => { const want = (c[i] > RING.ropes - .25 && c[i] < far) || (lk && c[i] < RING.ropes && lk[i] > RING.ropes + .2) ? 0 : 1; r.a = (r.a ?? 1) + (want - (r.a ?? 1)) * Math.min(1, dt * 11); if (Math.abs(want - r.a) < .02) r.a = want; if (r.a === r.sa) return; r.sa = r.a; for (const m of r.side.children) { m.visible = r.a > .02; m.material.transparent = r.a < 1; m.material.opacity = r.a; } }); }
@@ -153,11 +156,11 @@ export class Arena {
   /** Shadows are sharpest over the ring, so they only stretch to the floor when someone is down there. */
   wide(on) { if (on === !!this.isWide) return; this.isWide = on; this.aim(); }
   /** Size every ring light's shadow to what is being fought on: the ring, or the ring and the floor around it. */
-  aim() { const v = this.isWide ? 7.2 : 4.4; for (const k of this.keys) { Object.assign(k.shadow.camera, { left: -v, right: v, top: v, bottom: -v, near: 2, far: 20 }); k.shadow.camera.updateProjectionMatrix(); soft(k, this.softness); } }
+  aim() { const v = this.isWide ? 7.2 : 4.4; for (const k of this.keys) { Object.assign(k.shadow.camera, { left: -v, right: v, top: v, bottom: -v, near: 2, far: 20 }); k.shadow.camera.updateProjectionMatrix(); soft(k, this.softness); k.shadow.needsUpdate = true; } }
   /** 0: light and quick. 1: soft shadows and coloured spotlights. 2: the same with finer shadows. */
-  detail(n) {
-    this.softness = n ? .026 : 0; this.rig.detail(n > 0); const N = this.lamps = n > 1 ? 6 : 4, q = n > 1 ? 2048 : 1024;
-    this.keys.forEach((k, i) => { const a = (i + .5) / N * Math.PI * 2 + .22; k.visible = i < N; k.castShadow = i < N && (n > 0 || i % 2 === 0); k.position.set(Math.sin(a) * 6.3, 9, Math.cos(a) * 6.3); const m = k.shadow; if (m.mapSize.x !== q) { m.mapSize.set(q, q); m.map?.dispose(); m.map = null; } }); this.aim();
+  detail(n, one = false) {
+    this.softness = n ? .026 : 0; this.rig.detail(n > 0); const N = this.lamps = one ? 1 : n > 1 ? 6 : 4, q = n > 1 || one ? 2048 : 1024;
+    this.keys.forEach((k, i) => { const a = (i + .5) / N * Math.PI * 2 + .22; k.visible = i < N; k.userData.floorOnly = i % 2 === 1; k.shadow.autoUpdate = i % 2 === 0; k.castShadow = i < N; one ? k.position.set(-4.3, 9, 1.9) : k.position.set(Math.sin(a) * 6.3, 9, Math.cos(a) * 6.3); const m = k.shadow; if (m.mapSize.x !== q) { m.mapSize.set(q, q); m.map?.dispose(); m.map = null; } }); this.aim();
   }
   /** mode: match | entrance | dark | celebrate */
   setMode(m, color) { this.mode = m; this.cue = null; this.accent = new THREE.Color(color || '#ff3a8a'); }
@@ -175,6 +178,7 @@ export class Arena {
     { const u = this.cu; this.booed = Math.max(0, (this.booed || 0) - dt * .42); u.uBoo.value = Math.min(1, this.booed * 1.4); u.uPop.value += dt; this.edge = Math.max(0, (this.edge || 0) - dt); u.uEdge.value += ((this.edge > 0 ? 1 : 0) - u.uEdge.value) * Math.min(1, dt * 9);
       if (this.wave == null) { this.lull = (this.lull ?? 14) - dt * (this.hype < .55 ? 1 : .3); if (this.lull < 0 && m === 'match') this.wave = 0; } else if ((this.wave += dt * 1.7) > Math.PI * 4) { this.wave = null; this.lull = 30 + Math.random() * 30; } u.uWave.value = this.wave == null ? 99 : this.wave % (Math.PI * 2); }
     const L = (o, k, v, r = 3) => { o[k] += (v - o[k]) * Math.min(1, dt * r); };
+    this.turn = !this.turn; this.keys.forEach((k, i) => { if (i % 2 && (i >> 1) % 2 === +this.turn) k.shadow.needsUpdate = true; }); // every other light only shades the floor, and takes turns
     const cue = m === 'match' ? this.cue : null, K = this.rig.update(dt, cue ? cue.k : m, cue ? cue.col && (this.cc ||= new THREE.Color()).set(cue.col) : m === 'match' ? null : this.accent, cue?.at); this.hemi.intensity = K.hemi; for (const k of this.keys) k.intensity = K.key * 1.08 / this.lamps * (1 + K.flare * .12); this.fill.intensity = K.fill; this.cu.uDim.value = K.house * (1 + K.flare * .5); L(this.spot, 'intensity', ent ? 3.4 : 0, 5); this.glow.value += ((cue && cue.k !== 'supa' ? 1 : 0) - this.glow.value) * Math.min(1, dt * 5);
     const ac = this.accent || this.strips.color; if (ent || cel) { this.rimA.color.lerp(ac, dt * 3); this.strips.color.lerp(ac, dt * 3); this.portal.material.color.lerp(ac, dt * 3); L(this.rimA, 'intensity', 1.4); } else { this.rimA.color.lerp(_pink, dt * 2); L(this.rimA, 'intensity', .55); }
     this.portal.material.opacity = .55 + Math.sin(t * 6) * .18;
