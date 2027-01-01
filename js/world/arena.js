@@ -1,10 +1,12 @@
 // The building: ring, ropes, crowd, stage, screen and lights. Mat surface is y = 0.
 import * as THREE from 'three';
-import { matTexture, apronTexture, crowdAtlas, signAtlas, logoCanvas, cv, tex, badge, star } from './art.js';
+import { matTexture, apronTexture, signAtlas, logoCanvas, cv, tex, badge, star } from './art.js';
 import { toon } from '../model/toon.js';
 
 export const RING = { half: 2.82, ropes: 3.02, post: 3.18, floor: -1.12, heights: [.50, .88, 1.26] };
 const lam = (o) => new THREE.MeshLambertMaterial(o);
+
+const SHIRTS = ['#e01f2d', '#ffc61a', '#2a7cf0', '#f2f2f2', '#16b47e', '#ff5aa8', '#7d44f0', '#ff7a1a', '#2a2d40', '#b9c2d6', '#0fa3b8', '#8a1a2c'], SKINS = ['#ffffff', '#ffffff', '#ffffff', '#f6e0d2', '#e2bfae', '#c49a88', '#a57c6c', '#8a6558']; // skins multiply the painted one
 
 function ropeMaterial(color, u) {
   const m = lam({ color, emissive: color, emissiveIntensity: .16 });
@@ -54,7 +56,7 @@ export class Arena {
     // barricades (open at the aisle)
     const steel = toon({ color: '#8f9ab8', ao: false, spec: .6 }), [bk, bc] = cv(512, 128); bc.fillStyle = '#0c0a20'; bc.fillRect(0, 0, 512, 128); bc.fillStyle = '#e01f2d'; bc.fillRect(0, 0, 512, 10); bc.fillStyle = '#ffc61a'; bc.font = '700 italic 74px "Barlow Condensed"'; bc.textAlign = 'center'; bc.fillText('SUPA PRO WRESTLING', 256, 90, 480); const bt = tex(bk);
     this.walls = []; const wall = (x, z, w, a, nx = 0, nz = 0) => { const q = new THREE.Group(); q.userData = { nx, nz }; this.g.add(q); this.walls.push(q); const b = new THREE.Mesh(new THREE.PlaneGeometry(w, .85), lam({ map: bt, side: THREE.DoubleSide })); b.position.set(x, RING.floor + .5, z); b.rotation.y = a; q.add(b); const r = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, w, 6), steel); r.rotation.set(0, a, Math.PI / 2, 'YXZ'); r.position.set(x, RING.floor + .95, z); q.add(r); };
-    for (let i = 0; i < 4; i++) { const p = -4.8 + i * 3.2; wall(-6.4, p, 3.2, Math.PI / 2, -1); wall(6.4, p, 3.2, -Math.PI / 2, 1); wall(p, 6.4, 3.2, Math.PI, 0, 1); if (i === 0 || i === 3) wall(p, -6.4, 3.2, 0, 0, -1); }
+    for (let i = 0; i < 4; i++) { const p = -4.8 + i * 3.2; wall(-6.4, p, 3.2, Math.PI / 2, -1); wall(6.4, p, 3.2, -Math.PI / 2, 1); wall(p, 6.4, 3.2, Math.PI, 0, 1); if (i === 0 || i === 3) wall(p, -6.4, 3.2, 0, 0, -1); } for (const s of [-1, 1]) { wall(s * 2.45, -6.4, 1.5, 0, 0, -1); const uv = this.walls[this.walls.length - 1].children[0].geometry.attributes.uv; for (let j = 0; j < 4; j++) uv.setX(j, .03 + uv.getX(j) * .47); } // the corner pieces by the aisle say SUPA PRO
     for (const s of [1, -1]) for (let i = 0; i < 4; i++) wall(s * 1.75, -7.85 - i * 2.9, 2.9, s > 0 ? -Math.PI / 2 : Math.PI / 2);
     // broadcast table
     const t = new THREE.Group(); const [tk, tc] = cv(512, 160); tc.fillStyle = '#0a0718'; tc.fillRect(0, 0, 512, 160); badge(tc, 256, 78, 62); tc.fillStyle = '#e01f2d'; tc.fillRect(0, 0, 512, 12); const box = new THREE.Mesh(new THREE.BoxGeometry(2.3, .78, .7), lam({ map: tex(tk) })); box.position.y = .39; t.add(box);
@@ -65,28 +67,54 @@ export class Arena {
     const strip = new THREE.MeshBasicMaterial({ color: '#ff3a8a' }); this.strips = strip; for (const s of [1, -1]) { const m = new THREE.Mesh(new THREE.BoxGeometry(.06, .04, 14), strip); m.position.set(s * 1.62, RING.floor + .03, -12.6); this.g.add(m); }
   }
   crowd(n) {
-    const atlas = crowdAtlas(), signs = signAtlas(), geo = new THREE.PlaneGeometry(.80, 1.15); geo.translate(0, .48, 0);
-    const u = this.cu = { uT: { value: 0 }, uHype: { value: .3 }, uMap: { value: atlas }, uTint: { value: new THREE.Color(.92, .90, 1.12) }, uDim: { value: 1 } };
+    const signs = signAtlas(), sheets = 1, H = 1.36, W = H * 224 / 216, LEG = .36; // LEG: how far the jeans run on below the picture
+    const atlas = new THREE.TextureLoader().load('models/fans.webp', () => this.fansIn(), undefined, () => this.fansIn()); this.ready = new Promise((ok) => (this.fansIn = ok)); atlas.colorSpace = THREE.SRGBColorSpace; atlas.anisotropy = 1;
+    const geo = new THREE.PlaneGeometry(W, H + LEG); geo.translate(0, (H - LEG) / 2, 0);
+    const u = this.cu = { uT: { value: 0 }, uHype: { value: .3 }, uBoo: { value: 0 }, uPop: { value: 9 }, uPopK: { value: 0 }, uEdge: { value: 0 }, uWave: { value: 99 }, uMap: { value: atlas }, uTint: { value: new THREE.Color(.92, .90, 1.12) }, uDim: { value: 1 } };
+    // Every fan is one flat picture that faces the camera. Who they are (aData: fan, temperament, light, seat angle) and the mood in the building decide which of four poses they are in and how they move.
     const m = new THREE.ShaderMaterial({ uniforms: { ...u, fogColor: { value: scene_fog(this.scene).color }, fogNear: { value: 15 }, fogFar: { value: 46 } }, vertexShader: `
-      attribute vec4 aData; varying vec2 vUv; varying float vShade; varying vec3 vCol; varying float vD; uniform float uT, uHype;
-      void main(){ float ph = aData.y; float up = step(ph, uHype * 1.05 - .12) ; float fl = step(.25, sin(uT * (5.0 + ph * 4.0) + ph * 40.0)); float f = up * max(fl, step(.8, uHype));
-        vUv = vec2((aData.x + uv.x) / 16.0, (1.0 - f) * .5 + uv.y * .5);
-        vec4 c = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0); vec3 toCam = normalize(cameraPosition - c.xyz); vec3 r = normalize(cross(vec3(0.0,1.0,0.0), toCam));
-        float j = abs(sin(uT * (4.0 + ph * 5.0) + ph * 30.0)) * uHype * .20 * step(ph, uHype + .15) + sin(uT * 1.3 + ph * 20.0) * .012;
-        vec3 p = c.xyz + r * position.x + vec3(0.0, position.y + j, 0.0); vShade = aData.z; vCol = vec3(.82 + .18 * fract(ph * 7.0), .82 + .18 * fract(ph * 13.0), .86 + .14 * fract(ph * 17.0));
-        vec4 mv = viewMatrix * vec4(p, 1.0); vD = -mv.z; gl_Position = projectionMatrix * mv; }`,
-      fragmentShader: `uniform sampler2D uMap; uniform vec3 uTint, fogColor; uniform float fogNear, fogFar, uDim; varying vec2 vUv; varying float vShade; varying vec3 vCol; varying float vD;
-      void main(){ vec4 t = texture2D(uMap, vUv); if (t.a < .5) discard; vec3 c = t.rgb * vCol * vShade * uTint * uDim; c = mix(c, fogColor, smoothstep(fogNear, fogFar, vD) * .9); gl_FragColor = vec4(c, 1.0); }` });
-    const im = this.im = new THREE.InstancedMesh(geo, m, n), data = new Float32Array(n * 4), M = new THREE.Matrix4(), seats = [], front = []; // `front` sits where the TV camera stands, so it is only shown from the other side
-    for (let row = 0; row < 24; row++) { const d = 7.3 + row * .92, y = row < 4 ? RING.floor + .0 + row * .04 : RING.floor + (row - 3) * .46, step = .60; for (let side = 0; side < 4; side++) for (let q = -d; q < d; q += step) { let x = side % 2 ? (side === 1 ? d : -d) : q, z = side % 2 ? q : (side === 0 ? d : -d); if (z < 0 && Math.abs(x) < 3.2) continue; if (z < -15.5 && Math.abs(x) < 9.5) continue; if (z > 6 && row < 12 && Math.abs(x) < 7 && row > 0) { front.push([x + (Math.random() - .5) * .2, y, z + (Math.random() - .5) * .2, d]); continue; } seats.push([x + (Math.random() - .5) * .2, y, z + (Math.random() - .5) * .2, d]); } }
-    seats.sort((a, b) => a[3] - b[3] + (Math.random() - .5) * 9); const N = Math.min(n, seats.length); im.count = N;
-    const fill = (im, data, seats, N) => { for (let i = 0; i < N; i++) { const s = seats[i]; M.makeTranslation(s[0], s[1], s[2]); im.setMatrixAt(i, M); data[i * 4] = Math.random() * 16 | 0; data[i * 4 + 1] = Math.random(); data[i * 4 + 2] = Math.max(.16, .92 - (s[3] - 7.3) * .040) * (.8 + Math.random() * .3); }
-      im.geometry.setAttribute('aData', new THREE.InstancedBufferAttribute(data, 4)); im.frustumCulled = false; this.g.add(im); };
-    fill(im, data, seats, N); this.front = new THREE.InstancedMesh(geo.clone(), m, front.length); fill(this.front, new Float32Array(front.length * 4), front, front.length); this.front.visible = false;
+      attribute vec4 aData; attribute vec3 aShirt, aSkin; varying vec2 vUv, vCell; varying vec3 vShirt, vSkin; varying float vShade, vD, vX; uniform float uT, uHype, uBoo, uPop, uPopK, uEdge, uWave;
+      float h1(float x){ return fract(sin(x * 91.7) * 4375.5); }
+      void main(){ float ph = aData.y, a = h1(ph + 1.0), b = h1(ph + 2.0), c = h1(ph + 3.0), T = uT + ph * 50.0;
+        float calm = step(.80, a) * (1.0 - step(.82, uHype));                                   // the ones who stay in their seat until it really kicks off
+        float up = step(ph, uHype * 1.12 - .14) * (1.0 - calm);                                  // on their feet and cheering
+        float beat = sin(T * (4.5 + 3.5 * b));
+        float clap = step(.45 - uHype * .75, sin(T * (.22 + .3 * c) + a * 6.3)) * step(.25, c);   // polite applause comes and goes
+        float pose = clap;
+        pose = mix(pose, b < .45 ? 2.0 : b < .75 ? (sin(T * 2.1) > -.1 ? 2.0 : 1.0) : (beat > -.2 ? 2.0 : 0.0), up); // arms up, or up and clapping, or pumping fists
+        float boo = step(c, uBoo * .9) ; pose = mix(pose, 3.0, boo); up *= 1.0 - boo;
+        float w = abs(mod(aData.w - uWave + 3.14159, 6.28318) - 3.14159); w = uWave < 50.0 ? smoothstep(.42, .05, w) * (1.0 - calm) : 0.0; if (w > .3) pose = 2.0; // the wave
+        float edge = uEdge * step(.15, a) * (1.0 - up); if (edge > .5 && boo < .5) pose = b < .25 ? 1.0 : 0.0;
+        float jump = abs(sin(T * (3.4 + 2.2 * b))) * up * (.05 + .17 * uHype) * (.5 + a);
+        float pt = max(0.0, uPop - b * .16); jump += uPopK * exp(-pt * 3.2) * abs(sin(pt * 7.5)) * .34 * (.4 + a) * (1.0 - calm);
+        float stand = (up * .20 + w * .30 + edge * .16 + boo * .08) - calm * .16;
+        float clapNow = step(.5, pose) * step(pose, 1.5), booNow = step(2.5, pose);
+        vec2 p = position.xy * (.90 + .20 * h1(ph + 4.0)); float hi = clamp(position.y / ${H.toFixed(2)}, 0.0, 1.0);
+        p.x *= 1.0 + clapNow * .05 * sin(T * 17.0) * smoothstep(.2, .4, hi) * smoothstep(.75, .5, hi) * 2.0;
+        p.y += clapNow * .012 * sin(T * 17.0) + booNow * .035 * abs(sin(T * 6.5)) + .008 * sin(T * 1.9) * hi;
+        p.x += hi * (sin(T * (.7 + .5 * b)) * .035 + up * sin(T * (2.3 + b)) * .07 + booNow * sin(T * 3.2) * .03);
+        p.y *= 1.0 - .05 * up * max(0.0, -beat) * hi;
+        float flip = h1(ph + 5.0) > .5 ? 1.0 : -1.0;
+        vCell = vec2(floor(pose + .5) + 4.0 * floor(aData.x / 4.0 + .01), 3.0 - mod(aData.x, 4.0)); vUv = vec2(uv.x, position.y / ${H.toFixed(2)}); if (flip < 0.0) vUv.x = 1.0 - vUv.x; vX = abs(position.x);
+        vec4 s = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0); vec3 r = normalize(cross(vec3(0.0, 1.0, 0.0), cameraPosition - s.xyz));
+        vShade = aData.z; vShirt = aShirt; vSkin = aSkin;
+        vec4 mv = viewMatrix * vec4(s.xyz + r * p.x + vec3(0.0, p.y + jump + stand, 0.0), 1.0); vD = -mv.z; gl_Position = projectionMatrix * mv; }`,
+      fragmentShader: `uniform sampler2D uMap; uniform vec3 uTint, fogColor; uniform float fogNear, fogFar, uDim; varying vec2 vUv, vCell; varying vec3 vShirt, vSkin; varying float vShade, vD, vX;
+      void main(){ vec2 q = vec2(clamp(vUv.x, .01, .99), clamp(vUv.y, .012, .99)); float legs = smoothstep(.0, -.2, vUv.y); if (vUv.y < .012 && vX > .30) discard;
+        vec2 g = vec2(${(4 * sheets).toFixed(1)}, 8.0), at = (floor(vCell + .01) + q) / g; vec4 t = texture2D(uMap, at + vec2(0.0, .5)); if (t.a < mix(.5, .32, smoothstep(6.0, 16.0, vD))) discard;
+        vec3 k = texture2D(uMap, at).rgb, c = t.rgb; c = mix(c, vShirt * k.g * 1.9, k.r); c *= mix(vec3(1.0), vSkin, k.b); c *= 1.0 - .75 * legs;
+        c *= vShade * uTint * uDim; c = mix(c, fogColor, smoothstep(fogNear, fogFar, vD) * .9); gl_FragColor = vec4(c, 1.0); }` });
+    const seats = [], front = [], M = new THREE.Matrix4(), R = Math.random, kinds = 4 * sheets; let last = 0; // `front` sits where the TV camera stands, so it is only shown from the other side
+    for (let row = 0; row < 24; row++) { const d = 7.3 + row * .92, y = row < 4 ? RING.floor + row * .04 : RING.floor + (row - 3) * .46, step = .70; for (let side = 0; side < 4; side++) for (let q = -d + (row % 2) * .35; q < d; q += step) { let x = side % 2 ? (side === 1 ? d : -d) : q, z = side % 2 ? q : (side === 0 ? d : -d); if (z < 0 && Math.abs(x) < 3.2) continue; if (z < -15.5 && Math.abs(x) < 9.5) continue; last = (last + 1 + (R() * (kinds - 1) | 0)) % kinds; (z > 6 && row < 12 && Math.abs(x) < 7 && row > 0 ? front : seats).push([x + (R() - .5) * .16, y, z + (R() - .5) * .16, d, last]); } }
+    seats.sort((a, b) => a[3] - b[3] + (R() - .5) * 9); const N = Math.min(n, seats.length), col = new THREE.Color();
+    const fill = (g, seats, N) => { const im = new THREE.InstancedMesh(g, m, N), data = new Float32Array(N * 4), shirt = new Float32Array(N * 3), skin = new Float32Array(N * 3);
+      for (let i = 0; i < N; i++) { const s = seats[i]; M.makeTranslation(s[0], s[1], s[2]); im.setMatrixAt(i, M); data.set([s[4], R(), Math.max(.16, .92 - (s[3] - 7.3) * .040) * (.8 + R() * .3), Math.atan2(s[0], s[2])], i * 4); col.set(SHIRTS[R() * SHIRTS.length | 0]).toArray(shirt, i * 3); col.set(SKINS[R() * SKINS.length | 0]).toArray(skin, i * 3); }
+      for (const [k, v, w] of [['aData', data, 4], ['aShirt', shirt, 3], ['aSkin', skin, 3]]) g.setAttribute(k, new THREE.InstancedBufferAttribute(v, w)); im.frustumCulled = false; this.g.add(im); return im; };
+    this.im = fill(geo, seats, N); this.front = fill(geo.clone(), front, front.length); this.front.visible = false;
     // risers
     const rm = lam({ color: '#0c0820' }); for (let i = 0; i < 4; i++) { const p = new THREE.Mesh(new THREE.PlaneGeometry(64, 22), rm); p.rotation.order = 'YXZ'; const a = i * Math.PI / 2; p.rotation.set(-Math.PI / 2 + .463, a, 0); p.position.set(Math.sin(a) * 20.6, RING.floor + 4.55, Math.cos(a) * 20.6); if (i === 2) { p.visible = false; } this.g.add(p); }
     // signs
-    this.signs = []; for (let i = 0; i < 34; i++) { const s = seats[(Math.random() * 900) | 0]; const q = new THREE.PlaneGeometry(.95, .58), ux = (i % 4) / 4, uy = 1 - ((i >> 2) % 4 + 1) / 4; const uv = q.attributes.uv; for (let j = 0; j < 4; j++) uv.setXY(j, ux + uv.getX(j) / 4, uy + uv.getY(j) / 4); const mm = new THREE.Mesh(q, this.signMat ||= lam({ map: signs, emissive: '#ffffff', emissiveMap: signs, emissiveIntensity: .22, side: THREE.DoubleSide })); mm.position.set(s[0], s[1] + 1.55, s[2]); mm.lookAt(0, 1, 0); mm.userData = { y: s[1] + 1.45, ph: Math.random() * 9 }; this.g.add(mm); this.signs.push(mm); }
+    this.signs = []; for (let i = 0; i < 34; i++) { const s = seats[(Math.random() * 900) | 0]; const q = new THREE.PlaneGeometry(.95, .58), ux = (i % 4) / 4, uy = 1 - ((i >> 2) % 4 + 1) / 4; const uv = q.attributes.uv; for (let j = 0; j < 4; j++) uv.setXY(j, ux + uv.getX(j) / 4, uy + uv.getY(j) / 4); const mm = new THREE.Mesh(q, this.signMat ||= lam({ map: signs, emissive: '#ffffff', emissiveMap: signs, emissiveIntensity: .22, side: THREE.DoubleSide })); mm.position.set(s[0], s[1] + 1.70, s[2]); mm.lookAt(0, 1, 0); mm.userData = { y: s[1] + 1.64, ph: Math.random() * 9 }; this.g.add(mm); this.signs.push(mm); }
     // flash bulbs
     const fn = 90, fp = new Float32Array(fn * 3); this.fa = new Float32Array(fn); for (let i = 0; i < fn; i++) { const s = seats[(Math.random() * seats.length) | 0]; fp.set([s[0], s[1] + 1.2, s[2]], i * 3); }
     const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.BufferAttribute(fp, 3)); fg.setAttribute('a', new THREE.BufferAttribute(this.fa, 1)); this.flashes = new THREE.Points(fg, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: 'attribute float a; varying float v; void main(){ v = a; vec4 m = modelViewMatrix * vec4(position,1.0); gl_PointSize = 260.0 * a / -m.z; gl_Position = projectionMatrix * m; }', fragmentShader: 'varying float v; void main(){ vec2 p = gl_PointCoord * 2.0 - 1.0; float d = length(p); float s = max(0.0, 1.0 - d) + max(0.0, 1.0 - abs(p.x * p.y) * 40.0) * max(0.0, 1.0 - d) ; gl_FragColor = vec4(vec3(.85,.92,1.0) * s * v * 2.0, s * v); }' })); this.flashes.frustumCulled = false; this.g.add(this.flashes); this.flashRate = 1;
@@ -126,9 +154,17 @@ export class Arena {
   setMode(m, color) { this.mode = m; this.accent = new THREE.Color(color || '#ff3a8a'); }
   impact(x, z, p) { this.dent.value.set(x, z, .085 * p, 0); this.dv = .5 * p; for (const r of this.ropes) r.v += (Math.random() - .3) * 1.1 * p; }
   roar(v) { this.hype = Math.min(1, Math.max(this.hype, v)); }
+  /** The crowd turns on someone. */
+  boo(v) { this.booed = Math.min(1, Math.max(this.booed || 0, v)); }
+  /** Out of their seats, all at once. */
+  pop(k) { const u = this.cu; if (u.uPop.value > .5 || k > u.uPopK.value) { u.uPop.value = 0; u.uPopK.value = Math.min(1.2, k); } }
+  /** Leaning in, holding their breath, for a near fall. */
+  hush(t) { this.edge = t; }
   update(dt) {
     this.t += dt; const t = this.t, m = this.mode, ent = m === 'entrance', cel = m === 'celebrate';
     this.hype += (this.hypeTarget - this.hype) * Math.min(1, dt * .55); this.cu.uT.value = t; this.cu.uHype.value = this.hype;
+    { const u = this.cu; this.booed = Math.max(0, (this.booed || 0) - dt * .42); u.uBoo.value = Math.min(1, this.booed * 1.4); u.uPop.value += dt; this.edge = Math.max(0, (this.edge || 0) - dt); u.uEdge.value += ((this.edge > 0 ? 1 : 0) - u.uEdge.value) * Math.min(1, dt * 9);
+      if (this.wave == null) { this.lull = (this.lull ?? 14) - dt * (this.hype < .55 ? 1 : .3); if (this.lull < 0 && m === 'match') this.wave = 0; } else if ((this.wave += dt * 1.7) > Math.PI * 4) { this.wave = null; this.lull = 30 + Math.random() * 30; } u.uWave.value = this.wave == null ? 99 : this.wave % (Math.PI * 2); }
     const L = (o, k, v, r = 3) => { o[k] += (v - o[k]) * Math.min(1, dt * r); };
     L(this.hemi, 'intensity', ent ? .34 : m === 'dark' ? .2 : .95); L(this.key, 'intensity', ent ? .55 : m === 'dark' ? .3 : 2.5); L(this.fill, 'intensity', ent ? .35 : .75); L(this.cu.uDim, 'value', ent ? .34 : .58); L(this.spot, 'intensity', ent ? 3.4 : 0, 5);
     const ac = this.accent || this.strips.color; if (ent || cel) { this.rimA.color.lerp(ac, dt * 3); this.strips.color.lerp(ac, dt * 3); this.portal.material.color.lerp(ac, dt * 3); L(this.rimA, 'intensity', 1.4); } else { this.rimA.color.lerp(_pink, dt * 2); L(this.rimA, 'intensity', .55); }

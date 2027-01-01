@@ -63,21 +63,6 @@ export function apronTexture() {
 }
 const pick = (a) => a[(Math.random() * a.length) | 0];
 /** Pixel-art spectators: 16 people, two frames (watching / arms up). */
-export function crowdAtlas() {
-  const cw = 28, ch = 40, [k, c] = cv(cw * 16, ch * 2); const px = (x, y, w, h, col) => { c.fillStyle = col; c.fillRect(x, y, w, h); };
-  const skins = ['#f2b98c', '#d99a68', '#a86a40', '#7a4a2c', '#ffd0a8', '#c98256'], shirts = ['#e01f2d', '#ffc61a', '#2a8cff', '#ffffff', '#19c48a', '#ff6ab0', '#8a4bff', '#ff7a1a', '#30344a', '#c8d0e0'], hairs = ['#1a1218', '#4a2a16', '#8a5424', '#d8a848', '#c04a20', '#3a3a48', '#dcdce0'];
-  for (let i = 0; i < 16; i++) {
-    const s = skins[(i * 5) % 6], t = shirts[(i * 7) % 10], h = hairs[(i * 3) % 7], x = i * cw, long = i % 3 === 0, cap = i % 5 === 2, foam = i === 7 || i === 13;
-    for (let f = 0; f < 2; f++) {
-      const y = f * ch + (f ? 6 : 8);
-      px(x + 9, y + 10, 10, 3, s); px(x + 5, y + 13, 18, 20, t); px(x + 5, y + 13, 3, 20, 'rgba(0,0,0,.28)'); px(x + 19, y + 13, 4, 20, 'rgba(0,0,0,.18)'); if (i % 4 === 1) px(x + 11, y + 17, 6, 5, i % 8 === 1 ? '#ffc61a' : '#e01f2d'); if (i % 4 === 3) for (let q = 0; q < 4; q++) px(x + 5, y + 15 + q * 4, 18, 2, 'rgba(255,255,255,.55)');
-      if (long) px(x + 7, y + 1, 14, 14, h); px(x + 9, y + 1, 10, 10, s); px(x + 9, y + 1, 2, 10, 'rgba(0,0,0,.18)'); px(x + 8, y - 1, 12, 4, cap ? t : h); if (cap) px(x + 7, y + 2, 14, 1, '#111'); px(x + 8, y, 2, 6, h); px(x + 18, y, 2, 6, h);
-      px(x + 11, y + 5, 2, 1, '#160c10'); px(x + 15, y + 5, 2, 1, '#160c10'); if (i % 6 === 4) px(x + 10, y + 4, 8, 2, '#111'); px(x + 12, y + 8, 4, f ? 2 : 1, f ? '#5a1010' : '#8a3a30');
-      if (f) { px(x + 2, y - 5, 4, 19, t); px(x + 22, y - 5, 4, 19, t); px(x + 2, y - 8, 4, 4, s); px(x + 22, y - 8, 4, 4, s); if (foam) { px(x + 20, y - 14 < f * ch ? f * ch : y - 14, 7, 9, '#ffc61a'); } } else { px(x + 3, y + 14, 3, 12, t); px(x + 22, y + 14, 3, 12, t); px(x + 8, y + 23, 4, 3, s); px(x + 16, y + 23, 4, 3, s); }
-    }
-  }
-  return tex(k, { magFilter: THREE.NearestFilter, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: 1 });
-}
 export const SIGNS = ['STEELE #1', 'KODIAK ATE\nMY LUNCH', 'HI MOM!', 'ZAP HIM!', 'I DIG\nGRAVES', '24K = FAKE', 'VIVA\nCOMETA', 'VAL HALLA\nAWAITS', 'STORM\nWARNING', 'SUPA!!!', 'I SKIPPED\nSCHOOL', 'BONK!', 'MARRY ME\nGIDEON', 'JAX\nATTACK', 'ROW 12\nRULES', 'OUCH!'];
 export function signAtlas() {
   const W = 128, H = 80, [k, c] = cv(W * 4, H * 4), bg = ['#fff', '#ffe95a', '#ff8ac4', '#9be8ff', '#fff', '#c4ff8a'], fg = ['#e01f2d', '#14141c', '#1746d1', '#a0129a'];
