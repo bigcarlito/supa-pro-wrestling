@@ -118,12 +118,14 @@ Then add `model: 'name'` to that wrestler in `js/data/roster.js`. The game fits 
 
 ## Character builder
 
-Open `builder.html`. One shared body and head (`models/body.json`) blend between lean, muscular and heavy, and everything else is settings:
+Open `builder.html`. One MakeHuman person (`models/human.json`) blends between skinny, muscular and heavy, past MakeHuman's own limits, and everything else is settings:
 
 ```js
 import { loadCharacters, Character } from './js/character/character.js';
-await loadCharacters(); const c = new Character({ height: .6, muscle: .9, fat: .2, gear: ['shades', 'belt'] });
+await loadCharacters(); const c = new Character({ height: .6, muscle: .9, fat: .2, hair: 'slick', gear: ['shades', 'belt'] });
 c.set({ fat: .8 }); c.wear('boa'); c.express('pain'); c.secondary(dt); // once a frame
 ```
 
-It has the same bones and methods as `Wrestler`, so `Rig` and every clip work on it. `js/character/shapes.js` holds the sculpt: change it, then run `node tools/bake_character.mjs`. Expressions are mixes of the controls in `face.js`, and gear lives in `gear.js`: straps are cut from the skin, hard pieces are pinned to it, so both fit any body. `tools/character_lab.html` draws contact sheets.
+It has the same bones and methods as `Wrestler`, so `Rig` and every clip work on it. In `js/character/`, `human.js` fits the body to the game's skeleton, `face.js` mixes MakeHuman's face movements into expressions, `hair.js` grows short hair and beards, and `gear.js` has the clothes and gear: straps are cut from the skin and hard pieces are pinned to it, so both fit any body. `tools/character_lab.html` draws contact sheets.
+
+`tools/bake_human.py` makes `models/human.json` from four OBJ exports of one MakeHuman person (low and high weight, low and high muscle; same height, pose and export settings) and the shape changes in the `makehuman` 1.3.2 package. How far past the originals the extremes go is at `MUS` and `FAT` there. MakeHuman shares its meshes and shape changes under CC0 (static.makehumancommunity.org/about/license.html).

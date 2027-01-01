@@ -1,72 +1,68 @@
 // A character made from settings instead of a finished model: one shared body, a face that acts, and gear that fits itself.
 // It has the same bones and the same methods as the game's wrestlers, so anything that animates them animates this.
 import * as THREE from 'three';
-import { B, buildSkeleton, setBind, shapeOf, reshape, softenJoints, JointSkeleton } from '../model/skeleton.js';
-import { sculptHand, sculptHair } from '../model/sculpt.js';
-import { paintBody } from '../model/paint.js';
+import { B, buildSkeleton, setBind, JointSkeleton } from '../model/skeleton.js';
 import { toon, inkMaterial } from '../model/toon.js';
-import { SHOULDER } from './shapes.js';
-import { Sculpt, normals } from './mesh.js';
-import { Face } from './face.js';
-import { GEAR } from './gear.js';
+import { Human } from './human.js';
+import { normals } from './mesh.js';
+import { Face, loadFace } from './face.js';
+import { GEAR, OUTFIT, covered } from './gear.js';
+import { HAIR, BEARDS, Shells } from './hair.js';
 
-let base = null; const handGeo = {};
+let human = null;
 /** Fetch the shared body once, before making any characters. */
-export async function loadCharacters(url = 'models/body.json') { if (!base) { const d = await (await fetch(url)).json(); base = { body: new Sculpt(d.body), head: new Sculpt(d.head) }; } return base; }
-/** height, muscle and fat run from 0 to 1. This object is the whole character: save it, send it, load it in another game. */
-export const DEFAULTS = { name: 'NEW CHALLENGER', height: .5, muscle: .6, fat: .2, skin: '#dc9a66', trunks: '#d81e2c', trim: '#ffc61a', hair: 'mullet', hairColor: '#f0c648', eyes: '#2f7fd0', gear: [] };
-export const clean = (s) => ({ ...DEFAULTS, ...s, gear: [...(s?.gear || [])] });
-
-const gearPaint = (L) => (p, back) => { const R = L.trunks, Y = L.trim; p.poly([[-.34, 1.045], [.34, 1.045], [.34, .86], [.215, .865], [.05, .775], [.05, .68], [-.05, .68], [-.05, .775], [-.215, .865], [-.34, .86]], R); p.line([[-.34, .862], [-.215, .866], [-.055, .785]], Y, .014); p.line([[.055, .785], [.215, .866], [.34, .862]], Y, .014); p.band(1.05, 1.02, Y, .36); if (back) p.star(0, .935, .05, Y); p.limb('shin', (q) => { q.band(.085, -.060, R); q.star(0, .012, .040, Y); q.band(-.128, -.6, R); q.band(-.128, -.168, Y); if (!back) for (let i = 0; i < 6; i++) { q.line([[-.020, -.19 - i * .036], [.020, -.205 - i * .036]], '#fff6e0', .006); q.line([[.020, -.19 - i * .036], [-.020, -.205 - i * .036]], '#fff6e0', .006); } q.band(-.478, -.6, '#201018'); }); };
+export async function loadCharacters(url = 'models/human.json') { if (!human) { const [d] = await Promise.all([fetch(url).then((r) => r.json()), loadFace(url.replace(/[^/]*$/, 'brow.webp'))]); human = new Human(d); } return human; }
+/** height, muscle and fat run from 0 to 1. `face` mixes lasting features: euro, afro, asia, old, square, round, nose. This object is the whole character: save it, send it, load it in another game. */
+export const DEFAULTS = { name: 'NEW CHALLENGER', height: .5, muscle: .6, fat: .2, face: { euro: .6, square: .5 }, skin: '#d69a74', trunks: '#c81d2a', trim: '#ffc61a', boots: '#17131a', hair: 'crop', beard: 'stubble', hairColor: '#3a2416', eyes: '#3f7fb0', gear: [] };
+export const clean = (s) => ({ ...DEFAULTS, ...s, face: { ...(s?.face || DEFAULTS.face) }, gear: [...(s?.gear || [])], hair: HAIR[s?.hair] ? s.hair : DEFAULTS.hair, beard: BEARDS[s?.beard] ? s.beard : DEFAULTS.beard });
 
 export class Character {
   constructor(spec, { ink = true } = {}) {
-    if (!base) throw new Error('call loadCharacters() first'); this.body = base.body; this.ink = ink; this.spec = clean(spec); this.def = { id: 'built', look: { shoulder: SHOULDER } }; this.mats = []; this.worn = {}; this.root = new THREE.Group(); this.rig = new THREE.Group(); this.root.add(this.rig); this.dangles = []; this.entrance = new THREE.Group();
-    this.shape = shapeOf(); this.bones = buildSkeleton(SHOULDER, this.shape); this.rig.add(this.bones[0]); const s = this.body, n = s.n;
-    // joints are softened once, on an average body. The same skin points keep the same hold on any other.
-    const avg = new THREE.BufferGeometry(); this.raw = { position: new Float32Array(n * 3), normal: new Float32Array(n * 3) }; s.blend(.5, .4, this.raw.position); avg.setAttribute('position', new THREE.BufferAttribute(this.raw.position.slice(), 3)); avg.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(n * 3).fill(.5), 3)); avg.setAttribute('skinIndex', new THREE.BufferAttribute(s.bone.slice(), 4)); avg.setAttribute('skinWeight', new THREE.BufferAttribute(s.weight.slice(), 4)); avg.setIndex(new THREE.BufferAttribute(s.idx, 1)); if (!base.soft) { reshape(avg, SHOULDER, this.shape); softenJoints(avg, SHOULDER, this.shape, 8); base.soft = [avg.attributes.skinIndex.array, avg.attributes.skinWeight.array]; } [this.si, this.sw] = base.soft;
-    const g = this.geo = new THREE.BufferGeometry(); this.pos = new Float32Array(n * 3); this.nor = new Float32Array(n * 3); for (const [k, a, c] of [['position', this.pos, 3], ['normal', this.nor, 3], ['ao', new Float32Array(n), 1], ['rest', s.rest, 3], ['skinIndex', this.si, 4], ['skinWeight', this.sw, 4]]) g.setAttribute(k, new THREE.BufferAttribute(a, c)); g.setIndex(new THREE.BufferAttribute(s.idx, 1));
-    setBind(this.bones); this.skel = new JointSkeleton(this.bones); this.skins = []; this.paint(); this.bodyMesh = this.skinned(g, this.bodyMat);
-    this.head = new THREE.Group(); this.bones[B.head].add(this.head); this.makeHead(); this.hands = {};
-    for (const [k, sd] of [['L', 1], ['R', -1]]) { const h = new THREE.Group(), set = {}, mat = this.mat({ color: this.spec.skin, spec: .2 }); this.bones[B['hand' + k]].add(h); for (const q of ['open', 'fist', 'grip']) { const geo = (handGeo[q + k] ||= sculptHand(q, sd)), m = new THREE.Mesh(geo, mat); if (ink) m.add(new THREE.Mesh(geo, inkMaterial(0x0a0610, .8))); m.visible = q === 'open'; h.add(m); set[q] = m; } this.hands[k] = { g: h, set, mat, cur: 'open' }; }
-    this.fit(); for (const k of this.spec.gear) this.wear(k, true); this.shadows();
+    if (!human) throw new Error('call loadCharacters() first'); this.human = this.body = human; this.ink = ink; this.spec = clean(spec); this.def = { id: 'built', look: { shoulder: 1 } }; this.mats = []; this.worn = {}; this.outfit = []; this.shells = []; this.dangles = []; this.entrance = new THREE.Group();
+    this.root = new THREE.Group(); this.rig = new THREE.Group(); this.root.add(this.rig); this.si = human.si; this.sw = human.sw; const n = human.n, g = this.geo = new THREE.BufferGeometry(); this.pos = new Float32Array(n * 3); this.nor = new Float32Array(n * 3);
+    for (const [k, a, c] of [['position', this.pos, 3], ['normal', this.nor, 3], ['color', new Float32Array(n * 3), 3], ['skinIndex', this.si, 4], ['skinWeight', this.sw, 4]]) g.setAttribute(k, new THREE.BufferAttribute(a, c));
+    this.bones = buildSkeleton(1); this.rig.add(this.bones[0]); setBind(this.bones); this.skel = new JointSkeleton(this.bones); this.skins = [];     this.bodyMat = this.mat({ spec: .20, soft: .09, rim: .40, shade: [.36, .25, .30], ao: false }); this.bodyMat.vertexColors = true; this.bodyMesh = this.plain(g, this.bodyMat);
+    if (ink) { const o = this.inkGeo = new THREE.BufferGeometry(); for (const k of ['position', 'normal', 'skinIndex', 'skinWeight']) o.setAttribute(k, g.attributes[k]); this.plain(o, inkMaterial(0x0a0610, .8)); } this.face = new Face(this); this.bones[B.head].add(this.face.g); this.head = this.face.g; this.paint(); this.fit(); this.dress(); this.groom(); for (const k of this.spec.gear) this.wear(k, true);
   }
   mat(o) { const m = toon(o); this.mats.push(m); return m; }
-  shadows() { this.root.traverse((o) => { if (o.isMesh && o.material.side !== THREE.BackSide) o.castShadow = o.receiveShadow = true; }); }
+  shadows() { this.root.traverse((o) => { if (o.isMesh && o.material.side !== THREE.BackSide && !o.userData.noShadow) o.castShadow = o.receiveShadow = true; }); }
+  plain(geo, mat) { const m = new THREE.SkinnedMesh(geo, mat); m.frustumCulled = false; this.rig.add(m); m.bind(this.skel, this.bindAt || new THREE.Matrix4()); this.skins.push(m); if (mat.userData.u && !this.mats.includes(mat)) this.mats.push(mat); return m; }
   /** A mesh that bends with the body, with its ink outline. */
-  skinned(geo, mat) { const m = new THREE.SkinnedMesh(geo, mat), all = [m]; if (this.ink) { const o = new THREE.SkinnedMesh(geo, inkMaterial(0x0a0610, 1)); m.userData.line = o; all.push(o); } for (const o of all) { o.frustumCulled = false; this.rig.add(o); o.bind(this.skel, this.bindAt || new THREE.Matrix4()); this.skins.push(o); } if (!this.mats.includes(mat)) this.mats.push(mat); return m; }
-  paint() {
-    const S = this.spec, f = S.fat, L = { skin: S.skin, def: (.45 + .75 * S.muscle) * (1 - .55 * f), belly: f > .42 ? .2 : 0, gear: gearPaint(S) }, t = paintBody(L, SHOULDER);
-    if (!this.bodyMat) this.bodyMat = this.mat({ proj: t, spec: .2, rest: true }); else { const u = this.bodyMat.userData.u.uTex; u.value.dispose(); u.value = t.tex; }
-  }
-  makeHead() {
-    const S = this.spec, old = this.face; if (old) { old.g.removeFromParent(); this.hairG?.removeFromParent(); this.mats = this.mats.filter((m) => !old.mats.includes(m)); }
-    this.face = new Face(base.head, { skin: S.skin, iris: S.eyes, brow: S.browColor || S.hairColor, stubble: S.stubble }, { ink: this.ink }); this.mats.push(...this.face.mats); this.head.add(this.face.g); if (old) { this.face.cur = old.cur; this.face.to = old.to; this.face.name = old.name; }
-    const h = this.hairG = new THREE.Group(), H = S.hair === 'bald' ? {} : sculptHair(S.hair); h.scale.setScalar(1.035); for (const [k, y, z] of [['cap', 0, 0], ['tail', .05, -.075]]) if (H[k]) { const m = new THREE.Mesh(H[k], this.mat({ color: S.hairColor, spec: .16 })); m.position.set(0, y, z); if (this.ink) m.add(new THREE.Mesh(H[k], inkMaterial(0x0a0610, .9))); h.add(m); } this.head.add(h);
-  }
+  skinned(geo, mat) { const m = this.plain(geo, mat); if (this.ink) m.userData.line = this.plain(geo, inkMaterial(0x0a0610, .8)); return m; }
+  paint() { const s = this.spec; this.tone = human.tint({ skin: s.skin, hairColor: s.hairColor, beard: s.beard === 'none' ? .05 : s.beard === 'beard' ? .6 : .34, scalp: s.hair === 'bald' ? .06 : .62 }); if (this.made) this.shade(); }
+  shade() { const a = this.geo.attributes.color, k = human.creases(this.pos, this.nor), [r, g, b] = [.42, .60, .62]; for (let v = 0; v < k.length; v++) { const t = k[v]; a.array[v * 3] = this.tone[v * 3] * (1 - t * r); a.array[v * 3 + 1] = this.tone[v * 3 + 1] * (1 - t * g); a.array[v * 3 + 2] = this.tone[v * 3 + 2] * (1 - t * b); } a.needsUpdate = true; }
+  /** New skin, from the face: the body as it stands right now, expression, fists and all. */
+  reskin(P) { this.pos.set(P.subarray(0, this.pos.length)); normals(this.pos, human.idx, this.nor); this.geo.attributes.position.needsUpdate = this.geo.attributes.normal.needsUpdate = true; for (const s of this.shells) s.fit(); }
   /** Rebuild everything that depends on the sliders. Quick enough to call while one is being dragged. */
   fit() {
-    const S = this.spec, m = S.muscle, f = S.fat, s = this.body, shape = this.shape = shapeOf({ bulk: 1.04 + .08 * m + .06 * f, chest: .96 + .13 * m + .03 * f, waist: .98 - .05 * m + .05 * f, arms: 1 + .05 * m, legs: 1 }); this.scale = this.def.scale = .86 + .34 * S.height;
+    const S = this.spec, made = this.made = human.build(S.muscle, S.fat, S.face); this.shape = made.shape; this.def.look.shoulder = made.shoulder; this.scale = this.def.scale = .88 + .28 * S.height;
     // pose aside, stand the bones in the bind pose, and move them to this body's joints
-    const keep = this.bones.map((b) => b.quaternion.clone()), hip = this.bones[0].position.clone(), rp = this.root.position.clone(), rq = this.root.quaternion.clone(), to = buildSkeleton(SHOULDER, shape); this.root.position.set(0, 0, 0); this.root.quaternion.identity(); this.rig.scale.setScalar(this.scale); this.bones.forEach((b, i) => b.position.copy(to[i].position)); setBind(this.bones); this.root.updateMatrixWorld(true);
-    const P = this.raw.position, N = this.raw.normal, t = new THREE.BufferGeometry(); s.blend(m, f, P, this.geo.attributes.ao.array); N.fill(.5); t.setAttribute('position', new THREE.BufferAttribute(P, 3)); t.setAttribute('normal', new THREE.BufferAttribute(N, 3)); t.setAttribute('skinIndex', new THREE.BufferAttribute(s.bone, 4)); t.setAttribute('skinWeight', new THREE.BufferAttribute(s.weight, 4)); reshape(t, SHOULDER, shape); this.pos.set(P); normals(this.pos, s.idx, this.nor); for (const k of ['position', 'normal', 'ao']) this.geo.attributes[k].needsUpdate = true;
-    this.bindAt = this.rig.matrixWorld.clone(); this.bindHips = new THREE.Matrix4().copy(this.bones[0].matrixWorld).invert().multiply(this.bindAt); const old = this.skel; this.skel = new JointSkeleton(this.bones); old.dispose(); for (const o of this.skins) o.bind(this.skel, this.bindAt);
+    const keep = this.bones.map((b) => b.quaternion.clone()), hip = this.bones[0].position.clone(), rp = this.root.position.clone(), rq = this.root.quaternion.clone(), to = buildSkeleton(made.shoulder, made.shape); this.root.position.set(0, 0, 0); this.root.quaternion.identity(); this.rig.scale.setScalar(this.scale); this.bones.forEach((b, i) => b.position.copy(to[i].position)); setBind(this.bones); this.root.updateMatrixWorld(true);
+    this.bindAt = this.rig.matrixWorld.clone(); const old = this.skel; this.skel = new JointSkeleton(this.bones); old.dispose(); for (const o of this.skins) o.bind(this.skel, this.bindAt); this.face.fit(new THREE.Matrix4().copy(this.bones[B.head].matrixWorld).invert().multiply(this.bindAt));
     this.bones.forEach((b, i) => b.quaternion.copy(keep[i])); if (this.fitted) this.bones[0].position.copy(hip); this.fitted = true; this.root.position.copy(rp); this.root.quaternion.copy(rq); this.root.updateMatrixWorld(true);
-    this.head.scale.setScalar(1.10 - .03 * m + .02 * f); this.head.position.set(0, .026 + .006 * m + .006 * f, .016); this.face.shape(m, f); for (const h of Object.values(this.hands)) h.g.scale.setScalar(1.14 + .30 * m + .20 * f); for (const k in this.worn) { if (GEAR[k].cut && GEAR[k].cut(this) !== this.worn[k].cut) { this.wear(k, false); this.wear(k, true); } else for (const p of this.worn[k]) p.fit(); } // some gear is cut for the body, so it is made again when the body changes enough
+    this.shade(); for (const p of this.outfit) p.fit(); for (const k in this.worn) for (const p of this.worn[k]) p.fit(); const cut = Math.round(S.fat * 8); if (this.outfit.length && cut !== this.cutFor) { this.dress(); for (const k in this.worn) if (GEAR[k].recut) { this.wear(k, false); this.wear(k, true); } }
   }
-  /** Change any settings. */
+  /** Draw only the skin that shows: none under the trunks or in the boots, and no ink inside the mouth. */
+  bare() {
+    const I = human.idx, hid = covered(this), cache = new Int8Array(human.n).fill(-1), gone = (v) => (cache[v] < 0 ? (cache[v] = human.rest[v * 3 + 1] < 2.2 || hid(v) ? 1 : 0) : cache[v]), skin = [], ink = [];
+    for (let t = 0; t < I.length; t += 3) { const a = I[t], b = I[t + 1], c = I[t + 2]; if (gone(a) && gone(b) && gone(c)) continue; skin.push(a, b, c); if (![a, b, c].some((v) => human.inside[v] || human.lip[v] > 60)) ink.push(a, b, c); } this.geo.setIndex(skin); this.inkGeo?.setIndex(ink);
+  }
+  drop(list) { for (const p of list) for (const q of p.objects) for (const x of [q, q.userData.line]) if (x) { x.removeFromParent(); const i = this.skins.indexOf(x); if (i >= 0) this.skins.splice(i, 1); x.traverse((o) => { if (o.material) this.mats = this.mats.filter((m) => m !== o.material); }); x.geometry?.dispose(); } }
+  dress() { this.bare(); this.drop(this.outfit); this.cutFor = Math.round(this.spec.fat * 8); this.outfit = OUTFIT(this); for (const p of this.outfit) p.fit(); this.shadows(); }
+  groom() { const s = this.spec; this.drop(this.shells); this.shells = [HAIR[s.hair], BEARDS[s.beard]].filter((h) => h?.len).map((h) => new Shells(this, h, s.hairColor)); for (const h of this.shells) h.fit(); }
+  /** Change any of the settings: set({ muscle: .9 }). */
   set(o) {
-    const S = this.spec, was = { ...S }; Object.assign(S, o); const ch = (...k) => k.some((q) => S[q] !== was[q]); if (ch('skin', 'trunks', 'trim', 'muscle', 'fat')) this.paint(); if (ch('skin')) for (const h of Object.values(this.hands)) h.mat.color.set(S.skin);
-    const head = ch('skin', 'hair', 'hairColor', 'eyes'); if (head) this.makeHead(); if (head || ch('height', 'muscle', 'fat')) this.fit(); if (o.gear) { for (const k in GEAR) this.wear(k, o.gear.includes(k)); S.gear = [...o.gear]; } if (head) this.shadows();
+    const S = this.spec, was = { ...S }; Object.assign(S, o); if (o.face) S.face = { ...o.face }; const ch = (...k) => k.some((q) => q in o && S[q] !== was[q]); if (ch('skin', 'hair', 'beard', 'hairColor')) this.paint(); if (ch('hairColor', 'eyes')) this.face.look(); if (ch('hair', 'beard', 'hairColor')) this.groom();
+    if (o.face || ch('height', 'muscle', 'fat')) this.fit(); if (ch('trunks', 'trim', 'boots')) this.dress(); if (o.gear) { S.gear = was.gear; for (const k in GEAR) this.wear(k, o.gear.includes(k)); S.gear = [...o.gear]; }
   }
   wear(k, on = true, o = {}) {
-    if (on === !!this.worn[k] || !GEAR[k]) return; if (on) { this.worn[k] = GEAR[k].make(this, o); this.worn[k].cut = GEAR[k].cut?.(this); for (const p of this.worn[k]) p.fit(); this.shadows(); } else { for (const p of this.worn[k]) for (const q of p.objects) { const l = q.userData.line; for (const x of [q, l]) if (x) { x.removeFromParent(); const i = this.skins.indexOf(x); if (i >= 0) this.skins.splice(i, 1); } this.mats = this.mats.filter((m) => m !== q.material); } delete this.worn[k]; }
+    if (on === !!this.worn[k] || !GEAR[k]) return; if (on) { this.worn[k] = GEAR[k].make(this, o); for (const p of this.worn[k]) p.fit(); this.shadows(); } else { this.drop(this.worn[k]); delete this.worn[k]; }
     const g = this.spec.gear.filter((x) => x !== k); this.spec.gear = on ? [...g, k] : g;
   }
   express(e, now) { this.face.set(e, now); }
   // the same handles the game's wrestlers have
   setFace(i) { if (this.faceI === i) return; this.faceI = i; this.express(['tough', 'effort', 'pain', 'rage'][i] || 'tough'); }
-  setHand(n, k) { const h = this.hands[n]; if (h.cur === k) return; h.set[h.cur].visible = false; h.set[k].visible = true; h.cur = k; }
+  setHand(n, k) { this.face.hand[n] = k; }
   setBelt(on) { this.wear('belt', on); } setAttire() {}
   setGlow(color, amt) { for (const m of this.mats) if (m.userData.u) { if (color) m.userData.u.uGlow.value.set(color); m.userData.u.uGlowAmt.value = amt; } }
   setFlash(v) { for (const m of this.mats) if (m.userData.u) m.userData.u.uFlash.value = v; }

@@ -24,7 +24,7 @@ input[type=range]::-webkit-slider-runnable-track { height: 12px; border: 3px sol
 input[type=range]::-webkit-slider-thumb { appearance: none; width: 28px; height: 28px; margin-top: -11px; border: 3px solid var(--ink); border-radius: 50%; background: var(--red); }
 input[type=range]::-moz-range-track { height: 8px; border: 3px solid var(--ink); border-radius: 6px; background: var(--sun); }
 input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 3px solid var(--ink); border-radius: 50%; background: var(--red); }
-#colors { display: grid; gap: 4px; margin-top: 10px; }
+#colors { display: grid; gap: 4px; } #beard { margin-top: 14px; }
 .sw { display: flex; align-items: center; gap: 2px; } .sw > span { width: 62px; font-weight: 700; }
 .sw button { min-height: 44px; width: 40px; padding: 0; border: 0; background: none; display: grid; place-items: center; }
 .sw i { width: 30px; height: 30px; border: 3px solid var(--ink); border-radius: 50%; } .sw button[aria-pressed=true] i { box-shadow: 0 0 0 3px var(--paper), 0 0 0 6px var(--red); }

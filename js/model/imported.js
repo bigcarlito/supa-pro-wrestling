@@ -17,11 +17,11 @@ export async function loadModel(name, dir = 'models/') {
 export const hasModel = (name) => files.has(name);
 
 /** Where each of the game's bones sits in the model, and the turn and stretch that takes the model there. */
-function fit(J, hands, shoulder, shape, head) {
+export function fit(J, hands, shoulder, shape, head, girth = 0) {
   const bones = buildSkeleton(shoulder, shape), top = new THREE.Object3D(); top.add(bones[0]); setBind(bones); top.updateMatrixWorld(true);
   const at = (n) => new THREE.Vector3().setFromMatrixPosition(bones[B[n]].matrixWorld), j = (n) => V(J[n]);
   // one scale for girth, from the legs: the model's ankle joint may sit high, so slide it down the shin to the game's ankle height
-  const k = DIM.hipY / j('Hips').y, M = new Array(BONES.length), ty = (at('neck').y - at('hips').y) / (j('Neck').y - j('Hips').y);
+  const k = girth || DIM.hipY / j('Hips').y, M = new Array(BONES.length), ty = (at('neck').y - at('hips').y) / (j('Neck').y - j('Hips').y);
   const put = (n, from, turn, sx, sy, sz) => { M[B[n]] = new THREE.Matrix4().makeTranslation(...at(n).toArray()).multiply(new THREE.Matrix4().makeRotationFromQuaternion(turn.to)).multiply(new THREE.Matrix4().makeScale(sx, sy, sz)).multiply(new THREE.Matrix4().makeRotationFromQuaternion(turn.from.clone().invert())).multiply(new THREE.Matrix4().makeTranslation(...from.clone().negate().toArray())); };
   const id = { to: new THREE.Quaternion(), from: new THREE.Quaternion() }, down = new THREE.Vector3(0, -1, 0), hy = at('hips').y, sy = j('Hips').y;
   /** A limb: down its own length in both skeletons. */

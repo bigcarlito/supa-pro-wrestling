@@ -192,10 +192,3 @@ export function meshSdf(sdf, min, max, cell, { skin = false, sigma = 0.026, ao =
   g.setIndex(idx);
   return g;
 }
-
-/** The distance function of a sculpt: field(x, y, z) for anywhere, or near(x, y, z, reach) for a cheap version that only holds around that point. */
-export function fieldOf(sdf) {
-  const P = sdf.prims, all = (x, y, z) => evalList(P, P.length, x, y, z);
-  all.near = (x, y, z, reach) => { const d = P.map((p) => evalPrim(p, x, y, z)), m = Math.min(...d.filter((_, i) => !P[i].cut)), l = P.filter((p, i) => d[i] < (p.cut ? reach : Math.max(m, 0) + reach * 2) + p.k); return (a, b, c) => evalList(l, l.length, a, b, c); };
-  return all;
-}

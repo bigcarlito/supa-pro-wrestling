@@ -14,7 +14,7 @@
   <section id="stage" aria-label="Your wrestler. Drag to turn.">
     <canvas id="gl"></canvas>
     <h1>Wrestler builder</h1>
-    <p id="wait" role="status">Sculpting the body</p>
+    <p id="wait" role="status">Loading the wrestler</p>
     <div id="view" role="group" aria-label="Camera"><button id="cam-body" aria-pressed="true">Full body</button><button id="cam-face" aria-pressed="false">Face</button></div>
   </section>
   <form id="panel">
@@ -24,10 +24,13 @@
       <label for="muscle"><span>Muscle</span><output id="muscle-out"></output><input id="muscle" type="range" min="0" max="100"></label>
       <label for="fat"><span>Fat</span><output id="fat-out"></output><input id="fat" type="range" min="0" max="100"></label>
     </fieldset>
-    <fieldset><legend>Face</legend><div id="faces" class="chips"></div></fieldset>
+    <fieldset><legend>Expression</legend><div id="faces" class="chips"></div></fieldset>
     <fieldset><legend>Gear</legend><div id="gear" class="chips"></div></fieldset>
     <fieldset><legend>Moves</legend><div id="moves" class="chips"></div></fieldset>
-    <fieldset><legend>Looks</legend><div id="hair" class="chips"></div><div id="colors"></div></fieldset>
+    <fieldset><legend>Head</legend><div id="heads" class="chips"></div>
+      <label for="age"><span>Age</span><output id="age-out"></output><input id="age" type="range" min="0" max="100"></label></fieldset>
+    <fieldset><legend>Hair</legend><div id="hair" class="chips"></div><div id="beard" class="chips"></div></fieldset>
+    <fieldset><legend>Colors</legend><div id="colors"></div></fieldset>
     <div class="foot"><button type="button" id="random">Surprise me</button><button type="button" id="copy">Copy settings</button></div>
     <p id="note" role="status"></p>
   </form>
