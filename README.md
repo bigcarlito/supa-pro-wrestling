@@ -115,3 +115,15 @@ Then add `model: 'name'` to that wrestler in `js/data/roster.js`. The game fits 
 **The lighting.** `js/world/rig.js` runs the moving lights. `LOOKS` there says how bright everything is in a normal match, SUPA MODE, a finisher, a pin, an entrance and a celebration. `js/world/shade.js` has the soft shadows, and `js/world/post.js` the contact shading where things touch. Quality sets how much is drawn: Fastest has the beams and hard shadows only, High adds soft shadows, coloured spotlights and contact shading, Ultra draws the same more finely. Auto starts at High (Fastest on phones) and steps down if the game runs slowly.
 
 **The surfaces.** `js/world/surface.js` draws the bump maps (riveted steel, twisted rope, canvas, padding, cloth, wood, floor tiles) in code, so there are no image files to edit. `shiny()` gives a plain material reflections, and the `shine` option does the same for `toon()`. Both use a live picture of the arena taken from the middle of the ring. The mat and the floor also mirror the wrestlers. Fastest keeps the bumps and skips the reflections.
+
+## Character builder
+
+Open `builder.html`. One shared body and head (`models/body.json`) blend between lean, muscular and heavy, and everything else is settings:
+
+```js
+import { loadCharacters, Character } from './js/character/character.js';
+await loadCharacters(); const c = new Character({ height: .6, muscle: .9, fat: .2, gear: ['shades', 'belt'] });
+c.set({ fat: .8 }); c.wear('boa'); c.express('pain'); c.secondary(dt); // once a frame
+```
+
+It has the same bones and methods as `Wrestler`, so `Rig` and every clip work on it. `js/character/shapes.js` holds the sculpt: change it, then run `node tools/bake_character.mjs`. Expressions are mixes of the controls in `face.js`, and gear lives in `gear.js`: straps are cut from the skin, hard pieces are pinned to it, so both fit any body. `tools/character_lab.html` draws contact sheets.
