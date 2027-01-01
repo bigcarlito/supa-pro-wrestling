@@ -174,6 +174,7 @@ export class Match {
   reach(f) { f.setState('grab', { whip: true }); f.yaw = f.angTo(f.opp); f.play(GRAB, { fade: .05, speed: 1.2 }); f.vx = f.vz = 0; f.combo = 0; this.emit('swing', { f }); }
   throwOff(f) {
     const o = f.opp, p = f.pad; if (o.st === 'guard') { f.setState('hit', { dur: .5, cover: .4 }); f.play('hitGut', { fade: .05 }); f.vx = -Math.sin(f.yaw) * 2.4; f.vz = -Math.cos(f.yaw) * 2.4; o.counterT = this.time + .6; o.blockT = 0; this.hitstop(.05); this.emit('block', { f: o, by: f, kind: 'reach', pos: o.w.boneWorld('foreR') }); this.emit('throwBlocked', { f: o }); return; }
+    if (f.o.flip && this.byRopes(f, f.yaw + Math.PI, TOSS.hiptoss.gap)) return this.startMove(f, o, 'hiptoss', 'light');
     this.fling(f, o, Math.hypot(p.x, p.z) > .35 ? p.aim ?? Math.atan2(p.x, p.z) : null);
   }
   /** Send `o` running from right where they stand. By default that is straight past the thrower, who steps out of the lane and hauls them through. */
@@ -301,6 +302,7 @@ export class Match {
   corner(f) { if (f.out) return null; const cx = Math.sign(f.x) || 1, cz = Math.sign(f.z) || 1; return Math.hypot(f.x - cx * 2.5, f.z - cz * 2.5) < 1.15 ? { cx, cz } : null; }
   special(f) {
     const o = f.opp, d = f.dist(o), c = this.corner(f); if (f.out) { if (this.nearRing(f)) return this.rollIn(f); if (o.st === 'down' && d < 1.65) return this.emit('noPin', { f }); } if (o.st === 'down' && d < 1.65) return this.startPin(f, o);
+    if (!c && this.canFlip(f)) { if (this.grab(f, GRIP.throw)) { this.reach(f); f.o.flip = true; f.lastGrapple = this.time; } return; }
     const n = !c && this.atRopes(f); if (n) return this.climbOut(f, n);
     if (c) { f.setState('climb', { ...c, a: Math.atan2(c.cx, c.cz) }); f.play('climb', { fade: .12, speed: 1.15 + f.stats.speed * .04 + .3 }); f.vx = f.vz = 0; this.emit('climb', { f }); return; }
     const t = { gideon: 'tauntPreen', graves: 'tauntThroat', voltage: 'tauntRoar', kodiak: 'tauntRoar', cometa: 'tauntRoar', arashi: 'tauntThroat', jax: 'tauntRoar', dash: 'tauntPreen' }[f.def.id] || 'tauntFlex'; f.setState('taunt'); f.play(t, { speed: 1.3 }); f.vx = f.vz = 0;
@@ -340,6 +342,8 @@ export class Match {
   byRopes(f, a, gap) { if (f.out) return null; const s = Math.sin(a), c = Math.cos(a), nx = Math.abs(s) > Math.abs(c) ? Math.sign(s) : 0, nz = nx ? 0 : Math.sign(c); return Math.abs(nx ? s : c) > .7 && 2.66 - (f.x * nx + f.z * nz) < gap ? [nx, nz] : null; }
   /** Leaning on the ropes, or next to them while the other wrestler is outside. */
   atRopes(f) { if (f.out) return null; const [nx, nz] = sideOf(f.x, f.z), p = f.pad; return Math.max(Math.abs(f.x), Math.abs(f.z)) > 2.3 && (p.x * nx + p.z * nz > .35 || f.opp.out) ? [nx, nz] : null; }
+  /** Leaning on the ropes with someone on their feet in reach: Star flips them out instead of climbing out. */
+  canFlip(f) { const o = f.opp; return !o.out && f.dist(o) < 1.5 && !DOWNED.has(o.st) && o.st !== 'corner' && !!this.atRopes(f); }
   nearRing(f) { return f.out && Math.max(Math.abs(f.x), Math.abs(f.z)) < STRIP.in + .8; }
   /** Over the ropes and down to the floor. `toss`: the way they face when a flip lets go of them in mid air. */
   overTop(f, by, [nx, nz], toss) {
