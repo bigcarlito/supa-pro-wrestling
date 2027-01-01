@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import { matTexture, apronTexture, signAtlas, logoCanvas, cv, tex, badge, star } from './art.js';
 import { toon } from '../model/toon.js';
 import { Furniture } from './furniture.js';
+import { Rig } from './rig.js';
+import { pools, soft, MAX_POOLS } from './shade.js';
 
 export const RING = { half: 2.82, ropes: 3.02, post: 3.18, floor: -1.12, heights: [.50, .88, 1.26] };
 const lam = (o) => new THREE.MeshLambertMaterial(o);
@@ -27,8 +29,9 @@ export class Arena {
   }
   ring() {
     const g = this.g, R = RING, S = 3.42;
-    this.dent = { value: new THREE.Vector4(0, 0, 0, 0) };
-    const mat = lam({ map: matTexture() }); mat.onBeforeCompile = (s) => { s.uniforms.uDent = this.dent; s.vertexShader = 'uniform vec4 uDent;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nfloat dr = distance(position.xy, vec2(uDent.x, -uDent.y)); transformed.z -= uDent.z * exp(-dr * dr * 1.1) + uDent.w * sin(dr * 7.0) * exp(-dr * .9);'); };
+    this.dent = { value: new THREE.Vector4(0, 0, 0, 0) }; this.glow = { value: 0 };
+    { const b = new THREE.Mesh(new THREE.BoxGeometry(S * 2, .8, S * 2), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false })); b.position.y = -.62; b.castShadow = true; g.add(b); } // never seen, only its shadow on the floor
+    const mat = lam({ map: matTexture() }); mat.onBeforeCompile = (s) => { s.uniforms.uDent = this.dent; s.uniforms.uGlowK = this.glow; s.fragmentShader = 'uniform float uGlowK; varying vec2 vAt;\n' + s.fragmentShader.replace('#include <opaque_fragment>', 'float rr = length(vAt); outgoingLight *= mix(1.0, mix(.58, .38, uGlowK), smoothstep(.6, 4.6, rr));\n#include <opaque_fragment>'); s.vertexShader = 'uniform vec4 uDent; varying vec2 vAt;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = position.xy; float dr = distance(position.xy, vec2(uDent.x, -uDent.y)); transformed.z -= uDent.z * exp(-dr * dr * 1.1) + uDent.w * sin(dr * 7.0) * exp(-dr * .9);'); };
     const m = new THREE.Mesh(new THREE.PlaneGeometry(S * 2, S * 2, 56, 56), mat); m.rotation.x = -Math.PI / 2; m.receiveShadow = true; g.add(m);
     const at = apronTexture(); for (let i = 0; i < 4; i++) { const p = new THREE.Mesh(new THREE.PlaneGeometry(S * 2, 1.10), lam({ map: at })); const a = i * Math.PI / 2; p.position.set(Math.sin(a) * S, -.57, Math.cos(a) * S); p.rotation.y = a; g.add(p); const lip = new THREE.Mesh(new THREE.BoxGeometry(S * 2 + .06, .07, .07), lam({ color: '#0f2c9a' })); lip.position.set(Math.sin(a) * S, -.02, Math.cos(a) * S); lip.rotation.y = a; g.add(lip); }
     // posts & pads
@@ -69,10 +72,10 @@ export class Arena {
     const signs = signAtlas(), sheets = 4, H = 1.36, W = H * 224 / 216, LEG = .36; // LEG: how far the jeans run on below the picture
     const atlas = new THREE.TextureLoader().load('models/fans.webp', () => this.fansIn(), undefined, () => this.fansIn()); this.ready = new Promise((ok) => (this.fansIn = ok)); atlas.colorSpace = THREE.SRGBColorSpace; atlas.anisotropy = 1;
     const geo = new THREE.PlaneGeometry(W, H + LEG); geo.translate(0, (H - LEG) / 2, 0);
-    const u = this.cu = { uT: { value: 0 }, uHype: { value: .3 }, uBoo: { value: 0 }, uPop: { value: 9 }, uPopK: { value: 0 }, uEdge: { value: 0 }, uWave: { value: 99 }, uMap: { value: atlas }, uTint: { value: new THREE.Color(.92, .90, 1.12) }, uDim: { value: 1 } };
+    const u = this.cu = { uT: { value: 0 }, uHype: { value: .3 }, uBoo: { value: 0 }, uPop: { value: 9 }, uPopK: { value: 0 }, uEdge: { value: 0 }, uWave: { value: 99 }, uMap: { value: atlas }, uTint: { value: new THREE.Color(.92, .90, 1.12) }, uDim: { value: 1 }, ...pools };
     // Every fan is one flat picture that faces the camera. Who they are (aData: fan, temperament, light, seat angle) and the mood in the building decide which of four poses they are in and how they move.
     const m = new THREE.ShaderMaterial({ uniforms: { ...u, fogColor: { value: scene_fog(this.scene).color }, fogNear: { value: 15 }, fogFar: { value: 46 } }, vertexShader: `
-      attribute vec4 aData; attribute vec3 aShirt, aSkin; varying vec2 vUv, vCell; varying vec3 vShirt, vSkin; varying float vShade, vD, vX; uniform float uT, uHype, uBoo, uPop, uPopK, uEdge, uWave;
+      attribute vec4 aData; attribute vec3 aShirt, aSkin; varying vec2 vUv, vCell; varying vec3 vShirt, vSkin; varying float vShade, vD, vX; varying vec3 vGlow; uniform vec4 uPool[${MAX_POOLS}]; uniform vec3 uPoolCol[${MAX_POOLS}]; uniform float uT, uHype, uBoo, uPop, uPopK, uEdge, uWave;
       float h1(float x){ return fract(sin(x * 91.7) * 4375.5); }
       void main(){ float ph = aData.y, a = h1(ph + 1.0), b = h1(ph + 2.0), c = h1(ph + 3.0), T = uT + ph * 50.0;
         float calm = step(.80, a) * (1.0 - step(.82, uHype));                                   // the ones who stay in their seat until it really kicks off
@@ -96,13 +99,13 @@ export class Arena {
         float flip = h1(ph + 5.0) > .5 ? 1.0 : -1.0;
         vCell = vec2(floor(pose + .5) + 4.0 * floor(aData.x / 4.0 + .01), 3.0 - mod(aData.x, 4.0)); vUv = vec2(uv.x, position.y / ${H.toFixed(2)}); if (flip < 0.0) vUv.x = 1.0 - vUv.x; vX = abs(position.x);
         vec4 s = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0); vec3 r = normalize(cross(vec3(0.0, 1.0, 0.0), cameraPosition - s.xyz));
-        vShade = aData.z; vShirt = aShirt; vSkin = aSkin;
+        vGlow = vec3(0.0); for (int i = 0; i < ${MAX_POOLS}; i++) { float q = distance(s.xyz + vec3(0.0, .6, 0.0), uPool[i].xyz) / uPool[i].w; vGlow += uPoolCol[i] * exp(-q * q * 1.6); } vShade = aData.z; vShirt = aShirt; vSkin = aSkin;
         vec4 mv = viewMatrix * vec4(s.xyz + r * p.x + vec3(0.0, p.y + jump + stand, 0.0), 1.0); vD = -mv.z; gl_Position = projectionMatrix * mv; }`,
-      fragmentShader: `uniform sampler2D uMap; uniform vec3 uTint, fogColor; uniform float fogNear, fogFar, uDim; varying vec2 vUv, vCell; varying vec3 vShirt, vSkin; varying float vShade, vD, vX;
+      fragmentShader: `uniform sampler2D uMap; uniform vec3 uTint, fogColor; uniform float fogNear, fogFar, uDim; varying vec2 vUv, vCell; varying vec3 vShirt, vSkin; varying float vShade, vD, vX; varying vec3 vGlow;
       void main(){ vec2 q = vec2(clamp(vUv.x, .01, .99), clamp(vUv.y, .012, .99)); float legs = smoothstep(.0, -.2, vUv.y); if (vUv.y < .012 && vX > .30) discard;
         vec2 g = vec2(${(4 * sheets).toFixed(1)}, 8.0), at = (floor(vCell + .01) + q) / g; vec4 t = texture2D(uMap, at + vec2(0.0, .5)); if (t.a < mix(.5, .32, smoothstep(6.0, 16.0, vD))) discard;
         vec3 k = texture2D(uMap, at).rgb, c = t.rgb; c = mix(c, vShirt * k.g * 1.9, k.r); c *= mix(vec3(1.0), vSkin, k.b); c *= 1.0 - .75 * legs;
-        c *= vShade * uTint * uDim; c = mix(c, fogColor, smoothstep(fogNear, fogFar, vD) * .9); gl_FragColor = vec4(c, 1.0); }` });
+        c *= vShade * (uTint * uDim + vGlow); c = mix(c, fogColor, smoothstep(fogNear, fogFar, vD) * .9); gl_FragColor = vec4(c, 1.0); }` });
     const seats = [], front = [], M = new THREE.Matrix4(), R = Math.random, bag = FANS.flatMap(([n], i) => Array(n).fill(i)), recent = []; // nobody sits right by their twin
     const pick = () => { let k; do k = bag[R() * bag.length | 0]; while (recent.includes(k)); recent.push(k); if (recent.length > 4) recent.shift(); return k; };
     // `front` sits where the TV camera stands, so it is only shown from the other side
@@ -137,22 +140,18 @@ export class Arena {
   showName(def, sub) { const { c, tex: t } = this.screen, g = c.createLinearGradient(0, 0, 1024, 512); g.addColorStop(0, def.color2); g.addColorStop(1, '#0a0718'); c.fillStyle = g; c.fillRect(0, 0, 1024, 512); c.globalAlpha = .5; for (let i = 0; i < 9; i++) { c.fillStyle = def.color; c.beginPath(); c.moveTo(i * 150 - 200, 512); c.lineTo(i * 150 - 140, 512); c.lineTo(i * 150 + 120, 0); c.lineTo(i * 150 + 60, 0); c.fill(); } c.globalAlpha = 1; c.textAlign = 'center'; c.fillStyle = '#fff'; c.strokeStyle = '#0a0714'; c.lineWidth = 22; c.lineJoin = 'round'; c.font = '190px "Dela Gothic One"'; c.strokeText(def.short, 512, 300, 940); c.fillText(def.short, 512, 300, 940); c.font = 'italic 800 64px "Barlow Condensed"'; c.lineWidth = 12; c.strokeText((sub || def.nick || '').toUpperCase(), 512, 410, 940); c.fillStyle = def.color; c.fillText((sub || def.nick || '').toUpperCase(), 512, 410, 940); t.needsUpdate = true; }
   lights() {
     const s = this.scene; this.hemi = new THREE.HemisphereLight('#c4d6ff', '#2c4bb8', .95); s.add(this.hemi);
-    const k = this.key = new THREE.DirectionalLight('#fff1d8', 2.5); k.position.set(-2.6, 9, 4.2); k.castShadow = true; k.shadow.mapSize.set(2048, 2048); Object.assign(k.shadow.camera, { left: -4.6, right: 4.6, top: 4.6, bottom: -4.6, near: 2, far: 18 }); k.shadow.bias = -.0005; k.shadow.normalBias = .025; s.add(k, k.target);
+    const k = this.key = new THREE.DirectionalLight('#fff1d8', 2.5); k.position.set(-4.3, 9, 1.9); k.castShadow = true; k.shadow.mapSize.set(2048, 2048); Object.assign(k.shadow.camera, { left: -4.6, right: 4.6, top: 4.6, bottom: -4.6, near: 2, far: 18 }); k.shadow.bias = -.0005; k.shadow.normalBias = .025; s.add(k, k.target);
     this.fill = new THREE.DirectionalLight('#7fb0ff', .75); this.fill.position.set(4, 3, 4); s.add(this.fill);
     this.rimA = new THREE.DirectionalLight('#ff4aa8', .55); this.rimA.position.set(-6, 4, -7); s.add(this.rimA); this.rimB = new THREE.DirectionalLight('#38d0ff', .55); this.rimB.position.set(6, 4, -7); s.add(this.rimB);
-    this.base = { hemi: .95, key: 2.5, fill: .75 };
-    // truss with volumetric beams
-    const g = new THREE.Group(); g.position.y = 6.6; this.g.add(g); const tm = lam({ color: '#454d6a' }); for (let i = 0; i < 4; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(9.4, .28, .28), tm), a = i * Math.PI / 2; b.position.set(Math.sin(a) * 4.6, 0, Math.cos(a) * 4.6); b.rotation.y = a; g.add(b); }
-    // y runs a hair past 1 on antialiased edges, and pow() of a negative is NaN on most GPUs, hence the clamp.
-    this.beams = []; const bg = new THREE.CylinderGeometry(.10, 1.25, 7.6, 20, 1, true); bg.translate(0, -3.8, 0);
-    const cols = ['#ffd9a0', '#9fd0ff', '#ff9fd0', '#ffd9a0', '#9fd0ff', '#ffd9a0', '#ff9fd0', '#9fd0ff'];
-    for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 + .39, x = Math.sin(a) * 4.9, z = Math.cos(a) * 4.9; const m = new THREE.Mesh(bg, new THREE.ShaderMaterial({ uniforms: { c: { value: new THREE.Color(cols[i]) }, o: { value: .10 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, vertexShader: 'varying float y; varying vec3 n, v; void main(){ y = -position.y / 7.6; vec4 m = modelViewMatrix * vec4(position,1.0); v = normalize(-m.xyz); n = normalize(normalMatrix * normal); gl_Position = projectionMatrix * m; }', fragmentShader: 'uniform vec3 c; uniform float o; varying float y; varying vec3 n, v; void main(){ float f = pow(abs(dot(n, v)), 2.2); gl_FragColor = vec4(c, o * f * pow(clamp(1.0 - y, 0.0, 1.0), 1.3)); }' })); m.position.set(x, 0, z); g.add(m); const can = new THREE.Mesh(new THREE.CylinderGeometry(.14, .2, .36, 12), tm); can.position.copy(m.position); g.add(can); const bulb = new THREE.Mesh(new THREE.CircleGeometry(.17, 16), new THREE.MeshBasicMaterial({ color: new THREE.Color(cols[i]).multiplyScalar(2.2), fog: false })); bulb.rotation.x = Math.PI / 2; bulb.position.set(x, -.2, z); g.add(bulb); this.beams.push({ m, a, i }); }
+    this.rig = new Rig(this.g, s, pools); soft(k, this.softness = .055);
     this.spot = new THREE.SpotLight('#ffffff', 0, 40, .16, .5, 0); this.spot.position.set(0, 13, 6); s.add(this.spot, this.spot.target);
   }
   /** Shadows are sharpest over the ring, so they only stretch to the floor when someone is down there. */
-  wide(on) { if (on === !!this.isWide) return; this.isWide = on; const c = this.key.shadow.camera, v = on ? 7.2 : 4.6; Object.assign(c, { left: -v, right: v, top: v, bottom: -v, far: on ? 22 : 18 }); c.updateProjectionMatrix(); }
+  wide(on) { if (on === !!this.isWide) return; this.isWide = on; const c = this.key.shadow.camera, v = on ? 7.2 : 4.6; Object.assign(c, { left: -v, right: v, top: v, bottom: -v, far: on ? 22 : 18 }); c.updateProjectionMatrix(); soft(this.key, this.softness); }
+  /** 0: light and quick. 1: soft shadows and coloured spotlights. 2: the same with finer shadows. */
+  detail(n) { this.softness = n ? .055 : 0; soft(this.key, this.softness); this.rig.detail(n > 0); const q = n > 1 ? 4096 : 2048, k = this.key.shadow; if (k.mapSize.x !== q) { k.mapSize.set(q, q); k.map?.dispose(); k.map = null; } }
   /** mode: match | entrance | dark | celebrate */
-  setMode(m, color) { this.mode = m; this.accent = new THREE.Color(color || '#ff3a8a'); }
+  setMode(m, color) { this.mode = m; this.cue = null; this.accent = new THREE.Color(color || '#ff3a8a'); }
   impact(x, z, p) { this.dent.value.set(x, z, .085 * p, 0); this.dv = .5 * p; for (const r of this.ropes) r.v += (Math.random() - .3) * 1.1 * p; }
   roar(v) { this.hype = Math.min(1, Math.max(this.hype, v)); }
   /** The crowd turns on someone. */
@@ -167,10 +166,9 @@ export class Arena {
     { const u = this.cu; this.booed = Math.max(0, (this.booed || 0) - dt * .42); u.uBoo.value = Math.min(1, this.booed * 1.4); u.uPop.value += dt; this.edge = Math.max(0, (this.edge || 0) - dt); u.uEdge.value += ((this.edge > 0 ? 1 : 0) - u.uEdge.value) * Math.min(1, dt * 9);
       if (this.wave == null) { this.lull = (this.lull ?? 14) - dt * (this.hype < .55 ? 1 : .3); if (this.lull < 0 && m === 'match') this.wave = 0; } else if ((this.wave += dt * 1.7) > Math.PI * 4) { this.wave = null; this.lull = 30 + Math.random() * 30; } u.uWave.value = this.wave == null ? 99 : this.wave % (Math.PI * 2); }
     const L = (o, k, v, r = 3) => { o[k] += (v - o[k]) * Math.min(1, dt * r); };
-    L(this.hemi, 'intensity', ent ? .34 : m === 'dark' ? .2 : .95); L(this.key, 'intensity', ent ? .55 : m === 'dark' ? .3 : 2.5); L(this.fill, 'intensity', ent ? .35 : .75); L(this.cu.uDim, 'value', ent ? .34 : .58); L(this.spot, 'intensity', ent ? 3.4 : 0, 5);
+    const cue = m === 'match' ? this.cue : null, K = this.rig.update(dt, cue ? cue.k : m, cue ? cue.col && (this.cc ||= new THREE.Color()).set(cue.col) : m === 'match' ? null : this.accent, cue?.at); this.hemi.intensity = K.hemi; this.key.intensity = K.key * (1 + K.flare * .12); this.fill.intensity = K.fill; this.cu.uDim.value = K.house * (1 + K.flare * .5); L(this.spot, 'intensity', ent ? 3.4 : 0, 5); this.glow.value += ((cue && cue.k !== 'supa' ? 1 : 0) - this.glow.value) * Math.min(1, dt * 5);
     const ac = this.accent || this.strips.color; if (ent || cel) { this.rimA.color.lerp(ac, dt * 3); this.strips.color.lerp(ac, dt * 3); this.portal.material.color.lerp(ac, dt * 3); L(this.rimA, 'intensity', 1.4); } else { this.rimA.color.lerp(_pink, dt * 2); L(this.rimA, 'intensity', .55); }
     this.portal.material.opacity = .55 + Math.sin(t * 6) * .18;
-    for (const b of this.beams) { const sw = ent || cel ? .55 : .10, sp = ent || cel ? 1.7 : .35; b.m.rotation.set(Math.cos(b.a) * (.42) + Math.sin(t * sp + b.i) * sw, 0, -Math.sin(b.a) * (.42) + Math.cos(t * sp * .8 + b.i * 2) * sw); b.m.material.uniforms.o.value = ent || cel ? .30 : .13; }
     const d = this.dent.value; d.z *= Math.exp(-dt * 9); this.dv = (this.dv || 0) * Math.exp(-dt * 5); d.w = Math.sin(t * 42) * .035 * this.dv;
     for (const r of this.ropes) { if (r.hold > 0) { r.hold -= dt; r.v = (r.target - r.x) * 22; } else { r.v += (-r.x * 420 - r.v * 6.5) * dt; } r.x += r.v * dt; r.x = Math.max(-.4, Math.min(.75, r.x)); r.u.uPush.value.set(r.p, r.x, Math.sin(t * 50) * r.v * .004); }
     for (const s of this.signs) s.visible = !(this.camZ > 6.5 && s.position.z > 6.5); for (const s of this.signs) s.position.y = s.userData.y + Math.abs(Math.sin(t * 3 + s.userData.ph)) * .22 * (.3 + this.hype);

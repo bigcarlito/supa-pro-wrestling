@@ -19,9 +19,9 @@ export class Broadcast {
         if (d >= 8) sfx('ooh', { v: .35 + power * .3, vary: .1 });
         if (e.broken >= 18) say('broken', 4, { chance: .7 }); else if (by && by.mom.streak > 22 && by.mom.streak - d <= 22) say('streak', 4); else if (kind === 'heavyStrike') say('strike', 2, { chance: .3 }); else if (kind === 'running') say('running', 4, { chance: .75 }); if (f.hp < 25 && f.hp + d >= 25) com.then('low', 3, 1.4); break;
       }
-      case 'supa': sfx('supa'); sfx('pop', { delay: .15 }); fx.sparks(e.f.x, e.f.base + .1, e.f.z, 60, e.f.def.color, 6, 5); fx.shock(e.f.x, e.f.z, 2, e.f.base); if (!demo) hud.callout('SUPA MODE!', { sub: `${e.f.def.short}'S FINISHER IS READY`, color: '#ffc61a', life: 1.8 }); post.punch = .9; say('supa', 7); this.theme(e.f); break;
+      case 'supa': arena.rig.hit(1); sfx('supa'); sfx('pop', { delay: .15 }); fx.sparks(e.f.x, e.f.base + .1, e.f.z, 60, e.f.def.color, 6, 5); fx.shock(e.f.x, e.f.z, 2, e.f.base); if (!demo) hud.callout('SUPA MODE!', { sub: `${e.f.def.short}'S FINISHER IS READY`, color: '#ffc61a', life: 1.8 }); post.punch = .9; say('supa', 7); this.theme(e.f); break;
       case 'supaEnd': sfx('bad', { v: .4 }); this.theme(null); break;
-      case 'slam': this.slam(e.x, e.z, e.p, e.main, e.y); if (e.main && e.M.finisher) { fx.sparks(e.x, e.y + .1, e.z, 90, e.M.a.def.color, 7, 6); post.punch = 1.1; } break;
+      case 'slam': this.slam(e.x, e.z, e.p, e.main, e.y); if (e.main && e.p > .8) this.app.arena.rig.hit(e.M.finisher ? 1.2 : e.p * .45); if (e.main && e.M.finisher) { fx.sparks(e.x, e.y + .1, e.z, 90, e.M.a.def.color, 7, 6); post.punch = 1.1; } break;
       case 'thud': this.slam(e.x, e.z, e.p * .9, true, e.y); break;
       case 'finisher': sfx('pop', { v: 1 }); arena.roar(1); com.then('finisher', 8, 1.1); break;
       case 'move': {
@@ -40,7 +40,7 @@ export class Broadcast {
       case 'step': sfx('slam1', { v: .35, rate: 1.5, pan: this.pan(e.f.x) }); break;
       case 'rollIn': sfx('whoosh1', { v: .5 }); if (e.late >= 15) { sfx('pop'); arena.roar(1); if (!demo) hud.callout('BEAT THE COUNT!', { small: true, color: '#9dff6a', life: 1.2 }); say('beatcount', 7); } else if (e.thrown) { sfx('grab'); if (!demo) hud.callout('BACK IN THE RING!', { small: true, life: .9 }); } break;
       case 'smash': this.slam(e.x, e.z, .9, true, e.f.base); sfx('chop', { rate: .6 }); sfx('ooh', { v: .9 }); fx.sparks(e.x, e.f.base + .8, e.z, 30, '#cfd8ff', 3, 4); arena.roar(.85); if (!demo) hud.over.querySelectorAll('.call').forEach((n) => n.remove()); if (!demo) hud.callout(`INTO THE ${e.what}!`, { small: true, color: '#ffd23e', life: 1.1 }); say('smash', 6); break;
-      case 'table': { const f = e.f; this.slam(e.x, e.z, f ? 1.5 : 1, true, -1.1); sfx('chop', { rate: .45, v: 1.1 }); sfx('slam2', { rate: 1.5, v: .8, delay: .05 }); sfx('punch1', { rate: .5, v: .8, delay: .12 }); fx.sparks(e.x, -.4, e.z, 46, '#ffce8a', 5, 5); fx.sparks(e.x, -.2, e.z + .5, 20, '#7fd0ff', 3, 4); arena.roar(1); if (!f) { if (!demo) hud.callout('THERE GOES THE TABLE!', { small: true, color: '#ffd23e', life: 1.1 }); break; }
+      case 'table': { const f = e.f; arena.rig.hit(1); this.slam(e.x, e.z, f ? 1.5 : 1, true, -1.1); sfx('chop', { rate: .45, v: 1.1 }); sfx('slam2', { rate: 1.5, v: .8, delay: .05 }); sfx('punch1', { rate: .5, v: .8, delay: .12 }); fx.sparks(e.x, -.4, e.z, 46, '#ffce8a', 5, 5); fx.sparks(e.x, -.2, e.z + .5, 20, '#7fd0ff', 3, 4); arena.roar(1); if (!f) { if (!demo) hud.callout('THERE GOES THE TABLE!', { small: true, color: '#ffd23e', life: 1.1 }); break; }
         arena.pop(1.3); sfx('pop', { delay: .1 }); sfx('ooh', { v: 1 }); director.quake(1.5); post.punch = 1.1; if (!demo) { hud.over.querySelectorAll('.call').forEach((n) => n.remove()); hud.callout('THROUGH THE TABLE!', { color: '#ffd23e', life: 1.7 }); } say('table', 9, { force: true }); this.keepTable = { at: tape.t + 1.2, from: tape.t - 1.5, by: f.opp }; break; }
       case 'intoTable': director.shake(.3); sfx('whoosh2'); break;
       case 'liftSteps': sfx('grab'); sfx('chop', { rate: .5, v: .35, delay: .15 }); arena.roar(.75); sfx('ooh', { v: .6, delay: .2 }); say('steel', 5, { chance: .8 }); break;
@@ -83,8 +83,13 @@ export class Broadcast {
       case 'kickPress': if (!demo) { hud.pinPress(e.P, e.ok); if (this.human[e.P.v.idx]) sfx(e.ok ? 'perfect' : 'bad', { v: .7, vary: 0 }); } break;
       case 'count': sfx('count'); director.shake(.18); if (demo) break; hud.count(e.n === 3 ? '3!' : e.n); audio.say(`count${e.n}_0`, { v: 1.1 }); sfx(['one', 'two', 'three'][e.n - 1], { v: .7, vary: .02 }); arena.roar(.35 + e.n * .22); arena.hush(.75); break;
       case 'kickout': { arena.hush(0); if (e.n >= 2) arena.pop(1.1); if (demo) { director.set({ k: 'hard' }, false); break; } const P = e.P, n = hud.pinEl; if (n) { hud.pinEl = null; hud.temps = hud.temps.filter((q) => q.node !== n); hud.temps.push({ node: n, t: .4 }); } if (e.n >= 1) hud.callout('KICK OUT!', { small: e.n < 2, color: '#9dff6a', life: 1 }); sfx(e.n >= 2 ? 'pop' : 'ooh', { v: e.n >= 2 ? 1 : .5 }); say(e.n >= 2 ? 'kick2' : 'kick1', 7, { chance: e.n ? 1 : .5 }); this.back = .55; void P; break; }
-      case 'three': { arena.hush(0); arena.pop(1.2); if (demo) break; hud.pinEnd(); hud.callout('PINFALL!', { sub: `${e.w.def.name} WINS`, color: '#ffc61a', life: 2 }); sfx('bell3', { delay: .25, vary: 0 }); sfx('pop'); arena.roar(1); com.then('three', 9, .7, { force: true }); this.keep(e.w.idx, this.best[e.w.idx] ? 0 : 1, this.pinT, tape.t, 'THE PINFALL', e.P.v.idx); break; }
+      case 'three': { arena.rig.hit(1.1); arena.hush(0); arena.pop(1.2); if (demo) break; hud.pinEnd(); hud.callout('PINFALL!', { sub: `${e.w.def.name} WINS`, color: '#ffc61a', life: 2 }); sfx('bell3', { delay: .25, vary: 0 }); sfx('pop'); arena.roar(1); com.then('three', 9, .7, { force: true }); this.keep(e.w.idx, this.best[e.w.idx] ? 0 : 1, this.pinT, tape.t, 'THE PINFALL', e.P.v.idx); break; }
     }
+  }
+  /** Tell the lighting desk what the match looks like right now. */
+  light(arena, m) {
+    const M = m.move, P = m.pin, S = m.phase === 'live' && m.f.find((f) => f.mom.supa > 0), on = (k, a, b, col) => { const p = a.w.boneWorld('hips'), x = p.x, y = p.y, z = p.z, q = b.w.boneWorld('hips'); arena.cue = { k, col, at: { x: (x + q.x) / 2, y: Math.max(-1, (y + q.y) / 2 - .5), z: (z + q.z) / 2 } }; };
+    if (M?.finisher) on('finisher', M.a, M.v, M.a.def.color); else if (P) on('pin', P.a, P.v); else arena.cue = S ? { k: 'supa', col: S.def.color } : null;
   }
   keep(i, p, from, to, name, vic) { if (this.best[i] && p < this.best[i].p) return; this.app.tape.save(from, to, { name, by: i, vic }); this.best[i] = { p, clip: this.app.tape.clip }; }
   update(dt) {
@@ -92,7 +97,7 @@ export class Broadcast {
     if (this.dive && app.tape.t > this.dive.at) { const d = this.dive; this.dive = null; if (!m.move && !m.lock && !m.pin) app.director.set({ k: 'hard' }, false); if (d.f.opp.sinceHit < 2.2) this.keep(d.f.idx, 2, d.from, app.tape.t, d.name, d.f.opp.idx); }
     if (this.keepTable && app.tape.t > this.keepTable.at) { const d = this.keepTable; this.keepTable = null; this.keep(d.by.idx, d.name ? 2 : 3, d.from, app.tape.t, d.name || 'THROUGH THE TABLE', d.by.opp.idx); }
     if (this.keepOver && app.tape.t > this.keepOver.at) { const d = this.keepOver; this.keepOver = null; this.keep(d.by.idx, 2, d.from, app.tape.t, 'OVER THE TOP ROPE', d.by.opp.idx); }
-    if (m.phase === 'live' && !this.demo && !this.nag && !m.count.on && m.count.away > 3.6) { this.nag = true; app.com.say('slowref', 5, { chance: .8 }); } app.arena.wide(m.f.some((f) => f.out));
+    if (m.phase === 'live' && !this.demo && !this.nag && !m.count.on && m.count.away > 3.6) { this.nag = true; app.com.say('slowref', 5, { chance: .8 }); } app.arena.wide(m.f.some((f) => f.out)); this.light(app.arena, m);
     if (this.themeOf && this.themeOf.mom.supa <= 0 && !m.move && m.phase === 'live') this.theme(null);
     for (const f of m.f) if (f.mom.supa > 0 && f.w.root.visible && Math.random() < dt * 34) app.fx.aura(f.w.boneWorld('chest'), Math.random() < .5 ? f.def.color : '#ffd23e');
     if (m.phase === 'live') app.arena.hypeTarget = .22 + Math.max(...m.f.map((f) => (f.mom.supa > 0 ? .5 : f.mom.tier * .1))) + (1 - Math.min(m.f[0].hp, m.f[1].hp) / 100) * .25; void MOVE_NAMES;

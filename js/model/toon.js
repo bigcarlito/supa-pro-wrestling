@@ -64,7 +64,7 @@ export function toon(opts = {}) {
     u.uTex = { value: proj.tex }; u.uBounds = { value: new THREE.Vector4(...proj.bounds) };
     u.uFront = { value: new THREE.Vector4(...proj.front) }; u.uBack = { value: new THREE.Vector4(...proj.back) };
   }
-  m.defines = { ...(proj ? { TOON_PROJ: 1 } : {}), ...(ao ? { TOON_AO: 1 } : {}), ...(rest ? { TOON_REST: 1 } : {}) };
+  m.defines = { TOON: 1, ...(proj ? { TOON_PROJ: 1 } : {}), ...(ao ? { TOON_AO: 1 } : {}), ...(rest ? { TOON_REST: 1 } : {}) };
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
     s.vertexShader = s.vertexShader
