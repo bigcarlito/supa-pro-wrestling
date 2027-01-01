@@ -33,7 +33,7 @@ export function bodySculpt(m, f) {
     s.ell([x * (.140 + .030 * m) * sh, .035, -.030], [.048 + .030 * m + .02 * f, .155, .062 + .018 * m + .02 * f], [0, 0, x * (-13 - 7 * m)], .02); // lats: the V
     s.ell([x * .082 * sh, .12, -.074 * chest], [.086, .11, .042 + .014 * m], [0, 0, x * 12], .02);
     s.ell([x * .055, .005, -.088 * chest], [.040, .12, .020 + .018 * m], null, .016);
-    for (let i = 0; i < 3; i++) s.ell([x * (.146 * chest - i * .004), -.02 - i * .036, .050 * chest - i * .004], [.030, .014, mix(.006, .026, cut)], [0, 0, x * 24], .008);
+    for (let i = 0; i < 3; i++) s.ell([x * (.118 * chest - i * .005), -.015 - i * .036, .060 * chest - i * .004], [.028, .016, mix(.006, .022, cut)], [0, x * 40, x * 20], .014);
   }
   at('neck').cone([0, -.03, -.004], [0, .050, -.002], .062 + .022 * m + .020 * f, .060 + .016 * m + .018 * f, .035);
   for (const [cl, ar, fo, th, si, ft, x] of [['clavL', 'armL', 'foreL', 'thighL', 'shinL', 'footL', 1], ['clavR', 'armR', 'foreR', 'thighR', 'shinR', 'footR', -1]]) {

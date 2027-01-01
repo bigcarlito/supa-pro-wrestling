@@ -47,6 +47,9 @@ const FRAG_OUT = /* glsl */`
   float sp = pow(max(dot(normal, H), 0.0), 34.0);
   col += uSpec * bandStep(0.55, sp, 3.0) * a * vec3(1.0, 0.94, 0.84) * clamp(L, 0.0, 1.0);
   float rim = bandStep(0.62 + uSoft * .9, (1.0 - ndv) * (0.6 + 0.4 * normal.y + 0.25 * abs(normal.x)), 1.9);
+  #ifdef TOON_REST
+    rim *= smoothstep(.11, .16, length((vRest.xy - vec2(0.0, .77)) * vec2(1.0, .8))); // between the legs the skin is always edge-on, so it would glow
+  #endif
   col += rim * uRim * uRimCol * (0.35 + base) * clamp(L * 1.4, 0.15, 1.0);
   if (uShine.x + uShine.y > 0.0) { // polished things: part paint, part picture of the arena
     vec3 rf = mirror(normal, vViewPosition, uShine.z); float q = pow(1.0 - ndv, 3.0);

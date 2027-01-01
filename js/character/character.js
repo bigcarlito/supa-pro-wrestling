@@ -70,7 +70,7 @@ export class Character {
   setBelt(on) { this.wear('belt', on); } setAttire() {}
   setGlow(color, amt) { for (const m of this.mats) if (m.userData.u) { if (color) m.userData.u.uGlow.value.set(color); m.userData.u.uGlowAmt.value = amt; } }
   setFlash(v) { for (const m of this.mats) if (m.userData.u) m.userData.u.uFlash.value = v; }
-  secondary(dt) { this.face.update(dt); }
+  secondary(dt) { this.face.update(dt); this.root.updateMatrixWorld(true); for (const j of this.skel.joints) j.update(); for (const k in this.worn) for (const p of this.worn[k]) p.ride?.(); }
   boneWorld(name, out = new THREE.Vector3(), off) { const b = this.bones[B[name]], s = this.shape[name]; return off ? out.set(off[0] * s[0], off[1] * s[1], off[2] * s[2]).applyMatrix4(b.matrixWorld) : out.setFromMatrixPosition(b.matrixWorld); }
   dispose() { this.root.removeFromParent(); }
 }
