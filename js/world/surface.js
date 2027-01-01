@@ -95,7 +95,7 @@ export function ropeTwist(len, r) {
   for (let i = 0; i < L; i++) for (let j = 0; j < R; j++) { const a = i * (R + 1) + j, b = a + R + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); }
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx);
   const yarn = (u, v) => Math.abs(Math.sin(Math.PI * (u * 24 + v * 9))), normalMap = bumps(256, 256, (u, v) => Math.pow(yarn(u, v), .6) * .11 + noise(u * 60, v * 60, 60) * .03, 1.6), [k, c] = cv(192, 64), im = c.createImageData(192, 64);
-  for (let y = 0; y < 64; y++) for (let x = 0; x < 192; x++) { const u = (x + .5) / 192, q = Math.abs(fr(u * N) - .5) * 2, g = clamp(1 - .62 * step(.25, 1, 1 - q) + (yarn(u, y / 64) - .6) * .14), i = (y * 192 + x) * 4; im.data[i] = im.data[i + 1] = im.data[i + 2] = 255 * g; im.data[i + 3] = 255; }
+  for (let y = 0; y < 64; y++) for (let x = 0; x < 192; x++) { const u = (x + .5) / 192, q = Math.abs(fr(u * N) - .5) * 2, g = clamp(1 - .22 * step(.25, 1, 1 - q) + (yarn(u, y / 64) - .6) * .14), i = (y * 192 + x) * 4; im.data[i] = im.data[i + 1] = im.data[i + 2] = 255 * g; im.data[i + 3] = 255; }
   c.putImageData(im, 0, 0); return { geo, map: tex(k, { wrapS: 1000, wrapT: 1000 }), normalMap };
 }
 /** Stretched canvas: threads over and under, with slow ripples. One tile. */
