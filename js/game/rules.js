@@ -147,7 +147,7 @@ export function aimWhip(x, z, a, held = false, edge = 2.6, pull = 1.25) {
 }
 
 // ------------------------------------------------------------------ damage and pins
-export const DMG = { jab: 1.9, kick: 2.2, uppercut: 4.6, heavyStrike: 4.8, powerPunch: 8, powerKick: 8.4, sweep: 3, gutkick: 3.4, corner: 3.4, stomp: 1.5, ground: 4.4, running: 5.4, dive: 12, light: 5.6, heavy: 10.4, finisher: 25, backdrop: 8, counter: 6, crash: 6 };
+export const DMG = { jab: 1.9, kick: 2.2, uppercut: 4.6, heavyStrike: 4.8, powerPunch: 8, powerKick: 8.4, sweep: 3, gutkick: 3.4, corner: 3.4, stomp: 1.5, ground: 4.4, running: 5.4, dive: 12, light: 5.6, heavy: 10.4, finisher: 25, backdrop: 8, counter: 6, crash: 6, table: 11, steel: 13 };
 export function damage(kind, att, def, boost = 1, scale = 1) { return DMG[kind] * scale * (0.82 + att.power * 0.035) * (1.14 - def.stamina * 0.024) * boost; }
 /** Long matches wear both wrestlers down, so nothing drags. */
 export const fatigue = (clock) => 1 + clamp((clock - 75) / 110) * 0.8;
@@ -165,7 +165,10 @@ export function starRating({ time, moves, nearFalls, leadChanges, finishers, rev
 // The ring is a square island. Around it runs a strip of floor with a barricade on the far side.
 export const FLOOR = -1.12, STRIP = { in: 3.80, out: 6.0, mid: 4.85 };
 /** Things standing on the floor, as boxes that already include room for a body: [name, x0, x1, z0, z1]. */
-export const BLOCKS = [['STEEL STEPS', -3.75, -2.25, 3.4, 4.72], ['STEEL STEPS', 2.25, 3.75, -4.72, -3.4], ['ANNOUNCE TABLE', -7, -5.2, -.85, 2.05]];
+const STEPS = [['STEEL STEPS', -3.75, -2.25, 3.4, 4.72], ['STEEL STEPS', 2.25, 3.75, -4.72, -3.4]], TABLE = ['ANNOUNCE TABLE', -7, -5.2, -.85, 2.05];
+export const BLOCKS = [...STEPS, TABLE];
+/** Furniture gets broken and carried off: say what is still in its place. */
+export function setBlocks(table = true, steps = [true, true]) { BLOCKS.splice(0, BLOCKS.length, ...STEPS.filter((_, i) => steps[i]), ...(table ? [TABLE] : [])); LINK = links(); }
 /** Keep a point on the floor strip. `hit` names whatever it ran into, or is null. */
 export function keepOut(x, z) {
   let hit = null; const L = STRIP.out; if (Math.abs(x) > L) { x = Math.sign(x) * L; hit = 'BARRICADE'; } if (Math.abs(z) > L) { z = Math.sign(z) * L; hit = 'BARRICADE'; }
@@ -179,7 +182,8 @@ export const sideOf = (x, z) => (Math.abs(x) > Math.abs(z) ? [Math.sign(x) || 1,
 const clearWay = (ax, az, bx, bz, room = 0) => {
   const L = Math.hypot(bx - ax, bz - az), n = Math.ceil(L / .1); for (let i = 1; i < n; i++) { const x = ax + (bx - ax) * i / n, z = az + (bz - az) * i / n, r = Math.min(room, Math.max(0, L * (1 - i / n) - .2) * .7), q = STRIP.in + r - 1e-6; if (Math.abs(x) < q && Math.abs(z) < q) return false; for (const [, x0, x1, z0, z1] of BLOCKS) if (x > x0 - r && x < x1 + r && z > z0 - r && z < z1 + r) return false; } return true;
 };
-const WAY = [[5.1, 5.1], [5.1, -5.1], [-5.1, -5.1], [-5.1, 5.1], [-3, 5.5], [3, -5.5], [-4.5, .6], [-1.7, 5.2], [1.7, -5.2]], LINK = WAY.map((a) => WAY.map((b) => (a !== b && clearWay(...a, ...b, .1) ? Math.hypot(a[0] - b[0], a[1] - b[1]) : 1e9)));
+const WAY = [[5.1, 5.1], [5.1, -5.1], [-5.1, -5.1], [-5.1, 5.1], [-3, 5.5], [3, -5.5], [-4.5, .6], [-1.7, 5.2], [1.7, -5.2]], links = () => WAY.map((a) => WAY.map((b) => (a !== b && clearWay(...a, ...b, .1) ? Math.hypot(a[0] - b[0], a[1] - b[1]) : 1e9)));
+let LINK = links();
 /** The next point to walk to on the way round the ring. Straight there unless something is in between. */
 export function wayRound(x, z, tx, tz) {
   if (clearWay(x, z, tx, tz)) return [tx, tz]; const N = WAY.length, next = WAY.map(() => -1), d = WAY.map(([a, b]) => (clearWay(a, b, tx, tz, .16) ? Math.hypot(a - tx, b - tz) : 1e9));

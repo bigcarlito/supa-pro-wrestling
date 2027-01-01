@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { matTexture, apronTexture, signAtlas, logoCanvas, cv, tex, badge, star } from './art.js';
 import { toon } from '../model/toon.js';
+import { Furniture } from './furniture.js';
 
 export const RING = { half: 2.82, ropes: 3.02, post: 3.18, floor: -1.12, heights: [.50, .88, 1.26] };
 const lam = (o) => new THREE.MeshLambertMaterial(o);
@@ -44,8 +45,6 @@ export class Arena {
       R.heights.forEach((h, j) => { const geo = new THREE.CylinderGeometry(.024, .024, R.ropes * 2 - .1, 7, 40); geo.rotateZ(Math.PI / 2); const r = new THREE.Mesh(geo, ropeMaterial(padC[2 - j], u)); r.position.set(0, h, R.ropes); r.castShadow = true; r.frustumCulled = false; side.add(r); });
       g.add(side); this.ropes.push({ u, side, v: 0, x: 0, target: 0, p: 0 });
     }
-    // steel steps
-    for (const [x, z, a] of [[-1, 1, Math.PI / 4 * 0], [1, -1, 0]]) { const s = new THREE.Group(); [[.9, .75], [.45, .38]].forEach(([d, h], i) => { const b = new THREE.Mesh(new THREE.BoxGeometry(.95, h, .45), steel); b.position.set(0, h / 2, i * .45); s.add(b); }); s.position.set(x * 3.0, R.floor, z * 3.75); s.rotation.y = z > 0 ? 0 : Math.PI; g.add(s); }
   }
   /** Fade the ropes between a close camera and the action. */
   clearRopes(cam, dt, far = 5.5, post = 2.1, look = null) { this.camZ = cam.z; for (const w of this.walls) w.visible = cam.x * w.userData.nx + cam.z * w.userData.nz < 6.3; const lk = look && [look.z, look.x, -look.z, -look.x]; this.front.visible = cam.z < 3; for (const k of this.corners) k.visible = Math.hypot(cam.x - k.userData.x, cam.z - k.userData.z) > post; const c = [cam.z, cam.x, -cam.z, -cam.x]; this.ropes.forEach((r, i) => { const want = (c[i] > RING.ropes - .25 && c[i] < far) || (lk && c[i] < RING.ropes && lk[i] > RING.ropes + .2) ? 0 : 1; r.a = (r.a ?? 1) + (want - (r.a ?? 1)) * Math.min(1, dt * 11); if (Math.abs(want - r.a) < .02) r.a = want; if (r.a === r.sa) return; r.sa = r.a; for (const m of r.side.children) { m.visible = r.a > .02; m.material.transparent = r.a < 1; m.material.opacity = r.a; } }); }
@@ -60,10 +59,8 @@ export class Arena {
     this.walls = []; const wall = (x, z, w, a, nx = 0, nz = 0) => { const q = new THREE.Group(); q.userData = { nx, nz }; this.g.add(q); this.walls.push(q); const b = new THREE.Mesh(new THREE.PlaneGeometry(w, .85), lam({ map: bt, side: THREE.DoubleSide })); b.position.set(x, RING.floor + .5, z); b.rotation.y = a; q.add(b); const r = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, w, 6), steel); r.rotation.set(0, a, Math.PI / 2, 'YXZ'); r.position.set(x, RING.floor + .95, z); q.add(r); };
     for (let i = 0; i < 4; i++) { const p = -4.8 + i * 3.2; wall(-6.4, p, 3.2, Math.PI / 2, -1); wall(6.4, p, 3.2, -Math.PI / 2, 1); wall(p, 6.4, 3.2, Math.PI, 0, 1); if (i === 0 || i === 3) wall(p, -6.4, 3.2, 0, 0, -1); } for (const s of [-1, 1]) { wall(s * 2.45, -6.4, 1.5, 0, 0, -1); const uv = this.walls[this.walls.length - 1].children[0].geometry.attributes.uv; for (let j = 0; j < 4; j++) uv.setX(j, .03 + uv.getX(j) * .47); } // the corner pieces by the aisle say SUPA PRO
     for (const s of [1, -1]) for (let i = 0; i < 4; i++) wall(s * 1.75, -7.85 - i * 2.9, 2.9, s > 0 ? -Math.PI / 2 : Math.PI / 2);
-    // broadcast table
-    const t = new THREE.Group(); const [tk, tc] = cv(512, 160); tc.fillStyle = '#0a0718'; tc.fillRect(0, 0, 512, 160); badge(tc, 256, 78, 62); tc.fillStyle = '#e01f2d'; tc.fillRect(0, 0, 512, 12); const box = new THREE.Mesh(new THREE.BoxGeometry(2.3, .78, .7), lam({ map: tex(tk) })); box.position.y = .39; t.add(box);
-    for (const x of [-.55, .55]) { const mon = new THREE.Mesh(new THREE.BoxGeometry(.36, .28, .3), lam({ color: '#20222e' })); mon.position.set(x, .92, 0); t.add(mon); const sc = new THREE.Mesh(new THREE.PlaneGeometry(.3, .22), new THREE.MeshBasicMaterial({ color: '#59b0ff' })); sc.position.set(x, .92, -.155); sc.rotation.y = Math.PI; t.add(sc); }
-    t.position.set(-5.85, RING.floor, .6); t.rotation.y = Math.PI / 2; this.g.add(t);
+    // the announcers' table and the steel steps
+    const [tk, tc] = cv(512, 160); tc.fillStyle = '#0a0718'; tc.fillRect(0, 0, 512, 160); badge(tc, 256, 78, 62); tc.fillStyle = '#e01f2d'; tc.fillRect(0, 0, 512, 12); this.furniture = new Furniture(this.g, tex(tk));
     // aisle carpet
     const ca = new THREE.Mesh(new THREE.PlaneGeometry(3.3, 14), lam({ color: '#3b1466', emissive: '#1a0838' })); ca.rotation.x = -Math.PI / 2; ca.position.set(0, RING.floor + .006, -12.6); ca.receiveShadow = true; this.g.add(ca);
     const strip = new THREE.MeshBasicMaterial({ color: '#ff3a8a' }); this.strips = strip; for (const s of [1, -1]) { const m = new THREE.Mesh(new THREE.BoxGeometry(.06, .04, 14), strip); m.position.set(s * 1.62, RING.floor + .03, -12.6); this.g.add(m); }

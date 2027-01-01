@@ -92,3 +92,10 @@ test('whips next to the ropes go over them, unless steered back into the ring', 
   assert.deepEqual(o(2.6, 0, 1.6, 0, E, true), [1, 0], 'back to the ropes'); assert.deepEqual(o(1.6, 0, 2.5, 0, E, true), [1, 0], 'they are on the ropes'); assert.deepEqual(o(2.5, .5, 2.5, -.5, 0, true), [1, 0], 'side by side along the ropes');
   assert.equal(o(1.6, 0, 2.5, 0, -E, true), null, 'held back into the ring'); assert.deepEqual(o(1.6, 0, 2.5, 0, -E, false), [1, 0]); for (const a of [0, E, -E, 3]) for (const h of [true, false]) assert.equal(o(-.5, 0, .5, 0, a, h), null, 'mid-ring is an ordinary whip');
 });
+
+test('broken and carried-off furniture stops blocking the way, and comes back for the next match', () => {
+  assert.equal(R.BLOCKS.length, 3); assert.equal(R.keepOut(-5.9, .6).hit, 'ANNOUNCE TABLE'); assert.equal(R.keepOut(-3, 4).hit, 'STEEL STEPS');
+  R.setBlocks(false, [false, true]); assert.notEqual(R.keepOut(-5.9, .6).hit, 'ANNOUNCE TABLE'); assert.notEqual(R.keepOut(-3, 4.3).hit, 'STEEL STEPS'); assert.equal(R.keepOut(3, -4).hit, 'STEEL STEPS');
+  const [x, z] = R.wayRound(-5, 4.5, 5, 4.5); assert.ok(Number.isFinite(x) && Number.isFinite(z));
+  R.setBlocks(); assert.equal(R.BLOCKS.length, 3); assert.equal(R.keepOut(-5.9, .6).hit, 'ANNOUNCE TABLE');
+});

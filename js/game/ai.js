@@ -16,6 +16,8 @@ export class Brain {
     if (m.time < f.rest) { if (this.rk !== f.rest) { this.rk = f.rest; const open = ['groggy', 'corner', 'fall'].includes(o.st); if (!open && Math.random() < .15 + lv * .45) this.hold = f.rest - m.time + .1 + Math.random() * .35; this.wait = f.rest - m.time + (open ? .02 : .04) + (1 - lv) * .5 * Math.random(); } if (this.hold > 0) p.guard = 1; return p; }
     if (f.st === 'guard') { if (['strike', 'runstrike'].includes(o.st) && !o.o.done && Math.random() < lv) this.hold = Math.max(this.hold, .22); p.guard = this.hold > 0 ? 1 : 0; if (o.st === 'grab' && Math.random() < lv * .4) press('strike'); if (o.st === 'groggy') p.guard = 0; if (f.counterT > m.time && Math.random() < dt * (2 + lv * 9)) hit(); return p; }
     if (f.st === 'run') { if (f.o.whip) return p; if (d < 1.55 && f.facing(o, .8) && !DOWNED.has(o.st)) hit(); else if (DOWNED.has(o.st) && d < 1.4) press('run'); return p; }
+    if (f.st === 'carry') return this.lug(p, press, d, dt);
+    if (f.out && f.st === 'idle') { const s = m.gear.incoming(f); if (!s) this.duck = 0; else if (!this.duck) { this.duck = 1; if (Math.random() < .08 + lv * .45) { const a = f.angTo(s) + Math.PI / 2 * this.strafe; p.x = Math.sin(a); p.z = Math.cos(a); p.guard = p.guardHit = 1; return p; } } }
     if (f.st === 'charge') { if (d > 1.15) this.go(p, o, d, 1); return p; } if (f.st !== 'idle') return p; if (f.out !== o.out) { this.job = null; return this.across(p, press, dt); } this.plan2 = this.away = null; if (!f.out) this.bail = null; else if (this.brawl(p, press, d)) return p; const grip = !f.grip.spent, wind = () => { const r = Math.random(), slow = ['groggy', 'corner', 'hit'].includes(o.st) || d > 1.5; this.big = r < (slow ? .30 : .06 + lv * .05) ? FULL + .06 : r < (slow ? .70 : .30) ? LONG + .06 : 0; };
     if (o.st === 'charge' && d < 1.5 && !this.cg && o.ht > .22) { this.cg = 1; const r = Math.random(); if (r < .15 + lv * .5) { hit(); return p; } if (r < .25 + lv * .7) { const a = f.angTo(o) + Math.PI / 2 * this.strafe; p.x = Math.sin(a); p.z = Math.cos(a); p.guard = p.guardHit = 1; return p; } } if (o.st !== 'charge') this.cg = 0;
     // defence: catch strikes and charging opponents
@@ -63,9 +65,20 @@ export class Brain {
     const q = Math.hypot(f.x, f.z); if (q > .8) this.go(p, { x: 0, z: 0 }, q, .7); else if (this.p2 > 1.2 && Math.random() < dt * .3) press('special'); return p;
   }
   /** Both on the floor. True when this decides the turn: getting in before the count, or finding a way round the ring. */
+  /** Carrying the steps: get close enough to throw them, and don't hang about. */
+  lug(p, press, d, dt) {
+    const f = this.f, o = f.opp; this.lugT = (this.lugT ?? .25 + Math.random() * .5 + (1 - this.lv) * .5) - dt; this.fetch = null; const ready = this.lugT < 0 && f.facing(o, .5) && !(o.st === 'down' && Math.random() < .5 && this.lugT > -.6); // give them a moment to get up
+    if (!o.out || this.m.count.n[f.idx] >= 16) { press('guard'); this.lugT = null; } else if ((ready && d < 3.4) || this.lugT < -2.2) { press('strike'); this.lugT = null; } else if (d > 2) { const [x, z] = wayRound(f.x, f.z, o.x, o.z); this.go(p, { x, z }, 9, 0); } return p;
+  }
+  /** Sometimes the steps look like a good idea. */
+  steel(p, press, d, n) {
+    const f = this.f, o = f.opp, m = this.m, G = m.gear; if (m.time > (this.nextLook || 0)) { this.nextLook = m.time + 1.6; const hurt = ['down', 'groggy'].includes(o.st); this.fetch = n < 12 && (hurt || d > 2.4) && Math.random() < (hurt ? .42 : .25) ? G.steps.filter((s) => s.st === 'set' || s.st === 'loose').sort((a, b) => Math.hypot(a.x - f.x, a.z - f.z) - Math.hypot(b.x - f.x, b.z - f.z))[0] : null; if (this.fetch && Math.hypot(this.fetch.x - f.x, this.fetch.z - f.z) > 4.5) this.fetch = null; this.until = m.time + 3; }
+    const s = this.fetch; if (!s) return false; if (m.time > this.until || !(s.st === 'set' || s.st === 'loose') || (d < 1.5 && !['down', 'groggy'].includes(o.st))) { this.fetch = null; return false; } this.nextLook = m.time + 1.6;
+    if (G.reach(f) === s) { press('grapple'); return true; } const k = keepOut(s.x, s.z), [x, z] = wayRound(f.x, f.z, k.x, k.z); this.go(p, { x, z }, 9, 0); return true;
+  }
   brawl(p, press, d) {
     const f = this.f, o = f.opp, n = this.m.count.n[f.idx]; this.bail ??= 7 + Math.random() * 9; if (n >= 17 || (n >= this.bail && (d > 1.7 || ['down', 'groggy'].includes(o.st)))) { this.goIn(p, press); return true; }
-    const [x, z] = wayRound(f.x, f.z, o.x, o.z); if (Math.hypot(x - o.x, z - o.z) < .01) return false; this.go(p, { x, z }, 9, 0); return true;
+    if (this.steel(p, press, d, n)) return true; const [x, z] = wayRound(f.x, f.z, o.x, o.z); if (Math.hypot(x - o.x, z - o.z) < .01) return false; this.go(p, { x, z }, 9, 0); return true;
   }
   go(p, t, d, stop) { if (d < stop) return; if (this.f.out) { const k = keepOut(t.x, t.z), w = wayRound(this.f.x, this.f.z, k.x, k.z); t = { x: w[0], z: w[1] }; } const a = Math.atan2(t.x - this.f.x, t.z - this.f.z); p.x = Math.sin(a); p.z = Math.cos(a); }
   planLock(L) {

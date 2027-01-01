@@ -2,7 +2,7 @@
 import { Wrestler } from '../model/wrestler.js';
 import { Rig } from '../anim/pose.js';
 import { SOLO, MOVES } from '../anim/clips.js';
-import { Momentum, Grip, clamp, FLOOR, STRIP, keepOut, sideOf } from './rules.js';
+import { Momentum, Grip, clamp, FLOOR, STRIP, BLOCKS, keepOut, sideOf } from './rules.js';
 import { RING } from '../world/arena.js';
 
 const D = Math.PI / 180, TAU = Math.PI * 2;
@@ -52,7 +52,7 @@ export class Fighter {
   }
   /** Procedural footwork for walking, circling and running. */
   gait(dt, c) {
-    const wind = this.st === 'charge', up = this.st === 'guard' || wind; if (wind) { SOLO[this.hb === 2 ? 'chargeK' : 'chargeP'].sample(this.ht, c); if (this.ht > .5) { c[9] += Math.sin(this.t * 60) * 1.6; c[5] += Math.sin(this.t * 47) * 1.2; } } else SOLO[up ? 'guard' : 'idle'].sample(this.t + this.idx * .7, c); for (const h of ['L', 'R']) this.w.setHand(h, up ? 'fist' : 'open'); if (this.st === 'dodge') { c[1] -= .13 * Math.sin(Math.min(1, this.t / this.o.dur) * Math.PI); c[3] += 10; } this.w.setFace(this.st === 'run' || up ? 1 : this.hp < 25 ? 2 : 0);
+    const wind = this.st === 'charge', up = this.st === 'guard' || wind; if (wind) { SOLO[this.hb === 2 ? 'chargeK' : 'chargeP'].sample(this.ht, c); if (this.ht > .5) { c[9] += Math.sin(this.t * 60) * 1.6; c[5] += Math.sin(this.t * 47) * 1.2; } } else SOLO[up ? 'guard' : this.st === 'carry' ? 'carry' : 'idle'].sample(this.t + this.idx * .7, c); for (const h of ['L', 'R']) this.w.setHand(h, up ? 'fist' : this.st === 'carry' ? 'grip' : 'open'); if (this.st === 'dodge') { c[1] -= .13 * Math.sin(Math.min(1, this.t / this.o.dur) * Math.PI); c[3] += 10; } this.w.setFace(this.st === 'run' || up ? 1 : this.hp < 25 ? 2 : 0);
     const sp = Math.hypot(this.vx, this.vz) / this.scale; this.gs = (this.gs ?? 0) + (Math.min(1, sp / 1.2) - (this.gs ?? 0)) * Math.min(1, dt * 12); const g = this.gs; if (g < .02) return;
     const run = up || this.st === 'dodge' ? 0 : clamp((sp - 2.6) / 1.4), stride = .30 + sp * .11 + run * .22, ux = this.vx / (sp * this.scale + 1e-4), uz = this.vz / (sp * this.scale + 1e-4), s = Math.sin(this.yaw), q = Math.cos(this.yaw), lx = ux * q - uz * s, lz = ux * s + uz * q;
     this.phase = (this.phase + dt * sp / (stride * 2.1)) % 1; if (this.stepSide !== (this.phase < .5)) { this.stepSide = this.phase < .5; if (run > .5) this.onStep?.(1); }
@@ -72,7 +72,7 @@ export class Fighter {
 export function fitAnchor(clip, anchor, sc, out) {
   if (out) { // on the floor: turn to run along the strip, where there is room, and keep off the ring and the barricade
     const [nx, nz] = sideOf(anchor.x, anchor.z), sg = Math.sin(anchor.yaw) * nz + Math.cos(anchor.yaw) * nx >= 0 ? 1 : -1, yaw = Math.atan2(nz * sg, nx * sg); let lo = 0, hi = 0, r0 = 0, r1 = 0; if (clip) for (const cl of [clip.a, clip.v]) for (const k of cl.keys) { const q = k.c[1] < .4 ? .8 : .3; lo = Math.min(lo, k.c[2] * sc - q); hi = Math.max(hi, k.c[2] * sc + q); const w = k.c[0] * sc * sg * (nx ? 1 : -1); r0 = Math.min(r0, w); r1 = Math.max(r1, w); }
-    const t = anchor.x * nz + anchor.z * nx, r = anchor.x * nx + anchor.z * nz, A = sg > 0 ? lo : -hi, B = sg > 0 ? hi : -lo, T = clamp(t, -STRIP.out - A, STRIP.out - B), table = nx < 0 && T + B > -2.2 && T + A < 1, steps = nz !== 0 && T + A < -1.9 && T + B > -4.1, R = clamp(r, steps ? 5.15 : table ? 4.3 : 4.35 - r0, table ? 4.7 : steps ? 5.45 : 5.45 - r1);
+    const t = anchor.x * nz + anchor.z * nx, r = anchor.x * nx + anchor.z * nz, A = sg > 0 ? lo : -hi, B = sg > 0 ? hi : -lo, T = clamp(t, -STRIP.out - A, STRIP.out - B), table = nx < 0 && BLOCKS.some(([n]) => n === 'ANNOUNCE TABLE') && T + B > -2.2 && T + A < 1, steps = nz !== 0 && T + A < -1.9 && T + B > -4.1, R = clamp(r, steps ? 5.15 : table ? 4.3 : 4.35 - r0, table ? 4.7 : steps ? 5.45 : 5.45 - r1);
     return { x: nx * R + nz * T, y: FLOOR, z: nz * R + nx * T, yaw };
   }
   const a = { ...anchor }, s = Math.sin(a.yaw), c = Math.cos(a.yaw); let dx = 0, dz = 0;
