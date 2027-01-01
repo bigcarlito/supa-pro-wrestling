@@ -15,11 +15,11 @@ const SHIRTS = ['#e01f2d', '#ffc61a', '#2a7cf0', '#f2f2f2', '#16b47e', '#ff5aa8'
 const FANS = [[5, 1], [5, 1], [5, 1], [5, 1], [6, 1], [6, 1], [4, .8], [4, .84], [2, 1.05], [4, 1], [2, .95], [3, .92], [3, .88], [4, 1], [4, .95], [4, 1]];
 
 function ropeMaterial(color, u, twist) {
-  const m = lam({ color, emissive: color, emissiveIntensity: .13, emissiveMap: twist.map, ...twist });
+  const m = lam({ color, emissive: color, emissiveIntensity: .05, emissiveMap: twist.map, map: twist.map, normalMap: twist.normalMap });
   m.onBeforeCompile = (s) => { Object.assign(s.uniforms, u); s.vertexShader = 'uniform vec3 uPush;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
     float L = ${RING.ropes.toFixed(2)}; float x = position.x; float t = x < uPush.x ? (x + L) / (uPush.x + L) : (L - x) / (L - uPush.x);
     t = clamp(t, 0.0, 1.0); transformed.z += uPush.y * (t * t * (3.0 - 2.0 * t) * .45 + t * .55); transformed.y += uPush.z * t;`); };
-  m.customProgramCacheKey = () => 'rope'; return shiny(m, { k: .05, edge: .22, blur: 4 });
+  m.customProgramCacheKey = () => 'rope'; return shiny(m, { k: .07, edge: .25, blur: 3.2 });
 }
 
 export class Arena {
@@ -44,10 +44,10 @@ export class Arena {
     }
     this.corners.forEach(mirrored);
     // ropes: four sides, each with its own spring
-    this.ropes = []; const twist = ropeTwist(R.ropes * 2);
+    this.ropes = []; const twist = ropeTwist(R.ropes * 2 - .1, .033);
     for (let i = 0; i < 4; i++) {
       const u = { uPush: { value: new THREE.Vector3(0, 0, 0) } }, side = new THREE.Group(); side.rotation.y = i * Math.PI / 2;
-      R.heights.forEach((h, j) => { const geo = new THREE.CylinderGeometry(.029, .029, R.ropes * 2 - .1, 10, 40); geo.rotateZ(Math.PI / 2); const r = new THREE.Mesh(geo, ropeMaterial(padC[2 - j], u, twist)); r.position.set(0, h, R.ropes); r.castShadow = true; r.frustumCulled = false; side.add(mirrored(r)); });
+      R.heights.forEach((h, j) => { const r = new THREE.Mesh(twist.geo, ropeMaterial(padC[2 - j], u, twist)); r.position.set(0, h, R.ropes); r.castShadow = true; r.frustumCulled = false; side.add(mirrored(r)); });
       g.add(side); this.ropes.push({ u, side, v: 0, x: 0, target: 0, p: 0 });
     }
   }

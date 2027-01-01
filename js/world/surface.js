@@ -85,10 +85,18 @@ export function steelSheet(w, h, tread = false) {
   c.putImageData(im, 0, 0); c.lineWidth = 1; for (let i = 0; i < 26 * w * h * 4; i++) { const x = Math.random() * W, y = Math.random() * Hh, a = Math.random() * 6.3, l = 8 + Math.random() * 46; c.strokeStyle = Math.random() < .6 ? 'rgba(255,255,255,.28)' : 'rgba(10,12,30,.30)'; c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l * .4); c.stroke(); } // dents and scrapes of a long career
   return { map: tex(k), normalMap };
 }
-/** Three strands twisted together. u runs round the rope, v along it. The paint keeps the grooves dark so the twist shows from the cheap seats. */
-export function ropeTwist(len) {
-  const s = (u, v) => Math.abs(Math.sin(Math.PI * (2 * u + v))), fib = (u, v) => Math.sin((u * 2 + v) * 6.2832 * 6 + Math.sin(v * 6.2832) * .6), rep = Math.round(len / .115), normalMap = bumps(64, 128, (u, v) => Math.pow(s(u, v), .55) * .8 + fib(u, v) * .025, 2.2, { repeat: [1, rep] });
-  const [k, c] = cv(64, 128); for (let y = 0; y < 128; y++) for (let x = 0; x < 64; x++) { const g = s((x + .5) / 64, (y + .5) / 128), b = 255 * clamp(.34 + .70 * Math.pow(g, .7) + fib(x / 64, y / 128) * .03) | 0; c.fillStyle = `rgb(${b},${b},${b})`; c.fillRect(x, y, 1, 1); } const map = tex(k, { wrapS: 1000, wrapT: 1000 }); map.repeat.set(1, rep); return { map, normalMap };
+/** A rope of three strands, really twisted together: the strands are in the shape, the yarns that make them up are in the bump map. Runs along x, `r` is the radius at the fattest. */
+export function ropeTwist(len, r) {
+  const N = 3, lay = .20, R = 15, L = Math.round(len / .0145), pos = [], nor = [], uv = [], idx = [], turn = (x) => x / lay * Math.PI * 2;
+  // three round strands side by side: how far out is the surface at this angle?
+  const sr = r * .56, sc = r - sr, out = (a) => { const q = ((a % (Math.PI * 2 / N)) + Math.PI * 2 / N) % (Math.PI * 2 / N) - Math.PI / N, d = sc * Math.sin(q); return sc * Math.cos(q) + Math.sqrt(Math.max(0, sr * sr - d * d)); };
+  const at = (x, a) => { const k = out(a - turn(x)); return V(x, Math.cos(a) * k, Math.sin(a) * k); };
+  for (let i = 0; i <= L; i++) for (let j = 0; j <= R; j++) { const x = (i / L - .5) * len, a = j / R * Math.PI * 2 + turn(x), p = at(x, a), e = .0012, t = at(x + e, a).sub(at(x - e, a)), b = at(x, a + .05).sub(at(x, a - .05)), n = b.cross(t).normalize(); if (n.y * p.y + n.z * p.z < 0) n.negate(); pos.push(p.x, p.y, p.z); nor.push(n.x, n.y, n.z); uv.push(j / R, x / lay); } // the mesh turns with the strands, so the grooves stay sharp
+  for (let i = 0; i < L; i++) for (let j = 0; j < R; j++) { const a = i * (R + 1) + j, b = a + R + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx);
+  const yarn = (u, v) => Math.abs(Math.sin(Math.PI * (u * 24 + v * 9))), normalMap = bumps(256, 256, (u, v) => Math.pow(yarn(u, v), .6) * .11 + noise(u * 60, v * 60, 60) * .03, 1.6), [k, c] = cv(192, 64), im = c.createImageData(192, 64);
+  for (let y = 0; y < 64; y++) for (let x = 0; x < 192; x++) { const u = (x + .5) / 192, q = Math.abs(fr(u * N) - .5) * 2, g = clamp(1 - .62 * step(.25, 1, 1 - q) + (yarn(u, y / 64) - .6) * .14), i = (y * 192 + x) * 4; im.data[i] = im.data[i + 1] = im.data[i + 2] = 255 * g; im.data[i + 3] = 255; }
+  c.putImageData(im, 0, 0); return { geo, map: tex(k, { wrapS: 1000, wrapT: 1000 }), normalMap };
 }
 /** Stretched canvas: threads over and under, with slow ripples. One tile. */
 export const canvasWeave = (repeat) => bumps(512, 512, (u, v) => { const n = 64, a = u * n, b = v * n, o = (Math.floor(a) + Math.floor(b)) & 1; return (o ? Math.sin(Math.PI * fr(a)) * .8 + .2 * Math.sin(Math.PI * fr(b)) : Math.sin(Math.PI * fr(b)) * .8 + .2 * Math.sin(Math.PI * fr(a))) * .085 + noise(u * 5, v * 5, 5) * 2.0 + noise(u * 16, v * 3, 16 * 4) * .0; }, .85, { repeat });
