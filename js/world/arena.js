@@ -4,6 +4,7 @@ import { matTexture, apronTexture, signAtlas, logoCanvas, cv, tex, badge, star }
 import { toon } from '../model/toon.js';
 import { Furniture } from './furniture.js';
 import { Rig } from './rig.js';
+import { shiny, ropeTwist, canvasWeave, folds, padded, floorTiles, brushed, PLANES, mirrored } from './surface.js';
 import { pools, soft, MAX_POOLS } from './shade.js';
 
 export const RING = { half: 2.82, ropes: 3.02, post: 3.18, floor: -1.12, heights: [.50, .88, 1.26] };
@@ -13,12 +14,12 @@ const SHIRTS = ['#e01f2d', '#ffc61a', '#2a7cf0', '#f2f2f2', '#16b47e', '#ff5aa8'
 // one entry per fan in models/fans.webp: how common, how big (kids stand on their seats in the front row)
 const FANS = [[5, 1], [5, 1], [5, 1], [5, 1], [6, 1], [6, 1], [4, .8], [4, .84], [2, 1.05], [4, 1], [2, .95], [3, .92], [3, .88], [4, 1], [4, .95], [4, 1]];
 
-function ropeMaterial(color, u) {
-  const m = lam({ color, emissive: color, emissiveIntensity: .16 });
+function ropeMaterial(color, u, twist) {
+  const m = lam({ color, emissive: color, emissiveIntensity: .13, emissiveMap: twist.map, ...twist });
   m.onBeforeCompile = (s) => { Object.assign(s.uniforms, u); s.vertexShader = 'uniform vec3 uPush;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
     float L = ${RING.ropes.toFixed(2)}; float x = position.x; float t = x < uPush.x ? (x + L) / (uPush.x + L) : (L - x) / (L - uPush.x);
     t = clamp(t, 0.0, 1.0); transformed.z += uPush.y * (t * t * (3.0 - 2.0 * t) * .45 + t * .55); transformed.y += uPush.z * t;`); };
-  m.customProgramCacheKey = () => 'rope'; return m;
+  m.customProgramCacheKey = () => 'rope'; return shiny(m, { k: .05, edge: .22, blur: 4 });
 }
 
 export class Arena {
@@ -31,21 +32,22 @@ export class Arena {
     const g = this.g, R = RING, S = 3.42;
     this.dent = { value: new THREE.Vector4(0, 0, 0, 0) }; this.glow = { value: 0 };
     { const b = new THREE.Mesh(new THREE.BoxGeometry(S * 2, .8, S * 2), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false })); b.position.y = -.62; b.castShadow = true; g.add(b); } // never seen, only its shadow on the floor
-    const mat = lam({ map: matTexture() }); mat.onBeforeCompile = (s) => { s.uniforms.uDent = this.dent; s.uniforms.uGlowK = this.glow; s.fragmentShader = 'uniform float uGlowK; varying vec2 vAt;\n' + s.fragmentShader.replace('#include <opaque_fragment>', 'float rr = length(vAt); outgoingLight *= mix(1.0, mix(.58, .38, uGlowK), smoothstep(.6, 4.6, rr));\n#include <opaque_fragment>'); s.vertexShader = 'uniform vec4 uDent; varying vec2 vAt;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = position.xy; float dr = distance(position.xy, vec2(uDent.x, -uDent.y)); transformed.z -= uDent.z * exp(-dr * dr * 1.1) + uDent.w * sin(dr * 7.0) * exp(-dr * .9);'); };
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(S * 2, S * 2, 56, 56), mat); m.rotation.x = -Math.PI / 2; m.receiveShadow = true; g.add(m);
-    const at = apronTexture(); for (let i = 0; i < 4; i++) { const p = new THREE.Mesh(new THREE.PlaneGeometry(S * 2, 1.10), lam({ map: at })); const a = i * Math.PI / 2; p.position.set(Math.sin(a) * S, -.57, Math.cos(a) * S); p.rotation.y = a; g.add(p); const lip = new THREE.Mesh(new THREE.BoxGeometry(S * 2 + .06, .07, .07), lam({ color: '#0f2c9a' })); lip.position.set(Math.sin(a) * S, -.02, Math.cos(a) * S); lip.rotation.y = a; g.add(lip); }
+    const mat = lam({ map: matTexture(), normalMap: canvasWeave([5, 5]) }); mat.onBeforeCompile = (s) => { s.uniforms.uDent = this.dent; s.uniforms.uGlowK = this.glow; s.fragmentShader = 'uniform float uGlowK; varying vec2 vAt;\n' + s.fragmentShader.replace('#include <opaque_fragment>', 'float rr = length(vAt); outgoingLight *= mix(1.0, mix(.58, .38, uGlowK), smoothstep(.6, 4.6, rr));\n#include <opaque_fragment>'); s.vertexShader = 'uniform vec4 uDent; varying vec2 vAt;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = position.xy; float dr = distance(position.xy, vec2(uDent.x, -uDent.y)); transformed.z -= uDent.z * exp(-dr * dr * 1.1) + uDent.w * sin(dr * 7.0) * exp(-dr * .9);'); };
+    shiny(mat, { k: .02, edge: .30, blur: 4.6, plane: PLANES.mat }); const m = new THREE.Mesh(new THREE.PlaneGeometry(S * 2, S * 2, 56, 56), mat); m.rotation.x = -Math.PI / 2; m.receiveShadow = true; g.add(m);
+    const at = apronTexture(), cloth = shiny(lam({ map: at, normalMap: folds([2, 1]) }), { k: .03, edge: .2, blur: 4.5 }); for (let i = 0; i < 4; i++) { const p = new THREE.Mesh(new THREE.PlaneGeometry(S * 2, 1.10), cloth); const a = i * Math.PI / 2; p.position.set(Math.sin(a) * S, -.57, Math.cos(a) * S); p.rotation.y = a; g.add(mirrored(p)); const lip = new THREE.Mesh(new THREE.BoxGeometry(S * 2 + .06, .07, .07), lam({ color: '#0f2c9a' })); lip.position.set(Math.sin(a) * S, -.02, Math.cos(a) * S); lip.rotation.y = a; g.add(lip); }
     // posts & pads
-    const steel = toon({ color: '#aab4cc', ao: false, spec: .8 }), padC = ['#e01f2d', '#f4f6ff', '#1746d1'];
+    const steel = toon({ color: '#aab4cc', ao: false, spec: .4, normalMap: brushed([2, 8]), shine: [.55, .5, 1.6, .65] }), vinyl = padded(.17, .27), padC = ['#e01f2d', '#f4f6ff', '#1746d1'];
     this.corners = []; const ring = g;
     for (const [x, z] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
-      const g = new THREE.Group(); g.userData = { x: x * R.post, z: z * R.post }; ring.add(g); this.corners.push(g); const p = new THREE.Mesh(new THREE.CylinderGeometry(.07, .08, 2.65, 16), steel); p.position.set(x * R.post, .22, z * R.post); p.castShadow = true; g.add(p); const cap = new THREE.Mesh(new THREE.SphereGeometry(.095, 16, 10), toon({ color: '#ffc61a', ao: false, spec: .8 })); cap.position.set(x * R.post, 1.56, z * R.post); g.add(cap);
-      R.heights.forEach((h, i) => { const b = new THREE.Mesh(new THREE.BoxGeometry(.17, .27, .11), toon({ color: padC[2 - i], ao: false, spec: .25 })); b.position.set(x * (R.ropes - .08), h, z * (R.ropes - .08)); b.rotation.y = Math.atan2(x, z); b.castShadow = true; g.add(b); const st = new THREE.Mesh(new THREE.CylinderGeometry(.018, .018, .26, 6), steel); st.position.set(x * (R.ropes + .05), h, z * (R.ropes + .05)); st.rotation.set(Math.PI / 2, 0, -Math.atan2(x, z) * 1, 'YXZ'); st.rotation.order = 'YXZ'; st.rotation.set(Math.PI / 2, Math.atan2(x, z), 0); g.add(st); });
+      const g = new THREE.Group(); g.userData = { x: x * R.post, z: z * R.post }; ring.add(g); this.corners.push(g); g.userData.post = 1; const p = new THREE.Mesh(new THREE.CylinderGeometry(.07, .08, 2.65, 16), steel); p.position.set(x * R.post, .22, z * R.post); p.castShadow = true; g.add(p); const cap = new THREE.Mesh(new THREE.SphereGeometry(.095, 16, 10), toon({ color: '#ffc61a', ao: false, spec: .4, shine: [.75, .5, .6, .8] })); cap.position.set(x * R.post, 1.56, z * R.post); g.add(cap);
+      R.heights.forEach((h, i) => { const b = new THREE.Mesh(new THREE.BoxGeometry(.17, .27, .11), toon({ color: padC[2 - i], ao: false, spec: .1, normalMap: vinyl, shine: [.07, .4, 2.6, 0] })); b.position.set(x * (R.ropes - .08), h, z * (R.ropes - .08)); b.rotation.y = Math.atan2(x, z); b.castShadow = true; g.add(b); const st = new THREE.Mesh(new THREE.CylinderGeometry(.018, .018, .26, 6), steel); st.position.set(x * (R.ropes + .05), h, z * (R.ropes + .05)); st.rotation.set(Math.PI / 2, 0, -Math.atan2(x, z) * 1, 'YXZ'); st.rotation.order = 'YXZ'; st.rotation.set(Math.PI / 2, Math.atan2(x, z), 0); g.add(st); });
     }
+    this.corners.forEach(mirrored);
     // ropes: four sides, each with its own spring
-    this.ropes = [];
+    this.ropes = []; const twist = ropeTwist(R.ropes * 2);
     for (let i = 0; i < 4; i++) {
       const u = { uPush: { value: new THREE.Vector3(0, 0, 0) } }, side = new THREE.Group(); side.rotation.y = i * Math.PI / 2;
-      R.heights.forEach((h, j) => { const geo = new THREE.CylinderGeometry(.024, .024, R.ropes * 2 - .1, 7, 40); geo.rotateZ(Math.PI / 2); const r = new THREE.Mesh(geo, ropeMaterial(padC[2 - j], u)); r.position.set(0, h, R.ropes); r.castShadow = true; r.frustumCulled = false; side.add(r); });
+      R.heights.forEach((h, j) => { const geo = new THREE.CylinderGeometry(.029, .029, R.ropes * 2 - .1, 10, 40); geo.rotateZ(Math.PI / 2); const r = new THREE.Mesh(geo, ropeMaterial(padC[2 - j], u, twist)); r.position.set(0, h, R.ropes); r.castShadow = true; r.frustumCulled = false; side.add(mirrored(r)); });
       g.add(side); this.ropes.push({ u, side, v: 0, x: 0, target: 0, p: 0 });
     }
   }
@@ -55,11 +57,11 @@ export class Arena {
   pushRope(x, z, amt) { const ax = Math.abs(x), az = Math.abs(z), i = az > ax ? (z > 0 ? 0 : 2) : (x > 0 ? 1 : 3), r = this.ropes[i]; r.p = Math.max(-2.7, Math.min(2.7, i === 0 ? x : i === 2 ? -x : i === 1 ? -z : z)); r.target = amt; r.hold = .06; }
   floor() {
     const [k, c] = cv(1024, 1024); c.fillStyle = '#14142a'; c.fillRect(0, 0, 1024, 1024); for (let i = 0; i < 3000; i++) { c.fillStyle = `rgba(${Math.random() < .5 ? 255 : 0},${Math.random() * 60 | 0},${Math.random() * 120 | 0},${Math.random() * .05})`; c.fillRect(Math.random() * 1024, Math.random() * 1024, 8, 8); }
-    const f = new THREE.Mesh(new THREE.PlaneGeometry(90, 90), lam({ map: tex(k, { wrapS: 1000, wrapT: 1000 }) })); f.rotation.x = -Math.PI / 2; f.position.y = RING.floor - .03; f.receiveShadow = true; this.g.add(f);
-    const pad = new THREE.Mesh(new THREE.PlaneGeometry(12.8, 12.8), lam({ color: '#1d2a6a' })); pad.rotation.x = -Math.PI / 2; pad.position.y = RING.floor; pad.receiveShadow = true; this.g.add(pad);
+    const f = new THREE.Mesh(new THREE.PlaneGeometry(90, 90), shiny(lam({ map: tex(k, { wrapS: 1000, wrapT: 1000 }) }), { k: .05, edge: .5, blur: 2.4, plane: PLANES.floor })); f.rotation.x = -Math.PI / 2; f.position.y = RING.floor - .03; f.receiveShadow = true; this.g.add(f);
+    const pad = new THREE.Mesh(new THREE.PlaneGeometry(12.8, 12.8), shiny(lam({ color: '#1d2a6a', normalMap: floorTiles([8, 8]) }), { k: .045, edge: .55, blur: 2.8, plane: PLANES.floor })); pad.rotation.x = -Math.PI / 2; pad.position.y = RING.floor; pad.receiveShadow = true; this.g.add(pad);
     // barricades (open at the aisle)
-    const steel = toon({ color: '#8f9ab8', ao: false, spec: .6 }), [bk, bc] = cv(512, 128); bc.fillStyle = '#0c0a20'; bc.fillRect(0, 0, 512, 128); bc.fillStyle = '#e01f2d'; bc.fillRect(0, 0, 512, 10); bc.fillStyle = '#ffc61a'; bc.font = '700 italic 74px "Barlow Condensed"'; bc.textAlign = 'center'; bc.fillText('SUPA PRO WRESTLING', 256, 90, 480); const bt = tex(bk);
-    this.walls = []; const wall = (x, z, w, a, nx = 0, nz = 0) => { const q = new THREE.Group(); q.userData = { nx, nz }; this.g.add(q); this.walls.push(q); const b = new THREE.Mesh(new THREE.PlaneGeometry(w, .85), lam({ map: bt, side: THREE.DoubleSide })); b.position.set(x, RING.floor + .5, z); b.rotation.y = a; q.add(b); const r = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, w, 6), steel); r.rotation.set(0, a, Math.PI / 2, 'YXZ'); r.position.set(x, RING.floor + .95, z); q.add(r); };
+    const steel = toon({ color: '#8f9ab8', ao: false, spec: .4, shine: [.5, .5, 1.6, .6] }), puff = padded(3.2, .85, 512), [bk, bc] = cv(512, 128); bc.fillStyle = '#0c0a20'; bc.fillRect(0, 0, 512, 128); bc.fillStyle = '#e01f2d'; bc.fillRect(0, 0, 512, 10); bc.fillStyle = '#ffc61a'; bc.font = '700 italic 74px "Barlow Condensed"'; bc.textAlign = 'center'; bc.fillText('SUPA PRO WRESTLING', 256, 90, 480); const bt = tex(bk);
+    this.walls = []; const wall = (x, z, w, a, nx = 0, nz = 0) => { const q = new THREE.Group(); q.userData = { nx, nz }; this.g.add(q); this.walls.push(q); const b = new THREE.Mesh(new THREE.PlaneGeometry(w, .85), (this.wallMat ||= shiny(lam({ map: bt, normalMap: puff, side: THREE.DoubleSide }), { k: .035, edge: .35, blur: 3 }))); b.position.set(x, RING.floor + .5, z); b.rotation.y = a; q.add(b); const r = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, w, 6), steel); r.rotation.set(0, a, Math.PI / 2, 'YXZ'); r.position.set(x, RING.floor + .95, z); q.add(r); };
     for (let i = 0; i < 4; i++) { const p = -4.8 + i * 3.2; wall(-6.4, p, 3.2, Math.PI / 2, -1); wall(6.4, p, 3.2, -Math.PI / 2, 1); wall(p, 6.4, 3.2, Math.PI, 0, 1); if (i === 0 || i === 3) wall(p, -6.4, 3.2, 0, 0, -1); } for (const s of [-1, 1]) { wall(s * 2.45, -6.4, 1.5, 0, 0, -1); const uv = this.walls[this.walls.length - 1].children[0].geometry.attributes.uv; for (let j = 0; j < 4; j++) uv.setX(j, .03 + uv.getX(j) * .47); } // the corner pieces by the aisle say SUPA PRO
     for (const s of [1, -1]) for (let i = 0; i < 4; i++) wall(s * 1.75, -7.85 - i * 2.9, 2.9, s > 0 ? -Math.PI / 2 : Math.PI / 2);
     // the announcers' table and the steel steps
@@ -128,7 +130,7 @@ export class Arena {
     const dark = lam({ color: '#120a2a' }), deck = new THREE.Mesh(new THREE.BoxGeometry(17, .5, 4), lam({ color: '#241046' })); deck.position.y = .25; deck.receiveShadow = true; g.add(deck);
     const back = new THREE.Mesh(new THREE.PlaneGeometry(40, 16), dark); back.position.set(0, 8, -2.4); g.add(back);
     // chrome gateway
-    const ch = toon({ color: '#b9c8f0', ao: false, spec: .9, shade: [.2, .2, .5] }), gold = toon({ color: '#ffc61a', ao: false, spec: .9, shade: [.5, .25, .15] });
+    const ch = toon({ color: '#b9c8f0', ao: false, spec: .5, shade: [.2, .2, .5], shine: [.6, .4, 1, .7] }), gold = toon({ color: '#ffc61a', ao: false, spec: .5, shade: [.5, .25, .15], shine: [.6, .4, 1, .7] });
     for (const s of [1, -1]) { for (let i = 0; i < 3; i++) { const p = new THREE.Mesh(new THREE.BoxGeometry(.5, 4.5 - i * .9, .5), i % 2 ? gold : ch); p.position.set(s * (2.3 + i * .85), (4.5 - i * .9) / 2 + .4, -.6 - i * .2); p.rotation.z = -s * .10; g.add(p); } }
     // big screen
     const [k, c] = cv(1024, 512); this.screen = { k, c, tex: tex(k) }; const sc = new THREE.Mesh(new THREE.PlaneGeometry(9.2, 4.6), new THREE.MeshBasicMaterial({ map: this.screen.tex, fog: false, color: '#c8c8c8' })); sc.position.set(0, 7.1, -1.2); g.add(sc); const fr = new THREE.Mesh(new THREE.BoxGeometry(9.7, 5.1, .3), ch); fr.position.set(0, 7.1, -1.42); g.add(fr);

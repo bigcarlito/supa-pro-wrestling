@@ -18,6 +18,7 @@ import { Commentary } from './tv/commentary.js';
 import { Tape } from './tv/replay.js';
 import { Audio } from './core/audio.js';
 import { Input } from './core/input.js';
+import { Mirror } from './world/surface.js';
 
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('spw-' + k)) ?? d; } catch { return d; } }, set(k, v) { try { v == null ? localStorage.removeItem('spw-' + k) : localStorage.setItem('spw-' + k, JSON.stringify(v)); } catch {} } };
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ease = (u) => u * u * (3 - 2 * u), frame = () => new Promise((r) => requestAnimationFrame(r)), pickOne = (a) => a[(Math.random() * a.length) | 0];
@@ -42,7 +43,7 @@ class App {
   // ---------------------------------------------------------------- picture
   applyOpts(quiet) { const o = this.opts; this.post.style = o.style; this.director.amount = o.shake; this.director.side = o.cam === 'side' && !this.demo; this.audio.setVol('music', o.music); this.audio.setVol('sfx', o.sfx); this.audio.setVol('voice', o.voice); if (o.quality !== 'auto') this.q = o.quality === 'low' ? .55 : 1; this.post.bloom = o.quality !== 'low'; this.detail({ low: 0, high: 1, ultra: 2 }[o.quality] ?? (this.slow || matchMedia('(pointer: coarse)').matches ? 0 : 1)); if (!quiet) store.set('opts', o); this.fit(); }
   /** How rich the lighting is: 0 is the quick version, 1 adds soft shadows, spotlights and contact shading, 2 does the same more finely. */
-  detail(n) { if (n === this.lod) return; this.lod = n; this.arena.detail(n); this.post.detail(n); }
+  detail(n) { if (n === this.lod) return; this.lod = n; this.arena.detail(n); this.post.detail(n); (this.mirror ||= new Mirror(this.r, this.scene)).detail(n); }
   fit(cssOnly) { const w = innerWidth, h = innerHeight; this.rem = Math.max(Math.min(w / 1280, h / 720), .46) * 10; document.documentElement.style.fontSize = this.rem + 'px'; if (cssOnly || !this.r) return; const d = Math.min(devicePixelRatio || 1, ['high', 'ultra'].includes(this.opts.quality) ? 2 : 1.5), cap = { high: 3.7e6, ultra: 8.3e6 }[this.opts.quality] || 2.3e6; let s = d * this.q; s = Math.min(s, Math.sqrt(cap / (w * h)) * this.q); const W = Math.max(2, Math.round(w * s)), H = Math.max(2, Math.round(h * s)); this.r.setPixelRatio(1); this.r.setSize(W, H, false); this.post.size(W, H); this.fx.pts.material.uniforms.h.value = H * 1.6; for (const c of [this.cam, this.studio.cam]) { c.aspect = w / h; c.updateProjectionMatrix(); } }
   /** A menu is open and owns the buttons. Passive screens are only pictures, so skipping still works over them. */
   get busy() { const c = this.screens.cur; return !!c && !c.passive; }
@@ -60,7 +61,7 @@ class App {
   /** With the side-on camera, the stick means what it looks like on screen. */
   steer(pads, m) { const D = this.director; if (!D.side) return pads; const [a, b] = m.f; return pads.map((p) => screenPad(p, D.ang, b.x - a.x, b.z - a.z)); }
   toggleCam() { this.opts.cam = this.opts.cam === 'side' ? 'tv' : 'side'; this.applyOpts(); this.audio.play('ui_move'); this.hud.callout(this.opts.cam === 'side' ? 'SIDE-ON CAMERA' : 'TV CAMERA', { small: true, life: 1.1 }); }
-  draw(dt) { const u = this.post.mf.uniforms; u.punch.value = this.post.punch; u.slow.value = this.replaying ? 1 : 0; const s = this.view === 'studio' ? this.studio : this; this.post.render(s.scene, s.cam, dt); }
+  draw(dt) { const u = this.post.mf.uniforms; u.punch.value = this.post.punch; u.slow.value = this.replaying ? 1 : 0; const s = this.view === 'studio' ? this.studio : this; if (s === this) { const m = this.match; const who = m ? [m.f[0].w.root, m.f[1].w.root, m.ref.w.root] : []; this.mirror?.update(who); this.mirror?.floor(this.cam, m?.f.some((f) => f.w.root.visible && f.w.root.position.y < -.6) ? 'floor' : 'mat', who); } this.post.render(s.scene, s.cam, dt); }
 
   // ---------------------------------------------------------------- running order
   /** Sequences are generators: yield seconds, a condition, or { hold } to refuse skipping. */

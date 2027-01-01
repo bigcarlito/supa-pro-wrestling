@@ -1,5 +1,6 @@
 // Arcade cel shading: banded light, hue-shifted shadows, sweat highlight, rim.
 import * as THREE from 'three';
+import { env, MIRROR } from '../world/surface.js';
 
 export const shared = { uRimBoost: { value: 1 } };
 
@@ -11,7 +12,8 @@ uniform vec3 uGlow; uniform float uGlowAmt; uniform float uFlash; uniform float 
 #ifdef TOON_PROJ
 uniform sampler2D uTex; uniform vec4 uBounds; uniform vec4 uFront; uniform vec4 uBack;
 #endif
-float bandStep(float e, float x){ float w = max(fwidth(x)*0.9, 0.012); return smoothstep(e-w, e+w, x); }
+uniform vec4 uShine; uniform float uSweat;
+${MIRROR}float bandStep(float e, float x){ float w = max(fwidth(x)*0.9, 0.012); return smoothstep(e-w, e+w, x); }
 `;
 
 const FRAG_COLOR = /* glsl */`
@@ -45,6 +47,14 @@ const FRAG_OUT = /* glsl */`
   col += uSpec * bandStep(0.55, sp) * a * vec3(1.0, 0.94, 0.84) * clamp(L, 0.0, 1.0);
   float rim = bandStep(0.62, (1.0 - ndv) * (0.6 + 0.4 * normal.y + 0.25 * abs(normal.x)));
   col += rim * uRim * uRimCol * (0.35 + base) * clamp(L * 1.4, 0.15, 1.0);
+  if (uShine.x + uShine.y > 0.0) { // polished things: part paint, part picture of the arena
+    vec3 rf = mirror(normal, vViewPosition, uShine.z); float q = pow(1.0 - ndv, 3.0);
+    col = mix(col, col * .42, uShine.w) + rf * mix(vec3(1.0), base * 1.7, uShine.w) * (uShine.x + uShine.y * q) * a;
+  }
+  if (uSweat > 0.0) { // skin only: warm colours that are neither grey nor neon
+    vec3 k = diffuseColor.rgb; float hi = max(k.r, max(k.g, k.b)), lo = min(k.r, min(k.g, k.b)), st = (hi - lo) / max(hi, .02), sk = step(k.g, k.r) * step(k.b, k.g * 1.02) * smoothstep(.15, .35, st) * (1.0 - smoothstep(.86, .96, st)) * smoothstep(.04, .14, hi);
+    if (sk > 0.0) { vec3 rf = mirror(normal, vViewPosition, 2.6); float q = pow(1.0 - ndv, 2.5); col += rf * rf * sk * uSweat * (.20 + .85 * q) * a * clamp(L, .15, 1.0); col *= 1.0 - .07 * uSweat * sk; }
+  }
   float gl = pow(1.0 - ndv, 1.6);
   col += uGlow * uGlowAmt * (gl * 1.5 + 0.06);
   col = mix(col, vec3(1.6), uFlash);
@@ -54,11 +64,11 @@ const FRAG_OUT = /* glsl */`
 `;
 
 export function toon(opts = {}) {
-  const { color = 0xffffff, proj = null, spec = 0, rim = 0.55, shade = [0.34, 0.24, 0.40], rimCol = [0.75, 0.88, 1.0], ao = true, rest = false, map = null, normalMap = null, side = THREE.FrontSide, emissive = 0, transparent = false } = opts;
+  const { color = 0xffffff, proj = null, spec = 0, rim = 0.55, shade = [0.34, 0.24, 0.40], rimCol = [0.75, 0.88, 1.0], ao = true, rest = false, map = null, normalMap = null, side = THREE.FrontSide, emissive = 0, transparent = false, shine = null } = opts;
   const m = new THREE.MeshLambertMaterial({ color, map, normalMap, side, emissive, transparent });
   const u = m.userData.u = {
     uShade: { value: new THREE.Vector3(...shade) }, uRimCol: { value: new THREE.Vector3(...rimCol) }, uRim: { value: rim }, uSpec: { value: spec },
-    uGlow: { value: new THREE.Color(1, 0.6, 0.1) }, uGlowAmt: { value: 0 }, uFlash: { value: 0 }, uTime: { value: 0 },
+    uGlow: { value: new THREE.Color(1, 0.6, 0.1) }, uGlowAmt: { value: 0 }, uFlash: { value: 0 }, uTime: { value: 0 }, uSweat: { value: 0 }, uShine: { value: new THREE.Vector4(...(shine || [0, 0, 0, 0])) },
   };
   if (proj) {
     u.uTex = { value: proj.tex }; u.uBounds = { value: new THREE.Vector4(...proj.bounds) };
@@ -66,7 +76,7 @@ export function toon(opts = {}) {
   }
   m.defines = { TOON: 1, ...(proj ? { TOON_PROJ: 1 } : {}), ...(ao ? { TOON_AO: 1 } : {}), ...(rest ? { TOON_REST: 1 } : {}) };
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, u);
+    Object.assign(s.uniforms, u, env);
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vRest; varying vec3 vRestN; varying float vAo;\n#ifdef TOON_AO\nattribute float ao;\n#endif\n#ifdef TOON_REST\nattribute vec3 rest;\n#endif')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n\n#ifdef TOON_REST\nvRest = rest;\n#else\nvRest = position;\n#endif\nvRestN = normal;\n#ifdef TOON_AO\nvAo = ao;\n#else\nvAo = 1.0;\n#endif');

@@ -99,6 +99,7 @@ export class Broadcast {
     if (this.keepOver && app.tape.t > this.keepOver.at) { const d = this.keepOver; this.keepOver = null; this.keep(d.by.idx, 2, d.from, app.tape.t, 'OVER THE TOP ROPE', d.by.opp.idx); }
     if (m.phase === 'live' && !this.demo && !this.nag && !m.count.on && m.count.away > 3.6) { this.nag = true; app.com.say('slowref', 5, { chance: .8 }); } app.arena.wide(m.f.some((f) => f.out)); this.light(app.arena, m);
     if (this.themeOf && this.themeOf.mom.supa <= 0 && !m.move && m.phase === 'live') this.theme(null);
+    for (const f of m.f) { const s = Math.min(1, .25 + m.clock / 150 + (100 - f.hp) / 130); for (const q of f.w.mats) q.userData.u.uSweat.value = s; }
     for (const f of m.f) if (f.mom.supa > 0 && f.w.root.visible && Math.random() < dt * 34) app.fx.aura(f.w.boneWorld('chest'), Math.random() < .5 ? f.def.color : '#ffd23e');
     if (m.phase === 'live') app.arena.hypeTarget = .22 + Math.max(...m.f.map((f) => (f.mom.supa > 0 ? .5 : f.mom.tier * .1))) + (1 - Math.min(m.f[0].hp, m.f[1].hp) / 100) * .25; void MOVE_NAMES;
   }

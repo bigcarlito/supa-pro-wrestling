@@ -17,7 +17,7 @@ float softShadow(sampler2D map, vec2 size, float radius, vec3 c, vec3 cx, vec3 c
   if (n < .5) return 1.0;
   float w = clamp((c.z - sum / n) * K, 1.3 / size.x, .030), s = 0.0;
   for (float i = 0.0; i < T; i++) { vec2 o = vogel(i, T, a) * w; s += step(c.z + dot(o, g) - .0008, unpackRGBAToDepth(texture2D(map, c.xy + o))); }
-  return s / T;
+  vec2 ed = min(c.xy, 1.0 - c.xy); return mix(1.0, s / T, smoothstep(0.0, .05, min(ed.x, ed.y))); // no hard line where the light's map ends
 }
 #endif
 `;

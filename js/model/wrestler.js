@@ -83,7 +83,7 @@ class Cape {
 }
 
 export function buildBelt() {
-  const g = new THREE.Group(), strap = toon({ color: '#1a1220', ao: false }), gold = toon({ color: '#ffc93a', ao: false, spec: .9, shade: [.45, .28, .18] }), red = toon({ color: '#d81e2c', ao: false, spec: .6 });
+  const g = new THREE.Group(), strap = toon({ color: '#1a1220', ao: false }), gold = toon({ color: '#ffc93a', ao: false, spec: .5, shade: [.45, .28, .18], shine: [.7, .5, 1, .7] }), red = toon({ color: '#d81e2c', ao: false, spec: .6 });
   const s = new THREE.Mesh(new THREE.CylinderGeometry(.176, .182, .085, 40, 1, true), strap); strap.side = THREE.DoubleSide; s.scale.z = .74; g.add(s);
   const plate = new THREE.Mesh(new THREE.CylinderGeometry(.092, .098, .022, 32), gold); plate.rotation.x = Math.PI / 2; plate.position.z = .142; g.add(plate);
   const inner = new THREE.Mesh(new THREE.CylinderGeometry(.062, .062, .028, 32), red); inner.rotation.x = Math.PI / 2; inner.position.z = .144; g.add(inner);
@@ -95,7 +95,7 @@ export function buildBelt() {
 
 /** The belt laid open, for holding overhead. */
 export function buildOpenBelt() {
-  const g = new THREE.Group(), strap = toon({ color: '#c2202e', ao: false, spec: .3, shade: [.4, .1, .2] }), gold = toon({ color: '#ffc93a', ao: false, spec: .9, shade: [.45, .28, .18] }), red = toon({ color: '#d81e2c', ao: false, spec: .6 });
+  const g = new THREE.Group(), strap = toon({ color: '#c2202e', ao: false, spec: .3, shade: [.4, .1, .2] }), gold = toon({ color: '#ffc93a', ao: false, spec: .5, shade: [.45, .28, .18], shine: [.7, .5, 1, .7] }), red = toon({ color: '#d81e2c', ao: false, spec: .6 });
   const add = (geo, m, x, y, z, rx = 0, rz = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx, 0, rz); g.add(o); o.add(new THREE.Mesh(geo, inkMaterial(0x0a0610, 1))); return o; }, disc = (r, h) => new THREE.CylinderGeometry(r, r * 1.05, h, 32);
   for (const s of [1, -1]) { add(new THREE.BoxGeometry(.20, .088, .012), strap, s * .10, -.004, 0, 0, -s * .10); add(new THREE.BoxGeometry(.20, .082, .012), strap, s * .285, -.046, -.004, 0, -s * .36); add(disc(.045, .016), gold, s * .185, -.018, .014, Math.PI / 2); add(disc(.036, .016), gold, s * .30, -.056, .010, Math.PI / 2); }
   add(disc(.105, .022), gold, 0, 0, .014, Math.PI / 2); add(disc(.074, .03), red, 0, 0, .016, Math.PI / 2);
