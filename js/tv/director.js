@@ -3,8 +3,10 @@ import * as THREE from 'three';
 import { profileTurn } from '../game/rules.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 export class Director {
-  constructor(cam) { this.cam = cam; this.pos = V(0, 3, 9); this.look = V(0, 1, 0); this.fov = 34; this.shot = { k: 'hard' }; this.t = 0; this.trauma = 0; this.n = 0; this.free = null; this.amount = 1; this.b = 0; this.bv = 0; this.punch = 0; this.side = false; this.o = 0; this.ang = 0; this.av = 0; }
+  constructor(cam) { this.cam = cam; this.pos = V(0, 3, 9); this.look = V(0, 1, 0); this.fov = 34; this.shot = { k: 'hard' }; this.t = 0; this.trauma = 0; this.n = 0; this.free = null; this.amount = 1; this.b = 0; this.bv = 0; this.punch = 0; this.q = 0; this.qt = 0; this.side = false; this.o = 0; this.ang = 0; this.av = 0; }
   shake(v) { this.trauma = Math.min(1, this.trauma + v * this.amount); }
+  /** A big body hitting the canvas: the whole picture heaves and rolls, harder the bigger the slam, and takes a moment to settle. `p` is the size of the slam, where an ordinary body slam is 1. */
+  quake(p) { const v = Math.max(0, Math.min(1.25, (p - .6) * 1.3)) * this.amount; if (v > this.q) { this.q = v; this.qt = 0; } }
   /** One hard bounce: the picture drops, kicks in towards the action and springs back. */
   jolt(v) { v *= this.amount; this.bv = Math.max(-3.2, this.bv - v * 2.2); this.punch = Math.max(this.punch, Math.min(1.3, v)); }
   set(shot, cut = true) { this.shot = shot; this.t = 0; this.snap = cut; }
@@ -50,6 +52,7 @@ export class Director {
     if (this.snap) { this.pos.copy(p); this.look.copy(l); this.fov = fov; this.snap = false; } else { const e = 1 - Math.exp(-dt * ease); this.pos.lerp(p, e); this.look.lerp(l, e); this.fov += (fov - this.fov) * e; }
     this.trauma = Math.max(0, this.trauma - dt * 1.8);
     for (let h = Math.min(dt, .05), i = 0; i < 2; i++) { this.bv += (-this.b * 520 - this.bv * 17) * h / 2; this.b += this.bv * h / 2; } this.punch *= Math.exp(-dt * 9); const zoom = this.fov * (1 - this.punch * .075); const q = this.trauma * this.trauma; this.n += dt * 42; const n = (i) => Math.sin(this.n * (1 + i * .31) + i * 9) * Math.sin(this.n * .57 + i * 3);
-    this.cam.position.set(this.pos.x + n(1) * q * .26, this.pos.y + n(2) * q * .32 + this.b, this.pos.z + n(3) * q * .10); this.cam.lookAt(this.look.x + n(4) * q * .13, this.look.y + n(5) * q * .16 + this.b * 1.5, this.look.z); this.cam.rotation.z += n(6) * q * .045; if (Math.abs(this.cam.fov - zoom) > .01) { this.cam.fov = zoom; this.cam.updateProjectionMatrix(); }
+    this.q *= Math.exp(-dt * 3); this.qt += dt; const Q = this.q, T = this.qt, hx = Math.sin(T * 47 + 1) * Q * .20, hy = -Math.cos(T * 39) * Q * .36;
+    this.cam.position.set(this.pos.x + n(1) * q * .26 + hx, this.pos.y + n(2) * q * .32 + this.b + hy, this.pos.z + n(3) * q * .10); this.cam.lookAt(this.look.x + n(4) * q * .13, this.look.y + n(5) * q * .16 + this.b * 1.5 + hy * 1.5, this.look.z); this.cam.rotation.z += n(6) * q * .045 + Math.sin(T * 33) * Q * .05; if (Math.abs(this.cam.fov - zoom) > .01) { this.cam.fov = zoom; this.cam.updateProjectionMatrix(); }
   }
 }

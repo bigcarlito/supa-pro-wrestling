@@ -8,7 +8,7 @@ export class Broadcast {
   rumble(i, a, ms) { if (!this.human[i] || this.app.input.device[i] !== 'gamepad') return; const g = [...(navigator.getGamepads?.() || [])].filter(Boolean)[this.app.input.two && i ? 1 : 0]; g?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: a, weakMagnitude: a * .6 }).catch?.(() => {}); }
   pan(x) { return Math.max(-.6, Math.min(.6, x / 4)); }
   /** Impact on the mat. */
-  slam(x, z, p, main = true, y = 0) { const { post, fx, arena, audio, director, tape } = this.app; if (!y) arena.impact(x, z, p * 1.35); fx.dust(x, z, p * 1.35, y); if (p > .6) fx.shock(x, z, p * 1.35, y); if (main && p > 1) post.punch = Math.max(post.punch, .7); director.shake(.42 + p * .42); director.jolt(p * (main ? 1 : .6)); if (!this.demo) audio.play('slam' + (p > 1.15 ? 3 : p > .8 ? 2 : 1), { v: Math.min(1.1, .5 + p * .45), pan: this.pan(x) }); tape.mark({ k: 'slam', x, y, z, p }); }
+  slam(x, z, p, main = true, y = 0) { const { post, fx, arena, audio, director, tape } = this.app; if (!y) arena.impact(x, z, p * 1.35); fx.dust(x, z, p * 1.35, y); if (p > .6) fx.shock(x, z, p * 1.35, y); if (main && p > 1) post.punch = Math.max(post.punch, .7); director.shake(.42 + p * .42); director.jolt(p * (main ? 1 : .6)); if (main) director.quake(p); if (!this.demo) audio.play('slam' + (p > 1.15 ? 3 : p > .8 ? 2 : 1), { v: Math.min(1.1, .5 + p * .45), pan: this.pan(x) }); tape.mark({ k: 'slam', x, y, z, p }); }
   on(t, e) {
     const { app, demo } = this, { fx, arena, audio, director, hud, com, tape, post, match: m } = app, sfx = (n, o) => demo || audio.play(n, o), say = (...a) => (demo ? 0 : com.say(...a));
     switch (t) {
