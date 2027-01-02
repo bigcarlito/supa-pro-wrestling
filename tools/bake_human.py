@@ -151,6 +151,15 @@ HIGH = [6.2, 6.8, 7.4, 7.9, 8.4, 9.0, 9.6, 10.2, 10.9]; WIDER = [(1, [0, .03, .1
 limbs = W[:, [b(q + s) for q in ('arm', 'fore', 'hand') for s in 'LR']].sum(1); body = sm(.35, .05, limbs)
 for i, add, deep in WIDER:
     v = C[i]; Y = v[:NB, 1]; half_ = np.interp(Y, HIGH, [np.abs(v[:NB][(np.abs(Y - h) < .15) & (limbs < .3), 0]).max() for h in HIGH]); k = np.interp(Y, HIGH, add) * body; v[:NB, 0] += np.sign(v[:NB, 0]) * k * np.clip(np.abs(v[:NB, 0]) / half_, 0, 1) ** 1.4; v[:NB, 2] += (v[:NB, 2] - .2) * deep * k / max(add)
+# where the legs join: in the fighting stance the legs spread, which left a notch at the hip and an open gap between the thighs. The hip is filled out to meet the thigh, the thighs are filled out towards each other, and the skin over the hip is shared more widely.
+JOIN = [(0, .10, .06), (1, .34, .20), (2, .30, .30), (3, .44, .32)]  # which body, how much at the hip, how much inside the thigh
+side_ = (np.exp(-((y - 8.9) / .55) ** 2) * sm(.8, 1.3, np.abs(x)) * body)[:, None]; W = W * (1 - side_) + diffuse(W, 60) * side_; W /= W.sum(1, keepdims=True)
+for i, out_, in_ in JOIN:
+    v = C[i]; J = JC[i]; Y = v[:NB, 1].copy(); push = np.zeros((NB, 3)); wide = np.interp(Y, HIGH, [np.abs(v[:NB][(np.abs(Y - h) < .15) & (limbs < .3), 0]).max() for h in HIGH]); push[:, 0] += np.sign(v[:NB, 0]) * out_ * np.exp(-((Y - 8.1) / np.where(Y > 8.1, .8, .65)) ** 2) * sm(.35, 1, np.abs(v[:NB, 0]) / wide) * body
+    for s, sd, sx in (('L', 'Left', 1), ('R', 'Right', -1)):
+        a, e = J[sd + 'UpLeg'], J[sd + 'Leg']; d = unit(e - a); q = v[:NB] - a; t = q @ d / np.linalg.norm(e - a); r = q - np.outer(q @ d, d); n = r / np.maximum(np.linalg.norm(r, axis=1), 1e-6)[:, None]; push[:, 0] -= sx * in_ * np.clip(-n[:, 0] * sx, 0, 1) ** 1.3 * sm(.02, .28, t) * sm(.85, .4, t) * sm(.45, .85, W[:, b('thigh' + s)])
+    v[:NB] += diffuse(push, 6)
+top = np.argsort(-W, 1)[:, :4]; tw = np.take_along_axis(W, top, 1); tw /= tw.sum(1, keepdims=True)
 bulge(C[1], JC[1], 1); bulge(C[3], JC[3], .7)
 for v, J, k in zip(C, JC, ((.13, .05, 0), (.24, .18, .27), (.18, .10, .13), (.23, .15, .24))): elbow(v, J, *k)
 
