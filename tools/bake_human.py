@@ -107,6 +107,7 @@ for s, sd, sx in (('L', 'Left', 1), ('R', 'Right', -1)):
     th = (x * sx > 0) & (y < 7.5 + .72 * np.abs(x)) & ~arm; W[th] = 0; W[th, b('thigh' + s)] = 1
     si = th & (y < J0[sd + 'Leg'][1]); W[si] = 0; W[si, b('shin' + s)] = 1; ft = si & (y < .95); W[ft] = 0; W[ft, b('foot' + s)] = 1
 hard = W.copy(); soft = diffuse(W, 22); few = diffuse(W, 7); far = diffuse(W, 24); nn = (sm(12.7, 13.1, y) * sm(1.2, .9, np.abs(x)))[:, None]; few = few * (1 - nn) + far * nn; torso = sm(7.0, 8.0, y) * sm(13.2, 12.9, y) * (x ** 2 < 4.4); W = soft * torso[:, None] + few * (1 - torso[:, None])
+top_ = (sm(1.05, .45, np.sqrt((np.abs(x) - 1.75) ** 2 + (y - 12.95) ** 2 + (z + .05) ** 2 * .4)) * sm(12.2, 12.6, y))[:, None]; W = W * (1 - top_) + diffuse(W, 40) * top_  # the top of the shoulder is shared widely, so it stays round as the arm drops
 keep = sm(13.95, 14.35, y + .5 * (z + .1))[:, None]; W = W * (1 - keep); W[:, b('head')] += keep[:, 0]
 top = np.argsort(-W, 1)[:, :4]; tw = np.take_along_axis(W, top, 1); tw /= tw.sum(1, keepdims=True)
 near_j = {}
@@ -120,13 +121,16 @@ for k, p in J0.items():
 def joints(v): return {k: J0[k] + np.array([0 if k in ('Hips', 'Neck', 'Head') else 1, 0 if k == 'Hips' else 1, 1]) * (v[i] - S[i]).mean(0) for k, i in near_j.items()}
 
 # ---- a strong arm in profile: the shoulder is a round cap, it pinches in where that ends, and biceps and triceps swell out again below
-JC = [joints(v) for v in C]; AT = [-.25, -.05, .15, .30, .46, .54, .65, .74, .83, .93, 1.05]  # along the upper arm; then how much wider it gets on its outer, front and back side
-SWELL = {'out': [-.10, -.03, .18, .46, -.28, -.28, .26, .50, .42, .12, 0], 'front': [0, .03, .10, .10, -.24, .02, .46, .52, .28, .06, 0], 'back': [0, .04, .14, .12, -.24, .04, .42, .52, .32, .06, 0]}
+JC = [joints(v) for v in C]; AT = [.16, .24, .30, .36, .45, .55, .68, .78, .88, 1.0, 1.1]  # along the upper arm; then how much wider it gets on its outer, front and back side
+SWELL = {'out': [0, -.16, -.40, -.60, -.52, .02, .58, .68, .44, .05, 0], 'front': [0, -.06, -.20, -.34, -.24, .10, .44, .46, .22, .04, 0], 'back': [0, -.10, -.32, -.50, -.36, .14, .44, .46, .24, .04, 0]}
+CAP, BALL = np.array([.15, .09, -.04]), np.array([.94, .93, .96])  # the shoulder: a ball this far from the joint, and its size. A ball stays round whichever way the arm turns.
+def cap(v, a, e, sx, amount):
+    c = a + CAP * [sx, 1, 1]; p = v[:NB] - c; g = p / np.maximum(np.linalg.norm(p / BALL, axis=1), 1e-6)[:, None]; t = (v[:NB] - a) @ unit(e - a); X = v[:NB, 0] * sx - c[0] * sx
+    k = sm(-.66, .12, X) * sm(.72, .34, t) * (v[:NB, 1] > a[1] - 1.1) * sm(1.5, 1.2, np.linalg.norm(p, axis=1)); v[:NB] += (g - p) * (k * amount)[:, None]
 def bulge(v, J, amount):
     for s, sd, sx in (('L', 'Left', 1), ('R', 'Right', -1)):
-        a, e = J[sd + 'Arm'], J[sd + 'ForeArm']; L = np.linalg.norm(e - a); d = (e - a) / L; o = np.array([sx * .707, .707, 0]); o = unit(o - d * (o @ d)); f = np.cross(d, o); f *= np.sign(f[2]); q = v[:NB] - a; t = q @ d / L; r = q - np.outer(t * L, d); n = r / np.maximum(np.linalg.norm(r, axis=1), 1e-6)[:, None]
+        a, e = J[sd + 'Arm'], J[sd + 'ForeArm']; cap(v, a, e, sx, amount); L = np.linalg.norm(e - a); d = (e - a) / L; o = np.array([sx * .707, .707, 0]); o = unit(o - d * (o @ d)); f = np.cross(d, o); f *= np.sign(f[2]); q = v[:NB] - a; t = q @ d / L; r = q - np.outer(t * L, d); n = r / np.maximum(np.linalg.norm(r, axis=1), 1e-6)[:, None]
         g = lambda k: np.interp(t, np.linspace(-.3, 1.2, 151), np.convolve(np.pad(np.interp(np.linspace(-.3, 1.2, 151), AT, SWELL[k]), 5, mode='edge'), np.hanning(13)[1:-1] / np.hanning(13).sum(), 'valid'))
-        dip = np.exp(-((v[:NB, 0] * sx - (a[0] * sx - .15)) ** 2 + (v[:NB, 1] - a[1] - .95) ** 2 + (v[:NB, 2] - a[2]) ** 2 * .3) / .16); v[:NB, 1] -= .16 * amount * dip  # and a dip between it and the neck
         co, cf = n @ o, n @ f; w = np.stack([np.clip(co, 0, 1) ** 2, np.clip(cf, 0, 1) ** 2, np.clip(-cf, 0, 1) ** 2, np.clip(-co, 0, 1) ** 2]); k = w[0] * g('out') + w[1] * g('front') + w[2] * g('back') + w[3] * .4 * g('front') * sm(.45, .6, t); hold = sm(.05, .5, W[:, b('arm' + s)] + W[:, b('fore' + s)] + .8 * W[:, b('clav' + s)] * np.clip(co, 0, 1)); v[:NB] += r * (k * hold * amount)[:, None]; near = (hold * sm(-.25, -.05, t) * sm(1.15, .95, t))[:, None]
         for _ in range(3): v[:NB] += (diffuse(v[:NB].copy(), 1, .5) - v[:NB]) * near
 bulge(C[1], JC[1], 1); bulge(C[3], JC[3], .7)
