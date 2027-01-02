@@ -5,6 +5,7 @@ import { overTop, TOSS, LOCKUP, PIN } from '../anim/clips.js';
 import { posePair } from '../anim/pair.js';
 import { blockHit, pickStrike, pickBack, comboEnder, pressLevel, HOLD_MAX, GRIP, pickRunStrike, STRING, aimWhip, marker, scorePress, resolveLockup, settled, HURT, CAUGHT, zoneHalf, damage, kickoutHalf, fatigue, COUNT_TIME, clamp, DMG, TRADE, DAZE_HOLD, DAZE_FADE, DAZE_ANSWER, dazeFrom, stunFor, reaction, SWEEPS, READY, deliberate, FLOOR, STRIP, keepOut, sideOf, RingCount, HARD, overSide } from './rules.js';
 import { Brain } from './ai.js';
+import { showOffs, WAITING } from '../anim/motion.js';
 import { Referee } from './referee.js';
 import { Gear } from './gear.js';
 
@@ -13,6 +14,8 @@ export const moveName = (def, id) => (id === def.moves.finisher ? def.moves.fini
 const HIT_T = { jabL: .14, jabR: .16, haymaker: .30, doubleaxe: .33, throatthrust: .27, superkick: .25, spinkick: .30, sweep: .26, gutkick: .22, hookR: .16, uppercut: .24, kickR: .17, kickL: .17, roundhouse: .27, stomp: .24, elbowdrop: .62, legdrop: .62, splash: .62, clothesline: .24, shoulderblock: .20, bigboot: .24, dropkick: .26 };
 const GROUND = { elbowdrop: [.58, .10], legdrop: [.98, 0], splash: [.72, 0], stomp: [.55, 0] };
 const TEMPO = 1.2, QUICK = 1.6, STRONG = 1.35, BUFFER = .3, GRAV = 12; // how fast throws and strikes play, how long an early press is remembered, how hard launched bodies fall
+/** Celebrating: seconds before the crowd pays, when it has paid in full, the rate after that, the most it pays (both as shares of full), how long they are committed, and how long someone stands idle before doing it unasked. */
+const SHOW = { start: .62, full: 1.25, after: .28, most: 2.4, stuck: .9, wait: 5 };
 const READS = new Set(['carry', 'idle', 'run', 'guard', 'dodge', 'strike', 'runstrike']);
 const SPEED = { bodyslam: 1.12, suplex: 1.08, piledriver: 1.12, germansuplex: 1.08, gorillapress: 1.05, airplane: 1.08 };
 
@@ -76,7 +79,7 @@ export class Match {
     if (p.grapple) f.lastGrapple = this.time; if (p.strike) { f.hb = p.strike; f.ht = 0; f.holding = true; } if (f.holding) { if (p.held & f.hb) f.ht += this.real; else f.holding = false; } // how long the last strike press lasted
     if (p.strike || p.grapple || p.run || p.special) f.buf = { strike: p.strike, grapple: p.grapple, run: p.run, special: p.special, t: this.time }; else if (f.buf && READS.has(f.st)) { if (this.time - f.buf.t < BUFFER) for (const k of ['strike', 'grapple', 'run', 'special']) p[k] ||= f.buf[k]; else f.buf = null; }
     switch (f.st) {
-      case 'idle': return this.control(f, dt);
+      case 'idle': this.killTime(f, dt); return this.control(f, dt);
       case 'run': return this.running(f, dt);
       case 'whip': return this.whipped(f, dt);
       case 'charge': return this.charging(f, dt);
@@ -91,7 +94,8 @@ export class Match {
       case 'fall': f.integrate(dt); f.vx *= 1 - dt * 4; f.vz *= 1 - dt * 4; f.clampRing(); if (f.ct >= c.dur) { f.bake(c.keys[c.keys.length - 1].c, f); this.toDown(f, f.o.clip === 'fallBack' ? 'supine' : 'prone'); } else if (!f.o.thud && f.ct > c.dur * .52) { f.o.thud = 1; const q = f.w.boneWorld('hips'); this.emit('thud', { f, y: f.base, x: q.x, z: q.z, p: .7 }); this.splat(f); } return;
       case 'down': f.o.dur -= p.any ? .07 : 0; if (f.t > f.o.dur && this.phase !== 'over' && !(o.st === 'dive')) this.getUp(f); return;
       case 'getup': if (f.ct >= c.dur) { f.bake(c.keys[c.keys.length - 1].c, f); f.clip = null; this.idle(f, .12); if (f.out) f.clampRing(); f.safe = this.time + .35; } return;
-      case 'taunt': if (!f.o.paid && f.t > .62) { f.o.paid = 1; const lit = f.mom.add(9 + f.stats.hype * 1.5); this.emit('taunt', { f }); this.arena.roar(.75); if (lit) this.emit('supa', { f }); } if (f.ct >= c.dur) this.idle(f, .15); return;
+      case 'win': if (f.again) { this.faceCamera(f, dt * 1.2); if (f.ct >= c.dur) f.play(f.again, { fade: .3 }); } return;
+      case 'taunt': return this.showingOff(f, dt);
       case 'climb': if (f.ct >= c.dur) { f.x = f.o.cx * 2.96; f.z = f.o.cz * 2.96; f.yaw = wrap(f.yaw + Math.PI); f.y = 1.23; f.setState('perch'); f.play('perch', { fade: .12 }); this.emit('perch', { f }); this.arena.roar(.8); } else { const u = clamp(f.t / .3); f.x += (f.o.cx * 2.60 - f.x) * u * .3; f.z += (f.o.cz * 2.60 - f.z) * u * .3; f.yaw = turn(f.yaw, f.o.a, dt * 12); f.y = (1.23 - 1.23 * f.scale) * clamp(f.ct / c.dur); } return;
       case 'perch': f.yaw = turn(f.yaw, f.angTo(o), dt * 5); if ((p.strike || p.special || p.grapple) && f.t > .15 || f.t > 3.2) this.dive(f); return;
       case 'dive': return this.diving(f, dt);
@@ -312,12 +316,28 @@ export class Match {
 
   // ---------------------------------------------------------------- pin, taunt, top rope
   corner(f) { if (f.out) return null; const cx = Math.sign(f.x) || 1, cz = Math.sign(f.z) || 1; return Math.hypot(f.x - cx * 2.5, f.z - cz * 2.5) < 1.15 ? { cx, cz } : null; }
+  /** A celebration. The crowd pays for it bit by bit, and keeps paying while it goes on. Any button or a fresh push of the stick ends it. */
+  showingOff(f, dt) {
+    const p = f.pad, c = f.clip, O = f.o, full = 9 + f.stats.hype * 1.5; if (!Math.hypot(p.x, p.z)) O.free = true;
+    if (f.t > SHOW.start) { const n = Math.min(full * SHOW.most, O.pay + dt * full * (O.pay < full ? 1 / (SHOW.full - SHOW.start) : SHOW.after)), lit = f.mom.add(n - O.pay); O.pay = n; if (!O.said) { O.said = 1; this.emit('taunt', { f }); this.arena.roar(.75); } if (lit) this.emit('supa', { f }); }
+    this.faceCamera(f, dt * 8); if (c.travel) this.carryOn(f);
+    const o = f.opp, over = f.ct >= c.dur, bored = this.brains[f.idx] ? (f.t > 3.4 || (!DOWNED.has(o.st) && f.dist(o) < 2)) : p.any || p.guard || (O.free && Math.hypot(p.x, p.z) > .3);
+    if (over || (bored && f.t > SHOW.stuck && (!c.air || c.air(f.ct) < .08))) { this.idle(f, .18); if (!over) this.control(f, dt); }
+  }
+  faceCamera(f, max) { const e = this.eye; if (e) f.yaw = turn(f.yaw, Math.atan2(e.x - f.x, e.z - f.z), max); }
+  /** Motions that cover ground take the wrestler with them, as far as the ropes. */
+  carryOn(f) { const g = f.w.shape.dim, k = (g.thigh + g.shin) * f.scale, r = f.clip.reach(f.ct), a = f.reachAt, x = (r[0] - a[0]) * k, z = (r[1] - a[1]) * k, s = Math.sin(f.yaw), q = Math.cos(f.yaw); f.reachAt = r; f.x += x * q + z * s; f.z += z * q - x * s; f.clampRing(); }
+  /** Left alone with nothing pressed for a while, they play to the crowd. Anything at all stops it. */
+  killTime(f, dt) {
+    const p = f.pad, o = f.opp, busy = p.any || p.guard || p.run || p.strike || p.grapple || p.special || Math.hypot(p.x, p.z) > .1 || f.dist(o) < 1.5 || ['charge', 'strike', 'runstrike', 'run', 'grab'].includes(o.st) || this.phase !== 'live' || f.hp < 20; f.still = busy ? 0 : (f.still || 0) + dt;
+    if (f.clip && (busy || f.ct >= f.clip.dur)) { f.clip = null; f.rig.fade(.2); f.still = 0; } else if (!f.clip && f.still > SHOW.wait) { const list = WAITING.filter((n) => SOLO[n]); if (!list.length) return; f.waitN = ((f.waitN ?? f.idx * 2 - 1) + 1) % list.length; f.play(list[f.waitN], { fade: .3 }); }
+  }
   special(f) {
     const o = f.opp, d = f.dist(o), c = this.corner(f); if (f.out) { if (this.nearRing(f)) return this.rollIn(f); if (o.st === 'down' && d < 1.65) return this.emit('noPin', { f }); } if (o.st === 'down' && d < 1.65) return this.startPin(f, o);
     if (!c && this.canFlip(f)) { if (this.grab(f, GRIP.throw)) { this.reach(f); f.o.flip = true; f.lastGrapple = this.time; } return; }
     const n = !c && this.atRopes(f); if (n) return this.climbOut(f, n);
     if (c) { f.setState('climb', { ...c, a: Math.atan2(c.cx, c.cz) }); f.play('climb', { fade: .12, speed: 1.15 + f.stats.speed * .04 + .3 }); f.vx = f.vz = 0; this.emit('climb', { f }); return; }
-    const t = { gideon: 'tauntPreen', graves: 'tauntThroat', voltage: 'tauntRoar', kodiak: 'tauntRoar', cometa: 'tauntRoar', arashi: 'tauntThroat', jax: 'tauntRoar', dash: 'tauntPreen' }[f.def.id] || 'tauntFlex'; f.setState('taunt'); f.play(t, { speed: 1.3 }); f.vx = f.vz = 0;
+    const list = showOffs(f.def.id), t = list[f.showN = ((f.showN ?? -1) + 1) % list.length]; f.setState('taunt', { pay: 0 }); f.reachAt = [0, 0]; f.play(t, { speed: SOLO[t].speed || 1.3 }); f.vx = f.vz = 0;
   }
   dive(f) {
     const o = f.opp, id = f.def.moves.dive; let tx, tz; if (DOWNED.has(o.st)) ({ x: tx, z: tz } = o.chest); else { tx = o.x; tz = o.z; } const d = Math.hypot(tx - f.x, tz - f.z), max = 3.9; if (d > max) { tx = f.x + (tx - f.x) / d * max; tz = f.z + (tz - f.z) / d * max; }
@@ -396,6 +416,8 @@ export class Match {
     const [a, b] = ev.out; this.phase = 'over'; this.how = a && b ? 'draw' : 'count'; this.winner = a && b ? null : this.f[a ? 1 : 0]; this.emit('countOut', { w: this.winner, loser: this.winner?.opp, n: ev.n }); this.slowmo(.8, .5); this.ref.call('wave');
   }
   finish(w, P) { this.phase = 'over'; this.how = 'pin'; this.winner = w; this.emit('three', { w, P }); this.slowmo(.8, .4); }
+  /** Once the replay is over the winner dances. */
+  dance() { const w = this.winner, n = w && showOffs(w.def.id).find((k) => SOLO[k].q && !SOLO[k].travel); if (!n) return; w.play(n, { fade: .01 }); w.again = n; this.ref.call('watch', w); }
   /** Separate the pinned pair after the bell so the winner can celebrate. */
   celebrate(belt) { if (this.pin) { const { a, v, anchor } = this.pin; this.pin = null; a.bake(PIN.off.keys[PIN.off.keys.length - 1].c, anchor); v.bake([0, 0, 0, 0, 270], anchor); v.downType = 'supine'; v.setState('ko'); v.play('supine', { fade: .01 }); a.clampRing(2.2); } const w = this.winner; if (w.out) { w.out = false; w.x = w.z = 0; } const d = Math.hypot(w.x, w.z); if (d > 1.4) { w.x *= 1.4 / d; w.z *= 1.4 / d; } w.yaw = 0; w.y = 0; w.setState('win'); w.play(belt ? 'beltUp' : 'victoryLoop', { fade: .01 }); this.ref.call('raise', w); }
   separate() { const [a, b] = this.f; const ok = (f) => ['idle', 'run', 'strike', 'grab', 'hit', 'groggy', 'taunt', 'guard', 'charge', 'lift', 'carry'].includes(f.st) && !(f.o.ground); if (!ok(a) || !ok(b)) return; const d = a.dist(b), min = .66 * (a.scale + b.scale) / 2 + (a.def.look.belly || 0) + (b.def.look.belly || 0); if (d < min && d > .001) { const e = (min - d) / 2, nx = (b.x - a.x) / d, nz = (b.z - a.z) / d; a.x -= nx * e; a.z -= nz * e; b.x += nx * e; b.z += nz * e; a.clampRing(2.66); b.clampRing(2.66); } }

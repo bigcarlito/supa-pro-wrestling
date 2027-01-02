@@ -5,12 +5,13 @@ import { GEAR } from './gear.js';
 import { HAIR, BEARDS } from './hair.js';
 import { Rig } from '../anim/pose.js';
 import { SOLO } from '../anim/clips.js';
+import { loadMotions } from '../anim/motion.js';
 
 const $ = (s) => document.querySelector(s), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const BUILDS = { Skinny: [.35, 0, .04], Athlete: [.5, .48, .08], Bodybuilder: [.55, 1, 0], 'Big belly': [.4, .1, 1], Giant: [1, .85, .55] };
 const FACES = { tough: 'Tough', pain: 'Pain', shock: 'Shock', glee: 'Glee', rage: 'Rage', out: 'Knocked out' };
 // clip, then the faces to pull and when
-const MOVES = { Flex: ['tauntFlex', [0, 'glee']], Roar: ['tauntRoar', [0, 'rage']], Punch: ['haymaker', [0, 'effort'], [.28, 'rage']], Superkick: ['superkick', [0, 'effort'], [.25, 'rage']], 'Take a hit': ['hitHead', [0, 'pain']], 'Gut shot': ['hitGut', [0, 'shock'], [.22, 'pain']], Dizzy: ['groggy', [0, 'out']], Celebrate: ['victory', [0, 'glee']], 'Belly bounce': ['idle', [0, 'glee']] };
+const MOVES = { Flex: ['tauntFlex', [0, 'glee']], Roar: ['tauntRoar', [0, 'rage']], Punch: ['haymaker', [0, 'effort'], [.28, 'rage']], Superkick: ['superkick', [0, 'effort'], [.25, 'rage']], 'Take a hit': ['hitHead', [0, 'pain']], 'Gut shot': ['hitGut', [0, 'shock'], [.22, 'pain']], Dizzy: ['groggy', [0, 'out']], Celebrate: ['victory', [0, 'glee']], 'Belly bounce': ['idle', [0, 'glee']], Dance: ['m_groove', [0, 'glee']], Backflip: ['m_backflip', [0, 'effort'], [1.4, 'glee']], 'Spin jump': ['m_spinjump', [0, 'effort'], [1.8, 'glee']], Cheer: ['m_cheer3', [0, 'glee']], 'Phone call': ['m_call', [0, 'glee']] };
 const HEADS = { Rugged: { euro: .6, square: .5 }, Sharp: { euro: 1 }, Bold: { afro: 1, square: .3 }, Smooth: { asia: 1 }, Round: { round: 1, afro: .2 }, Bruiser: { euro: .7, nose: 1, square: .9 } };
 const COLORS = { skin: ['Skin', ['#e8b894', '#d69a74', '#b87850', '#865236', '#5c3623']], hairColor: ['Hair', ['#d8b04a', '#6a4024', '#1c1418', '#b8401c', '#b4b0ac']], eyes: ['Eyes', ['#3f7fb0', '#4c8a5a', '#6a4426', '#33231c', '#8a9298']], trunks: ['Trunks', ['#c81d2a', '#1c56d8', '#17131a', '#6a22b8', '#1f9a58']] };
 
@@ -34,7 +35,7 @@ function show() {
 let todo = {}; // slider moves pile up here and are applied once a frame
 function change(o) { Object.assign(spec, o); Object.assign(todo, o); dirty = true; show(); store.set({ spec, face }); }
 function pull(f) { face = f; ch.express(f); show(); store.set({ spec, face }); }
-function play(name) { const [c, ...faces] = MOVES[name]; clip = c; t = 0; plan = faces.slice(); rig.fade(.12); hop = name === 'Belly bounce' ? .0001 : 0; if (hop && !close) yaw = .75; }
+function play(name) { const [c, ...faces] = MOVES[name]; if (!SOLO[c]) return; clip = c; t = 0; plan = faces.slice(); rig.fade(.12); hop = name === 'Belly bounce' ? .0001 : 0; if (hop && !close) yaw = .75; }
 
 function chips(box, map, go) { const el = $(box); for (const k in map) { const b = document.createElement('button'); b.type = 'button'; b.textContent = map[k].label || (Array.isArray(map[k]) ? k : map[k]); b.dataset.k = k; b.addEventListener('click', () => go(k)); el.append(b); } }
 chips('#builds', BUILDS, (k) => { const [height, muscle, fat] = BUILDS[k]; change({ height, muscle, fat }); });
@@ -60,6 +61,6 @@ function step(dt) {
   zoom += (close - zoom) * (1 - Math.exp(-dt * 7)); ch.boneWorld('head', H); const wide = Math.max(1, .92 / cam.aspect), k = ch.scale, d = (4.6 * (1 - zoom) + 1.45 * k * zoom) * wide; look.set(H.x * zoom, .93 * (1 - zoom) + (H.y + .105 * k) * zoom, H.z * zoom); cam.position.set(look.x, look.y + .18 * (1 - zoom) + .02, look.z + d); cam.lookAt(look);
 }
 async function start(was) {
-  const s = was || store.get(); spec = clean(s?.spec || START); if (FACES[s?.face]) face = s.face; show(); await loadCharacters(); await new Promise((q) => setTimeout(q, 30)); ch = new Character(spec); spec = clean(spec); rig = new Rig(ch); scene.add(ch.root); ch.express(face, true); size(); new ResizeObserver(size).observe($('#stage')); $('#wait').remove(); window.builder = { ch, rig, step, render: () => r.render(scene, cam), play, change, pull }; requestAnimationFrame(frame); window.ready = true;
+  const s = was || store.get(); spec = clean(s?.spec || START); if (FACES[s?.face]) face = s.face; show(); await Promise.all([loadCharacters(), loadMotions()]); await new Promise((q) => setTimeout(q, 30)); ch = new Character(spec); spec = clean(spec); rig = new Rig(ch); scene.add(ch.root); ch.express(face, true); size(); new ResizeObserver(size).observe($('#stage')); $('#wait').remove(); window.builder = { ch, rig, step, render: () => r.render(scene, cam), play, change, pull }; requestAnimationFrame(frame); window.ready = true;
 }
 const hot = window.claude?.hot; hot?.snapshot?.(() => ({ spec, face })); start(hot?.data).catch((e) => { console.error(e); $('#wait').textContent = 'The body did not load. Reload the page to try again.'; });

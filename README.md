@@ -116,6 +116,17 @@ Then add `model: 'name'` to that wrestler in `js/data/roster.js`. The game fits 
 
 **The surfaces.** `js/world/surface.js` draws the bump maps (riveted steel, twisted rope, canvas, padding, cloth, wood, floor tiles) in code, so there are no image files to edit. `shiny()` gives a plain material reflections, and the `shine` option does the same for `toon()`. Both use a live picture of the arena taken from the middle of the ring. The mat and the floor also mirror the wrestlers. Fastest keeps the bumps and skips the reflections.
 
+## Recorded motions
+
+`tools/import_motion.py` turns the animations in a GLB from Meshy (Skeleton template: Mixamo) into `models/motions.json`, which any wrestler can play whatever their size:
+
+```bash
+python3 tools/import_motion.py new.glb                                      # list what is inside
+python3 tools/import_motion.py new.glb models/motions.json Backflip=backflip   # add one, or several
+```
+
+In `js/anim/motion.js`, `CUTS` says how each one plays (trim, speed, face, whether it covers ground), `SHOW_OFF` what each wrestler does on the taunt button, and `WAITING` what they do when left alone. They join the hand-keyed clips as `m_<name>`. How a celebration pays momentum is `SHOW` in `js/game/match.js`.
+
 ## Character builder
 
 Open `builder.html`. One MakeHuman person (`models/human.json`) blends between skinny, muscular and heavy, past MakeHuman's own limits, and everything else is settings:

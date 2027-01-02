@@ -40,7 +40,7 @@ export class Clip {
       }
     }
   }
-  sample(t, out) {
+  sample(t, out) { out.motion = null;
     const { T, keys } = this, n = T.length; if (this.loop) t = ((t % this.dur) + this.dur) % this.dur;
     if (t <= T[0]) { out.set(keys[0].c); return 0; } if (t >= T[n - 1]) { out.set(keys[n - 1].c); return n - 1; }
     let i = 0; while (t >= T[i + 1]) i++;
@@ -95,7 +95,7 @@ export class Rig {
     const { w, b, ch: c } = this, s = w.scale; this.time += dt;
     for (let i = 0; i < 3; i++) { this.flinchV[i] += (-this.flinch[i] * 190 - this.flinchV[i] * 15) * dt; this.flinch[i] += this.flinchV[i] * dt; }
     const F = this.flinch, t = this.time, fl = this.flail, n = (k, a) => fl ? Math.sin(t * (11 + k * 1.7) + k * 2.1) * a * fl : 0, br = Math.sin(t * 2.2) * 1.2 * (1 - fl);
-    const hips = b[0];
+    const hips = b[0]; if (c.motion) return this.recorded(dt, br);
     hips.position.set(c[0] * this.kx, hipHeight(c[1], w.shape.dim) * this.ky, c[2] * this.kx); eul(hips.quaternion, c[3], c[4], c[5]);
     eul(b[B.spine].quaternion, c[6] + F[0] * .4 + br * .4, c[7] + F[1] * .4, c[8] + F[2] * .4 + n(5, 6));
     eul(b[B.chest].quaternion, c[9] + F[0] * .6 - br, c[10] + F[1] * .6, c[11] + F[2] * .6);
@@ -118,7 +118,20 @@ export class Rig {
       twoBone(b, th, sh, this.w.shape.dim.thigh * s, this.w.shape.dim.shin * s, target, pole, wgt, 1);
       b[sh].getWorldQuaternion(q2); q1.copy(q2).invert().multiply(footQ); b[ft].quaternion.slerp(q1, wgt); b[ft].updateMatrixWorld(true);
     }
-    // crossfade
+    this.cross(dt);
+  }
+  /** A recorded motion, with breath, flinches and the head's own look on top, standing at the right height for these legs. */
+  recorded(dt, br) {
+    const { w, b, ch: c, flinch: F } = this, dim = w.shape.dim, leg = dim.thigh + dim.shin, s = w.scale, high = c.motion.pose(c.mt, b, leg);
+    b[B.spine].quaternion.multiply(eul(q1, F[0] * .4 + br * .4, F[1] * .4, F[2] * .4)); b[B.chest].quaternion.multiply(eul(q1, F[0] * .6 - br, F[1] * .6, F[2] * .6)); b[B.head].quaternion.multiply(eul(q1, F[0] * 1.1, F[1] * 1.5, F[2] * 1.4));
+    b[0].position.y = dim.hipY; w.root.updateMatrixWorld(true); let low = 9;
+    const y0 = w.root.matrixWorld.elements[13];
+    for (const i of [B.footL, B.footR]) { const e = b[i].matrixWorld.elements; for (const z of [-.05, .15]) low = Math.min(low, e[13] + (-dim.ankle * e[5] + z * e[9]) - y0); }
+    b[0].position.y += high * leg - low / s; w.root.updateMatrixWorld(true); this.cross(dt);
+  }
+  /** Blend from the pose that was on screen when this clip began. */
+  cross(dt) {
+    const { w, b } = this, hips = b[0];
     if (this.blendT < this.blendDur) {
       this.blendT += dt; let u = Math.min(1, this.blendT / this.blendDur); u = u * u * (3 - 2 * u);
       for (let i = 1; i < b.length; i++) b[i].quaternion.copy(q1.copy(this.from[i]).slerp(b[i].quaternion, u));
