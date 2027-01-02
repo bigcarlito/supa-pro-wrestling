@@ -84,7 +84,8 @@ export class Brain {
   planLock(L) {
     const f = this.f, lv = this.lv, o = L.mv[f.idx], r = Math.random(), hurt = f.opp.hp < 55; const g = o.finisher ? (r < .75 + lv * .2 ? 'finisher' : 'heavy') : r < .15 ? 'whip' : r < .15 + .34 + (hurt ? .10 : 0) + lv * .14 ? 'heavy' : 'light';
     const cs = [[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([x, z]) => [x * 2.4 - L.anchor.x, z * 2.4 - L.anchor.z]).filter((c) => Math.hypot(...c) > 2), nn = sideOf(f.x, f.z), aim = f.out ? (g === 'whip' ? (Math.random() < .5 ? nn : nn.map((v) => -v)) : null) : g === 'whip' && Math.random() < .35 + lv * .5 ? cs[(Math.random() * cs.length) | 0] : null;
-    const sd = .112 - lv * .078 + f.tired * .02, x = clamp(L.center + gauss() * sd, .02, .98), t = x * SWEEPS[0]; const pick = [[0, 0], [0, -1], [0, 1]][(Math.random() * 3) | 0]; const n = aim && Math.hypot(...aim); this.lockPlan = { g, t, px: aim ? aim[0] / n : pick[0], pz: aim ? aim[1] / n : pick[1] };
+    const sd = .112 - lv * .078 + f.tired * .02, x = clamp(L.center + gauss() * sd, .02, .98), t = x * SWEEPS[0]; const all = [[0, 0], [0, -1], [0, 1]], ids = f.def.moves[g], fresh = Array.isArray(ids) ? all.filter((_, i) => f.repeats.worth(ids[i]) === 1) : all, pick = fresh[(Math.random() * fresh.length) | 0] || all[0]; // never so often that it wears out
+    const n = aim && Math.hypot(...aim); this.lockPlan = { g, t, px: aim ? aim[0] / n : pick[0], pz: aim ? aim[1] / n : pick[1] };
   }
   planKick(P) { const lv = this.lv, sd = .150 - lv * .085; const lazy = P.count === 0 && this.f.hp > 60 ? .35 : P.count === 0 ? .55 : 0; this.kick = Math.random() < lazy ? null : clamp(P.center + gauss() * sd, .03, .97) * COUNT_TIME; }
 }

@@ -27,10 +27,10 @@ export class Broadcast {
       case 'move': {
         const M = e; if (M.id === 'shove') { director.set({ k: 'hard' }, false); break; } const heavy = M.grade === 'heavy' || M.finisher, bg = M.id === 'whip';
         if (!bg) { director.set(heavy ? { k: 'move', M, style: M.finisher ? 'orbit' : M.clip.cam || 'side' } : { k: 'hard', zoom: .84 }, M.finisher); if (!demo) hud.banner(M.a, M.name, M.finisher, M.finisher ? 'FINISHER!' : null); } else director.set({ k: 'hard' }, false);
-        if (M.finisher) { sfx('supa', { v: .6, rate: 1.2 }); say('fin_' + M.a.def.id, 9, { force: true }); } else if (!(M.grade === 'counter' || M.id === 'backdrop')) say('mv_' + M.id, 4, { chance: heavy ? .9 : .55 });
+        if (M.finisher) { sfx('supa', { v: .6, rate: 1.2 }); say('fin_' + M.a.def.id, 9, { force: true }); } else if (M.worth < 1) { say('again', 5, { chance: .85 }); } else if (!(M.grade === 'counter' || M.id === 'backdrop')) say('mv_' + M.id, 4, { chance: heavy ? .9 : .55 });
         this.from = tape.t - .35; break;
       }
-      case 'moveEnd': { const M = e; director.set({ k: 'hard' }, false); if (M.id === 'shove' || M.id === 'whip' || M.over) break; this.keep(M.a.idx, M.finisher ? 3 : M.grade === 'heavy' ? 2 : 1, this.from, tape.t + .1, M.name, M.v.idx); if (!M.finisher) say(M.grade === 'heavy' ? 'heavy' : 'light', 3, { chance: M.grade === 'heavy' ? .75 : .35 }); break; }
+      case 'moveEnd': { const M = e; director.set({ k: 'hard' }, false); if (M.id === 'shove' || M.id === 'whip' || M.over) break; this.keep(M.a.idx, M.finisher ? 3 : M.grade === 'heavy' ? 2 : 1, this.from, tape.t + .1, M.name, M.v.idx); if (!M.finisher && M.worth === 1) say(M.grade === 'heavy' ? 'heavy' : 'light', 3, { chance: M.grade === 'heavy' ? .75 : .35 }); break; }
       case 'miss': case 'whiff': sfx('whoosh1', { v: .4 }); break;
       case 'swing': sfx('whoosh1', { v: e.heavy ? .4 : .22, rate: e.heavy ? .85 : 1.15 }); break;
       case 'crash': sfx('ooh', { v: .9 }); if (!demo) hud.callout('NOBODY HOME!', { side: e.f.idx ? 'r' : 'l', small: true, color: '#ff8a8a' }); say('crash', 6); break;

@@ -149,6 +149,15 @@ export function aimWhip(x, z, a, held = false, edge = 2.6, pull = 1.25) {
 // ------------------------------------------------------------------ damage and pins
 export const DMG = { jab: 1.9, kick: 2.2, uppercut: 4.6, heavyStrike: 4.8, powerPunch: 8, powerKick: 8.4, sweep: 3, gutkick: 3.4, corner: 3.4, stomp: 1.5, ground: 4.4, running: 5.4, dive: 12, light: 5.6, heavy: 10.4, finisher: 25, backdrop: 8, counter: 6, crash: 6, table: 11, steel: 13 };
 export function damage(kind, att, def, boost = 1, scale = 1) { return DMG[kind] * scale * (0.82 + att.power * 0.035) * (1.14 - def.stamina * 0.024) * boost; }
+/** The same grapple move again and again: full damage twice, then less each time in a row. */
+export const WORN = [1, 1, .75, .55, .4, .3];
+export class Repeats {
+  constructor() { this.id = null; this.n = 0; }
+  /** What a move would be worth now, as a share of full damage. */
+  worth(id) { return id === this.id ? WORN[Math.min(this.n, WORN.length - 1)] : 1; }
+  /** Count a move as used, and say what it was worth. */
+  use(id) { const w = this.worth(id); if (id === this.id) this.n++; else { this.id = id; this.n = 1; } return w; }
+}
 /** Long matches wear both wrestlers down, so nothing drags. */
 export const fatigue = (clock) => 1 + clamp((clock - 75) / 110) * 0.8;
 export const COUNT_TIME = 1.0;
