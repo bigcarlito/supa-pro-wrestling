@@ -6,16 +6,17 @@ const PARENT = { spine: 'hips', chest: 'spine', neck: 'chest', head: 'neck', cla
 export const BASE = { hipY: 0.98, upper: 0.29, fore: 0.26, thigh: 0.43, shin: 0.42, ankle: 0.08 };
 /** How much each part is shortened to turn that figure into a stocky wrestler. Shared by all, so every hold still lines up. */
 const LEN = { hips: .94, spine: .92, chest: .94, neck: .58, clav: .94, arm: .89, fore: .88, thigh: .79, shin: .77, foot: 1 };
-export const DIM = { upper: BASE.upper * LEN.arm, fore: BASE.fore * LEN.fore, thigh: BASE.thigh * LEN.thigh, shin: BASE.shin * LEN.shin, ankle: BASE.ankle };
-DIM.hipY = DIM.ankle + DIM.shin + DIM.thigh + .05 * LEN.hips;
+const dims = (L) => { const d = { upper: BASE.upper * L.arm, fore: BASE.fore * L.fore, thigh: BASE.thigh * L.thigh, shin: BASE.shin * L.shin, ankle: BASE.ankle }; d.hipY = d.ankle + d.shin + d.thigh + .05 * L.hips; return d; };
+export const DIM = dims(LEN);
 const PART = { hips: 'hips', spine: 'spine', chest: 'chest', neck: 'neck', head: '', clavL: 'clav', armL: 'arm', foreL: 'fore', handL: '', clavR: 'clav', armR: 'arm', foreR: 'fore', handR: '', thighL: 'thigh', shinL: 'shin', footL: 'foot', thighR: 'thigh', shinR: 'shin', footR: 'foot' };
-/** Per-bone [width, length, depth] for a build: bulk overall, then chest, waist, arms and legs on top of it. */
-export function shapeOf({ bulk = 1.12, chest = 1, waist = 1, arms = 1, legs = 1 } = {}) {
+/** Per-bone [width, length, depth] for a build: bulk overall, then chest, waist, arms and legs on top of it. `len` replaces some of the lengths above, and the lengths that come of it are in `dim`. */
+export function shapeOf({ bulk = 1.12, chest = 1, waist = 1, arms = 1, legs = 1, len = null } = {}) {
+  const L = { ...LEN, ...len };
   const w = { hips: [bulk * waist * 1.0, bulk * waist * 1.04], spine: [bulk * waist * 1.20, bulk * waist * 1.24], chest: [bulk * chest * 1.05, bulk * chest * 1.18], neck: [bulk * 1.20, bulk * 1.14], clav: [bulk * chest * 1.05, bulk * chest * 1.13], arm: [bulk * arms * 1.14, bulk * arms * 1.14], fore: [bulk * arms * 1.10, bulk * arms * 1.10], thigh: [bulk * legs * 1.14, bulk * legs * 1.13], shin: [bulk * legs * 1.11, bulk * legs * 1.10], foot: [1 + (bulk * legs - 1) * .7, 1 + (bulk * legs - 1) * .4] };
-  return Object.fromEntries(BONES.map((n) => { const p = PART[n]; return [n, p ? [w[p][0], LEN[p], w[p][1]] : [1, 1, 1]]; }));
+  return { ...Object.fromEntries(BONES.map((n) => { const p = PART[n]; return [n, p ? [w[p][0], L[p], w[p][1]] : [1, 1, 1]]; })), dim: dims(L) };
 }
 /** Pose hip heights are authored for the sculpted figure. Bring them down to these legs, and lifts down to these shoulders. */
-export const hipHeight = (y) => (y < .13 ? y : y < BASE.hipY ? .13 + (y - .13) * (DIM.hipY - .13) / (BASE.hipY - .13) : DIM.hipY + (y - BASE.hipY) * .93);
+export const hipHeight = (y, DIM) => (y < .13 ? y : y < BASE.hipY ? .13 + (y - .13) * (DIM.hipY - .13) / (BASE.hipY - .13) : DIM.hipY + (y - BASE.hipY) * .93);
 const D2R = Math.PI / 180;
 
 /** Neutral stance: every bone axis-aligned, arms at sides, facing +Z. Left is +X. */
@@ -26,7 +27,7 @@ export function buildSkeleton(shoulder = 1, shape = null) {
     clavR: [-0.05, 0.215, 0], armR: [-0.165 * shoulder, -0.012, 0], foreR: [0, -BASE.upper, 0], handR: [0, -BASE.fore, 0],
     thighL: [0.1, -0.05, 0], shinL: [0, -BASE.thigh, 0], footL: [0, -BASE.shin, 0], thighR: [-0.1, -0.05, 0], shinR: [0, -BASE.thigh, 0], footR: [0, -BASE.shin, 0],
   };
-  if (shape) { for (const n in PARENT) off[n] = off[n].map((v, i) => v * shape[PARENT[n]][i]); off.hips[1] = DIM.hipY; }
+  if (shape) { for (const n in PARENT) off[n] = off[n].map((v, i) => v * shape[PARENT[n]][i]); off.hips[1] = shape.dim.hipY; }
   const bones = BONES.map((n) => { const b = new THREE.Bone(); b.name = n; b.position.fromArray(off[n]); return b; });
   for (const n in PARENT) bones[B[PARENT[n]]].add(bones[B[n]]);
   return bones;
@@ -78,7 +79,7 @@ export function softenJoints(geo, shoulder, shape, rounds = 10) {
   for (let v = 0; v < I.length; v += 4) {
     w.fill(0); for (let k = 0; k < N; k++) w[k] = S[v / 4 * N + k];
     js.forEach(([c, ps], j) => { let p = 0; for (const b of ps) p += w[b]; const sum = p + w[c]; if (p < .004 || w[c] < .004) return; const t = w[c] / sum, near = Math.max(0, 1 - 2 * t) * sum / p; w[N + j] = (1 - Math.abs(2 * t - 1)) * sum; w[c] = Math.max(0, 2 * t - 1) * sum; for (const b of ps) w[b] *= near; });
-    TWIST.forEach((n, i) => { const a = w[B[n]]; if (a < .004) return; const q = v / 4 * 3, m = inv[i], y = m[1] * P[q] + m[5] * P[q + 1] + m[9] * P[q + 2] + m[13], u = Math.max(0, Math.min(1, (-y / DIM.upper - .12) / .78)) * STEPS, o = N + J + i * STEPS; w[B[n]] = 0; for (let k = 0; k <= STEPS; k++) w[k < STEPS ? o + k : B[n]] += a * Math.max(0, 1 - Math.abs(u - k)); });
+    TWIST.forEach((n, i) => { const a = w[B[n]]; if (a < .004) return; const q = v / 4 * 3, m = inv[i], y = m[1] * P[q] + m[5] * P[q + 1] + m[9] * P[q + 2] + m[13], u = Math.max(0, Math.min(1, (-y / shape.dim.upper - .12) / .78)) * STEPS, o = N + J + i * STEPS; w[B[n]] = 0; for (let k = 0; k <= STEPS; k++) w[k < STEPS ? o + k : B[n]] += a * Math.max(0, 1 - Math.abs(u - k)); });
     let sum = 0; for (let k = 0; k < 4; k++) { let b = 0; for (let i = 1; i < w.length; i++) if (w[i] > w[b]) b = i; I[v + k] = b; sum += W[v + k] = w[b]; w[b] = 0; } for (let k = 0; k < 4; k++) W[v + k] /= sum || 1;
   }
   return geo;

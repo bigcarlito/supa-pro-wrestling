@@ -18,7 +18,7 @@ export const DEFAULTS = { name: 'NEW CHALLENGER', height: .5, muscle: .6, fat: .
 export const clean = (s) => ({ ...DEFAULTS, ...s, face: { ...(s?.face || DEFAULTS.face) }, gear: [...(s?.gear || [])], hair: HAIR[s?.hair] ? s.hair : DEFAULTS.hair, beard: BEARDS[s?.beard] ? s.beard : DEFAULTS.beard });
 
 /** How sharply the muscles show: more with muscle, and fat covers them up. */
-export const definition = (m, f, cut = .5) => ((.12 + 1.13 * m ** 1.2) * (1 - step(.05, .75, f)) + .12 * m * f) * cut * 2;
+export const definition = (m, f, cut = .5) => ((.12 + .9 * m + 1.1 * m ** 4) * (1 - step(.05, .75, f)) + .12 * m * f) * (cut < .5 ? cut * 2 : 1 + (cut - .5) * 1.2);
 
 export class Character {
   constructor(spec, { ink = true } = {}) {

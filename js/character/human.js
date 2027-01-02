@@ -1,12 +1,14 @@
 // The shared body: a MakeHuman person in four extremes (tools/bake_human.py), refitted to the game's skeleton for any build.
 import * as THREE from 'three';
-import { bytes, clamp, step } from './mesh.js';
+import { bytes, clamp, normals, step } from './mesh.js';
 import { B, buildSkeleton, setBind, shapeOf, softenJoints } from '../model/skeleton.js';
 import { fit } from '../model/imported.js';
 import { soften } from './jiggle.js';
 
 /** One size for everything that has no set length: how many game metres a decimetre of the model is. */
 export const GIRTH = .1085, HEAD = 1.0;
+/** A person's proportions: longer legs, a shorter trunk and shorter arms than the game's stocky wrestlers, with the shoulders at the same height. */
+const LENGTHS = { hips: .84, spine: .80, chest: .80, arm: .855, fore: .755, thigh: .87, shin: .93 };
 const wide = (J) => J.LeftArm[0] * GIRTH * 1.07; // where the shoulders should sit
 
 export class Human {
@@ -23,7 +25,7 @@ export class Human {
   /** Where the skin sits on the muscle picture. Points that sit at two places are listed again after the rest: `twin` says whose copies they are. */
   paper(cut) {
     const n = this.n, uv = new Uint16Array(bytes(cut.uv)), dup = this.twin = new Uint16Array(bytes(cut.dup)), at = new Uint32Array(bytes(cut.corner)), to = new Uint16Array(bytes(cut.to)), more = (a, s) => { const o = new a.constructor((n + dup.length) * s); o.set(a.subarray(0, n * s)); return this.copy(o, s); };
-    this.uv = Float32Array.from(uv, (v) => v / 65535); this.face3 = this.idx.slice(); at.forEach((i, k) => { this.face3[i] = to[k]; }); this.siAll = more(this.si, 4); this.swAll = more(this.sw, 4);
+    this.uv = Float32Array.from(uv, (v) => v / 65535); this.face3 = this.idx.slice(); const h = new Uint8Array(bytes(cut.dent)), N = normals(this.corner[1].slice(0, n * 3), this.idx); this.dent = N.map((v, i) => v * h[i / 3 | 0] / 255 * .12); at.forEach((i, k) => { this.face3[i] = to[k]; }); this.siAll = more(this.si, 4); this.swAll = more(this.sw, 4);
   }
   /** Bring the copies in line with the points they are copies of. */
   copy(a, s) { const n = this.n, D = this.twin; for (let i = 0; i < D.length; i++) for (let c = 0; c < s; c++) a[(n + i) * s + c] = a[D[i] * s + c]; return a; }
@@ -31,8 +33,9 @@ export class Human {
   build(m, f, looks) {
     const w = [(1 - m) * (1 - f), m * (1 - f), (1 - m) * f, m * f], [a, b, c, e] = this.corner, N = this.all, P = new Float32Array(N * 3); for (let i = 0; i < P.length; i++) P[i] = a[i] * w[0] + b[i] * w[1] + c[i] * w[2] + e[i] * w[3];
     for (const k in looks) { const L = this.looks[k], q = looks[k]; if (!L || !q) continue; L.i.forEach((v, i) => { for (let c = 0; c < 3; c++) P[v * 3 + c] += L.p[i * 3 + c] * q; }); }
+    const cut = m ** 2 * (1 - step(.1, .7, f)) * 1.5; if (cut > .01 && this.dent) for (let i = 0; i < this.dent.length; i++) P[i] -= this.dent[i] * cut;
     const J = {}; for (const k in this.joints[0]) J[k] = [0, 1, 2].map((c) => this.joints.reduce((s, j, i) => s + j[k][c] * w[i], 0));
-    const shape = shapeOf({ bulk: 1, chest: 1, waist: 1 }), flat = buildSkeleton(1, shape), clav = flat[B.clavL].position.x, arm = flat[B.armL].position.x, shoulder = (wide(J) - clav) / arm;
+    const shape = shapeOf({ bulk: 1, chest: 1, waist: 1, len: LENGTHS }), flat = buildSkeleton(1, shape), clav = flat[B.clavL].position.x, arm = flat[B.armL].position.x, shoulder = (wide(J) - clav) / arm;
     const M = fit(J, this.d.hands, shoulder, shape, HEAD, GIRTH), pos = new Float32Array(N * 3), E = M.map((x) => x.elements), head = B.head, n = this.n, I = this.bone, W = this.weight;
     for (let v = 0; v < N; v++) { const x = P[v * 3], y = P[v * 3 + 1], z = P[v * 3 + 2]; for (let k = 0; k < (v < n ? 4 : 1); k++) { const q = v < n ? W[v * 4 + k] : 1; if (!q) continue; const t = E[v < n ? I[v * 4 + k] : head]; for (let c = 0; c < 3; c++) pos[v * 3 + c] += q * (t[c] * x + t[4 + c] * y + t[8 + c] * z + t[12 + c]); } }
     const moves = {}; for (const key in this.moves) { const { i, p } = this.moves[key], o = new Float32Array(p.length); i.forEach((v, e) => { const x = p[e * 3], y = p[e * 3 + 1], z = p[e * 3 + 2]; for (let k = 0; k < (v < n ? 4 : 1); k++) { const q = v < n ? W[v * 4 + k] : 1; if (!q) continue; const t = E[v < n ? I[v * 4 + k] : head]; for (let c = 0; c < 3; c++) o[e * 3 + c] += q * (t[c] * x + t[4 + c] * y + t[8 + c] * z); } }); moves[key] = { i, p: o }; }
@@ -50,7 +53,7 @@ export class Human {
     const n = this.n, I = this.idx; let a = new Float32Array(n), s = new Float32Array(n * 3), deg = (this.deg ||= (() => { const d = new Uint8Array(n); for (const i of I) d[i] += 2; return d; })()); for (let t = 0; t < I.length; t += 3) for (let e = 0; e < 3; e++) { const p = I[t + e] * 3, q = I[t + (e + 1) % 3] * 3; for (let c = 0; c < 3; c++) { s[p + c] += P[q + c]; s[q + c] += P[p + c]; } }
     for (let v = 0; v < n; v++) { let d = 0; for (let c = 0; c < 3; c++) d += (s[v * 3 + c] / deg[v] - P[v * 3 + c]) * N[v * 3 + c]; a[v] = d; }
     for (let r = 0; r < 3; r++) { const b = new Float32Array(n); for (let t = 0; t < I.length; t += 3) for (let e = 0; e < 3; e++) { const p = I[t + e], q = I[t + (e + 1) % 3]; b[p] += a[q]; b[q] += a[p]; } for (let v = 0; v < n; v++) a[v] = a[v] * .4 + b[v] / deg[v] * .6; }
-    for (let v = 0; v < n; v++) a[v] = this.rest[v * 3 + 1] > 13.4 ? 0 : clamp(a[v] / .0016, 0, .8); return a;
+    for (let v = 0; v < n; v++) { const y = this.rest[v * 3 + 1], chest = step(11.9, 12.3, y) * step(.1, .5, this.rest[v * 3 + 2]) * (1 - step(1.5, 2, Math.abs(this.rest[v * 3]))); a[v] = y > 13.4 ? 0 : clamp(a[v] / .0016, 0, .8) * (1 - chest); } return a; // the top of the chest stays clear: a shadow there makes it look sunken
   }
   /** Skin colour at every point: lips, flushed cheeks and nose, the shadow of a shave, a cropped scalp. */
   tint({ skin, hairColor, beard = .3, scalp = 0, lips = null }) {

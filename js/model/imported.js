@@ -1,6 +1,6 @@
 // A rigged model from tools/import_model.py, refitted to the game's skeleton so every hold and strike still lines up.
 import * as THREE from 'three';
-import { BONES, B, DIM, buildSkeleton, setBind, softenJoints } from './skeleton.js';
+import { BONES, B, buildSkeleton, setBind, softenJoints } from './skeleton.js';
 
 const bytes = (s) => { const b = atob(s), a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a.buffer; };
 const V = (a) => new THREE.Vector3(...a), files = new Map();
@@ -18,7 +18,7 @@ export const hasModel = (name) => files.has(name);
 
 /** Where each of the game's bones sits in the model, and the turn and stretch that takes the model there. */
 export function fit(J, hands, shoulder, shape, head, girth = 0) {
-  const bones = buildSkeleton(shoulder, shape), top = new THREE.Object3D(); top.add(bones[0]); setBind(bones); top.updateMatrixWorld(true);
+  const DIM = shape.dim, bones = buildSkeleton(shoulder, shape), top = new THREE.Object3D(); top.add(bones[0]); setBind(bones); top.updateMatrixWorld(true);
   const at = (n) => new THREE.Vector3().setFromMatrixPosition(bones[B[n]].matrixWorld), j = (n) => V(J[n]);
   // one scale for girth, from the legs: the model's ankle joint may sit high, so slide it down the shin to the game's ankle height
   const k = girth || DIM.hipY / j('Hips').y, M = new Array(BONES.length), ty = (at('neck').y - at('hips').y) / (j('Neck').y - j('Hips').y);

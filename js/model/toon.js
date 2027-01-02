@@ -33,7 +33,7 @@ const FRAG_COLOR = /* glsl */`
 const FRAG_CUT = /* glsl */`
 {
   vec3 k = texture2D(normalMap, vNormalMapUv).xyz; normal = normalize(tbn * vec3((k.xy - .50196) * 2.0 * 1.5 * uCut, 1.0));
-  float g = k.z * min(uCut, 1.2); diffuseColor.rgb *= 1.0 - g * vec3(.34, .46, .48);
+  float g = k.z * min(uCut, 2.0); diffuseColor.rgb *= exp(-g * vec3(.42, .60, .62));
 }
 `;
 

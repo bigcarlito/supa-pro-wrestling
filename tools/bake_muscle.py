@@ -43,12 +43,14 @@ for t in np.where(body & (M[tri][:, :, 0].mean(1) > 0))[0]:
     P[yy, xx] = w @ m; Q[yy, xx] = w @ n; U[yy, xx] = ((m[1] - m[0]) * e2[1] - (m[2] - m[0]) * e1[1]) / d; V[yy, xx] = ((m[2] - m[0]) * e1[0] - (m[1] - m[0]) * e2[0]) / d
 on = ~np.isnan(P[:, :, 0]); pt, qn, pu, pv = P[on], unit(Q[on]), U[on], V[on]; print('dots', len(pt))
 
+VX = M * [0, 1, 1] + np.abs(M) * [1, 0, 0]; dots = len(pt); pt, qn = np.vstack([pt, VX]), np.vstack([qn, np.c_[N[:, 0] * np.where(M[:, 0] < 0, -1, 1), N[:, 1:]]])  # the points of the skin come along: they are pressed in too
+
 # ---- the lines. (view, strength, points): f front (x, y), b back (x, y), o outside (z, y), i inside (z, y)
 L = [
-    ('f', .9, [(0, 12.75), (0, 12.2), (0, 11.4)]),  # breastbone
+    ('f', .9, [(0, 12.95), (0, 12.2), (0, 11.4)]),  # breastbone
     ('f', 1.1, [(.04, 11.42), (.45, 11.24), (.9, 11.2), (1.3, 11.36), (1.7, 11.66), (2.02, 12.0)]),  # under the chest
-    ('f', .9, [(2.05, 12.02), (1.86, 12.45), (1.5, 12.88), (1.15, 13.12)]),  # chest and shoulder
-    ('f', .5, [(.26, 12.78), (.7, 12.92), (1.3, 13.12)]),  # collarbone
+    ('f', .9, [(2.05, 12.02), (1.86, 12.45), (1.62, 12.80), (1.48, 13.02)]),  # chest and shoulder
+    ('f', .8, [(.30, 13.20), (.75, 13.30), (1.3, 13.44), (1.8, 13.44)]), ('f', .7, [(.07, 13.16), (.30, 13.48), (.56, 13.86)]),  # above the collarbone, and the cords of the neck
     ('f', .22, [(.1, 12.5), (.9, 12.52), (1.75, 12.35)]),
     ('f', 1.0, [(0, 11.3), (0, 10.4), (0, 9.6), (0, 8.4)]),  # down the middle of the abs
     ('f', 1.0, [(.60, 11.16), (.68, 10.5), (.66, 9.8), (.58, 9.1), (.36, 8.45)]),  # their outside edge
@@ -71,6 +73,7 @@ L = [
     ('b', .8, [(1.50, 4.2), (1.52, 3.4), (1.58, 2.5)]), ('b', .7, [(1.05, 2.9), (1.5, 2.45), (2.05, 2.85)]), ('o', .7, [(.10, 4.2), (.14, 3.2), (.16, 2.0)]),
 ]
 VEIN = [('f', 1, [(2.72, 12.02), (2.95, 11.72), (3.02, 11.46), (3.24, 11.18), (3.55, 11.02), (3.84, 10.80), (4.20, 10.36)]), ('f', .8, [(3.24, 11.18), (3.42, 10.84), (3.76, 10.56), (4.10, 10.14)])]
+BONE = [('f', 1, [(.10, 13.06), (.6, 13.13), (1.2, 13.24), (1.8, 13.26)])]  # the collarbone itself
 VIEW = {'f': (0, 2, 1), 'b': (0, 2, -1), 'o': (2, 0, 1), 'i': (2, 0, -1)}
 def spline(q):
     q = np.array(q, float); e = np.vstack([2 * q[0] - q[1], q, 2 * q[-1] - q[-2]]); o = []
@@ -94,12 +97,13 @@ for view, amp, q in L:
     k, d, dr, s, face = near(view, q, .8); a = amp * face * (.25 + .75 * rise(0, .16, s) * rise(1, .84, s)); w, wd = .055, .24; n1, n2 = np.exp(-(d / w) ** 2), np.exp(-(d / wd) ** 2); v = a * (.022 * n1 + .075 * n2); dv = a * (.022 * n1 * -2 * d / w ** 2 + .075 * n2 * -2 * d / wd ** 2); S4[k] += v ** 4; G4[k] += (4 * v ** 3 * dv)[:, None] * dr; deep[k] = np.maximum(deep[k], a * (.75 * np.exp(-(d / .06) ** 2) + .32 * np.exp(-(d / .17) ** 2)))
 g -= G4 * (.25 * np.maximum(S4, 1e-12) ** -.75)[:, None]
 for view, amp, q in VEIN: k, d, dr, s, face = near(view, q, .2); a = amp * face * rise(0, .1, s) * rise(1, .85, s); w = .03; g[k] += (a * .011 * np.exp(-(d / w) ** 2) * -2 * d / w ** 2)[:, None] * dr
+for view, amp, q in BONE: k, d, dr, s, face = near(view, q, .3); w = .09; g[k] += (amp * face * rise(0, .12, s) * rise(1, .8, s) * .03 * np.exp(-(d / w) ** 2) * -2 * d / w ** 2)[:, None] * dr
 # strands across the chest and shoulders, fanning out from where the muscle is tied down
 def fan(c, n, mask, amp):
     global g
     v = pt[:, :2] - c; r = np.linalg.norm(v, axis=1); t = np.arctan2(v[:, 1], v[:, 0]); k = mask * amp * rise(.3, .8, r); s = np.cos(t * n + 1.2 * np.sin(t * n * .37)) * k; g += np.c_[-v[:, 1] / r ** 2 * s * n, v[:, 0] / r ** 2 * s * n, np.zeros(len(r))]
 x, y, z = pt.T; fan(np.array([2.25, 12.25]), 58, rise(0, .3, qn[:, 2]) * rise(1.75, 1.4, x) * rise(11.3, 11.6, y) * rise(12.95, 12.7, y) * rise(.05, .25, x), .0022); fan(np.array([2.2, 13.9]), 60, rise(1.75, 2.1, x) * rise(12.15, 12.4, y) * rise(13.3, 13.1, y), .0017)
-ease = rise(13.35, 13.0, y) * rise(1.2, 1.9, y) * rise(4.5, 4.2, x); g *= ease[:, None]; deep *= ease
+ease = rise(14.0, 13.75, y) * rise(1.2, 1.9, y) * rise(4.5, 4.2, x); g *= ease[:, None]; deep *= ease; dent = (S4 ** .25 * ease * (1 - rise(8.2, 8.5, y) * rise(9.75, 9.45, y)))[dots:]; g, deep, qn = g[:dots], deep[:dots], qn[:dots]; print('deepest', dent.max())
 gu, gv = np.cross(pv, qn), np.cross(qn, pu); J = (np.cross(pu, pv) * qn).sum(1)[:, None]; gu, gv = gu / J, gv / J; size = np.maximum(np.linalg.norm(gu, axis=1), np.linalg.norm(gv, axis=1)); R = np.stack([-(g * pu).sum(1) * size, -(g * pv).sum(1) * size], 1); print('steepest', np.percentile(np.abs(R), [50, 90, 99, 100]).round(2))
 I = np.zeros((H, W, 3)); I[:, :, :2] = 128; I[on] = np.c_[128 + np.clip(R, -1, 1) * 127, np.clip(deep, 0, 1) * 255]; known = on.copy()
 for _ in range(8):  # spill over the edges, so no gap shows at the seams
@@ -115,4 +119,4 @@ for i, (v, t) in enumerate(zip(tri.ravel(), ct.ravel())):
     if np.isnan(uv[v, 0]): uv[v] = q; keys[(v, q)] = v
     if (v, q) not in keys: keys[(v, q)] = NB + len(dup); dup.append(v); extra.append(q)
     if keys[(v, q)] != v: moved.append((i, keys[(v, q)]))
-b64 = lambda a, t: base64.b64encode(np.ascontiguousarray(a).astype(t).tobytes()).decode(); m = np.array(moved); s = json.dumps({'uv': b64(np.vstack([uv, np.array(extra)]), '<u2'), 'dup': b64(dup, '<u2'), 'corner': b64(m[:, 0], '<u4'), 'to': b64(m[:, 1], '<u2')}); open(out + '.json', 'w').write(s); print('twice', len(dup), 'KB', len(s) // 1024)
+b64 = lambda a, t: base64.b64encode(np.ascontiguousarray(a).astype(t).tobytes()).decode(); m = np.array(moved); s = json.dumps({'uv': b64(np.vstack([uv, np.array(extra)]), '<u2'), 'dup': b64(dup, '<u2'), 'dent': b64(np.clip(dent / .12, 0, 1) * 255, 'u1'), 'corner': b64(m[:, 0], '<u4'), 'to': b64(m[:, 1], '<u2')}); open(out + '.json', 'w').write(s); print('twice', len(dup), 'KB', len(s) // 1024)
