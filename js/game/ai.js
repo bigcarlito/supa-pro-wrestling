@@ -1,6 +1,6 @@
 // CPU opponent. Presses the same buttons a player does; skill sets reaction and timing error.
 import { emptyPad, DOWNED, wrap } from './fighter.js';
-import { gauss, SWEEPS, clamp, COUNT_TIME, cpuPushes, TRIP, LONG, FULL, GRIP, STRIP, sideOf, keepOut, wayRound } from './rules.js';
+import { gauss, SWEEPS, clamp, COUNT_TIME, cpuPushes, climbTime, POSE, TRIP, LONG, FULL, GRIP, STRIP, sideOf, keepOut, wayRound } from './rules.js';
 export class Brain {
   constructor(m, f, level) { this.m = m; this.f = f; this.lv = level; this.wait = .5; this.plan = null; this.strafe = Math.random() < .5 ? 1 : -1; this.kicky = ['superkick', 'spinkick'].includes(f.def.moves.heavyStrike) ? .6 : .35; }
   /** Decide, then keep a strike button down for as long as this one was meant to be held. */
@@ -11,7 +11,7 @@ export class Brain {
     if (f.st === 'pinned' && m.pin) { if (this.kick != null && m.pin.ct >= this.kick) { press('strike'); this.kick = null; } return p; }
     if (f.st === 'down') { if (Math.random() < dt * cpuPushes(lv, f.mom.heart)) press(f.o.key === 'strike' ? 'grapple' : 'strike'); return p; }
     if (f.st === 'groggy' || f.st === 'corner') { if (Math.random() < dt * (2 + lv * 6)) press('strike'); return p; }
-    if (f.st === 'perch') { if (o.st === 'pinned') return p; if (DOWNED.has(o.st) ? f.t > .35 : f.t > 1.1) press('strike'); return p; }
+    if (f.st === 'perch') { if (o.st === 'pinned') return p; if (f.t > POSE + (DOWNED.has(o.st) ? 0 : .5)) press('strike'); return p; }
     if (f.st === 'hit') { if (this.hg == null) { this.hg = Math.random() < .15 + lv * .2; this.wait = f.o.dur + .03 + (1 - lv) * .35 * Math.random(); } if (this.hg) { p.guard = 1; this.hold = .25 + Math.random() * .3; } return p; } this.hg = null;
     // landed one: their turn now, so cover up or wait for the answer
     if (m.time < f.rest) { if (this.rk !== f.rest) { this.rk = f.rest; const open = ['groggy', 'corner', 'fall'].includes(o.st); if (!open && Math.random() < .15 + lv * .45) this.hold = f.rest - m.time + .1 + Math.random() * .35; this.wait = f.rest - m.time + (open ? .02 : .04) + (1 - lv) * .5 * Math.random(); } if (this.hold > 0) p.guard = 1; return p; }
@@ -33,9 +33,9 @@ export class Brain {
     const c = DOWNED.has(o.st) ? o.chest : o, dd = Math.hypot(c.x - f.x, c.z - f.z);
     if (o.st === 'down') {
       if (f.out && this.job !== 'down') { this.job = 'down'; const r = Math.random(); this.act = r < .22 + m.count.top * .03 ? 'leave' : r < .7 ? 'stomp' : 'pickup'; this.wait = .15 + (1 - lv) * .45; }
-      if (this.act === 'leave') return this.goIn(p, press); if (this.job !== 'down') { this.job = 'down'; const r = Math.random(), big = o.lastBigT < 5 ? o.lastBig : 'none', canPin = (f.noPin || 0) < m.time, pin = !canPin ? 0 : big === 'finisher' ? 1 : o.hp < 12 ? .85 : o.hp < 30 ? .42 : big !== 'none' && o.hp < 55 ? .20 : .03; const corner = Math.min(...[[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([x, z]) => Math.hypot(f.x - x * 2.5, f.z - z * 2.5))); this.act = r < pin ? 'pin' : r < pin + (f.stats.speed - 3) * .07 && corner < 2.7 && o.downLeft > 1.7 ? 'climb' : r < pin + .5 ? 'stomp' : r < pin + .62 && f.mom.v < 95 ? 'taunt' : 'pickup'; this.wait = .15 + (1 - lv) * .45; }
+      if (this.act === 'leave') return this.goIn(p, press); if (this.job !== 'down') { this.job = 'down'; const r = Math.random(), big = o.lastBigT < 5 ? o.lastBig : 'none', canPin = (f.noPin || 0) < m.time, pin = !canPin ? 0 : big === 'finisher' ? 1 : o.hp < 12 ? .85 : o.hp < 30 ? .42 : big !== 'none' && o.hp < 55 ? .20 : .03; const corner = Math.min(...[[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([x, z]) => Math.hypot(f.x - x * 2.5, f.z - z * 2.5))); this.act = r < pin ? 'pin' : r < pin + .18 + f.stats.speed * .035 && this.canSplash(corner) ? 'climb' : r < pin + .5 ? 'stomp' : r < pin + .62 && f.mom.v < 95 ? 'taunt' : 'pickup'; this.wait = .15 + (1 - lv) * .45; }
       if (this.act === 'pickup' && (!grip || Math.random() < .35)) this.act = 'stomp';
-      if (this.act === 'climb') { const cx = Math.sign(f.x) || 1, cz = Math.sign(f.z) || 1, e = { x: cx * 2.45, z: cz * 2.45 }; const q = Math.hypot(e.x - f.x, e.z - f.z); if (m.corner(f) && q < .7) press('special'); else this.go(p, e, q, .1); return p; }
+      if (this.act === 'climb' && !this.canSplash(0)) this.act = 'stomp'; if (this.act === 'climb') { const cx = Math.sign(f.x) || 1, cz = Math.sign(f.z) || 1, e = { x: cx * 2.45, z: cz * 2.45 }; const q = Math.hypot(e.x - f.x, e.z - f.z); if (m.corner(f) && q < .7) press('special'); else this.go(p, e, q, .1); return p; }
       if (this.act === 'taunt') { if (d < 1.8 && this.wait > -.6) { this.go(p, { x: f.x * 2 - o.x, z: f.z * 2 - o.z }, 2, 0); return p; } press('special'); this.act = 'pickup'; return p; }
       if (dd > 1.05) this.go(p, c, dd, .6); if (dd < 1.35 && this.wait < 0) { press({ pin: 'special', stomp: 'strike', pickup: 'grapple' }[this.act]); if (this.act === 'stomp') { this.big = Math.random() < .45 ? (o.downLeft > 1.4 ? FULL : LONG) + .06 : 0; this.act = Math.random() < .45 ? 'stomp' : o.hp < 24 && !f.out && (f.noPin || 0) < m.time ? 'pin' : grip && Math.random() < .55 ? 'pickup' : 'stomp'; } this.wait = .25 + (1 - lv) * .5; } return p;
     }
@@ -56,11 +56,13 @@ export class Brain {
   goIn(p, press) {
     const f = this.f, n = sideOf(f.x, f.z), g = this.m.gate(f, n), k = n[0] ? { x: n[0] * STRIP.in, z: g } : { x: g, z: n[1] * STRIP.in }; if (this.m.nearRing(f)) { press('special'); return p; } this.go(p, k, 9, 0); return p;
   }
+  /** Would they still be on the mat after the walk to the corner, the climb and the showing off? */
+  canSplash(walk) { const f = this.f; return f.opp.downLeft * .92 > walk / 2.2 + climbTime(f.def.wt, f.stats.speed) + POSE; }
   /** One of them is in the ring and the other is not. */
   across(p, press, dt) {
     const f = this.f, o = f.opp, m = this.m, lv = this.lv, n = m.count.n[f.idx]; if (f.out) { this.away ??= .3 + (1 - lv) * 1.4 * Math.random() + Math.random() * 1.6; this.away -= dt; return this.away < 0 || n > 11 ? this.goIn(p, press) : p; }
     const hurt = ['down', 'groggy', 'air'].includes(o.st), posts = [[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([x, z]) => ({ x: x * 2.45, z: z * 2.45, d: Math.hypot(x * 2.96 - o.x, z * 2.96 - o.z) })).sort((a, b) => a.d - b.d)[0];
-    if (!this.plan2) { const r = Math.random(); this.p2 = 0; this.plan2 = hurt && posts.d < 3.3 && f.stats.speed >= 5 && r < .3 ? 'dive' : r < .62 ? 'follow' : 'wait'; } this.p2 += dt; if (this.plan2 === 'dive' && (!hurt || posts.d > 3.8)) this.plan2 = 'wait'; if (this.plan2 === 'wait' && this.p2 > 5 && m.count.top < 8 && Math.random() < dt * .25) this.plan2 = 'follow'; if (this.plan2 === 'follow' && m.count.n[o.idx] > 12) this.plan2 = 'wait';
+    if (!this.plan2) { const r = Math.random(); this.p2 = 0; this.plan2 = hurt && posts.d < 3.3 && (o.st !== 'down' || this.canSplash(1)) && r < .3 ? 'dive' : r < .62 ? 'follow' : 'wait'; } this.p2 += dt; if (this.plan2 === 'dive' && (!hurt || posts.d > 3.8)) this.plan2 = 'wait'; if (this.plan2 === 'wait' && this.p2 > 5 && m.count.top < 8 && Math.random() < dt * .25) this.plan2 = 'follow'; if (this.plan2 === 'follow' && m.count.n[o.idx] > 12) this.plan2 = 'wait';
     if (this.plan2 === 'dive') { const q = Math.hypot(posts.x - f.x, posts.z - f.z); if (m.corner(f) && q < .7) press('special'); else this.go(p, posts, q, .1); return p; }
     const [nx, nz] = sideOf(o.x, o.z); if (this.plan2 === 'follow') { const t = clamp(nx ? o.z : o.x, -1.2, 1.2), e = { x: nx ? nx * 2.6 : t, z: nz ? nz * 2.6 : t }; this.go(p, e, 9, 0); if (Math.max(Math.abs(f.x), Math.abs(f.z)) > 2.45 && !m.corner(f) && Math.hypot(e.x - f.x, e.z - f.z) < .6 && this.p2 > .8) { p.x = nx; p.z = nz; press('special'); } return p; }
     const q = Math.hypot(f.x, f.z); if (q > .8) this.go(p, { x: 0, z: 0 }, q, .7); else if (this.p2 > 1.2 && Math.random() < dt * .3) press('special'); return p;

@@ -34,7 +34,7 @@ export class Director {
       else if (floor && (k === 'hard' || k === 'lock' || k === 'move' || k === 'dive')) { // from above the ring or the front row, always looking the same way so the stick keeps its meaning
         const sp = Math.hypot(A.x - Bp.x, (A.z - Bp.z) * .8, A.y - Bp.y), d = (5.3 + Math.max(0, sp - 1.2) * .95) * Math.pow(wide, .85) * (k === 'move' ? .86 : s.zoom || 1); p.set(mx * .84, 2.35 + d * .12 + (s.up || 0) * .8 + (a.out !== b.out && mz < 0 ? Math.min(2.2, -mz * 1.1) : mz < -2 ? .5 : 0), mz + d); l.set(mx * .97, my - .25 + (s.up || 0) * .8, mz - .1); ease = 5; fov = 35;
       }
-      else if (k === 'hard') { const d = (5.35 + Math.max(0, spread - 1.2) * .92) * Math.pow(wide, .85) * (s.zoom || 1); p.set(mx * .62, 2.05 + d * .115 + Math.max(0, Math.max(A.y, Bp.y) - 1.3) * .4, mz * .45 + d); l.set(mx * .86, .92 + (my - .9) * .35, mz * .5 - .25); if (s.up) { p.y += s.up; l.y += s.up; } ease = 6; fov = 35; }
+      else if (k === 'hard') { const top = a.st === 'perch' || b.st === 'perch' || a.st === 'climb' || b.st === 'climb' ? .9 : 0, d = top + (5.35 + Math.max(0, spread - 1.2) * .92) * Math.pow(wide, .85) * (s.zoom || 1); p.set(mx * .62, 2.05 + d * .115 + Math.max(0, Math.max(A.y, Bp.y) - 1.3) * .4, mz * .45 + d); l.set(mx * .86, .92 + top * .5 + (my - .9) * .35, mz * .5 - .25); if (s.up) { p.y += s.up; l.y += s.up; } ease = 6; fov = 35; }
       else if (k === 'lock') {
         // Side-on to the pair, so neither hides the other, with player 1 on the left to match the meter unless that means shooting from the entrance side.
         const d = 4.35 * wide, ax = Bp.x - A.x, az = Bp.z - A.z, n = Math.hypot(ax, az) || 1; let sx = -az / n, sz = ax / n; if (sz < -.3) { sx = -sx; sz = -sz; }

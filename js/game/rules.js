@@ -155,6 +155,15 @@ export const DMG = { jab: 1.9, kick: 2.2, uppercut: 4.6, heavyStrike: 4.8, power
 export function damage(kind, att, def, boost = 1, scale = 1) { return DMG[kind] * scale * (0.82 + att.power * 0.035) * (1.14 - def.stamina * 0.024) * boost; }
 /** Knocked down: seconds on the mat with no help, longer the more hurt they are. */
 export function downTime(hp, extra = 0) { const hurt = 1 - clamp(hp / 100); return Math.max(.5, .9 + hurt * 1.7 + hurt * hurt * 2 + extra); }
+/** Extra seconds on the mat after being slammed rather than knocked over, in full once they are a quarter hurt. */
+export const SLAMMED = { light: 1.2, heavy: 2.6, finisher: 3.2 };
+export function slamTime(grade, hp) { return (SLAMMED[grade] || 0) * clamp(.3 + (1 - hp / 100) * 2.8); }
+/** The top rope. Seconds to climb it: weight above all, quickness a little. Then POSE seconds playing to the crowd before they can leap. */
+export const POSE = 2;
+export const heft = (lb) => clamp((lb - 190) / 280);
+export function climbTime(lb, speed) { return .6 + heft(lb) * 1.6 + (10 - speed) * .06; }
+/** A leap off the top hurts in proportion to what lands on you (pounds), and nothing else about the one leaping but momentum. */
+export function splashScale(lb, power) { return lb / 250 / (.82 + power * .035); }
 /** Getting up: what a press is worth in seconds, and how close together (seconds) two presses can count. */
 export const PUSH = .2, PUSH_GAP = .065;
 /** A wrestler on the mat (d is their down state) presses these buttons. Only a different button from the last one counts. */
@@ -162,7 +171,7 @@ export function pushUp(d, keys) { const k = keys.find((x) => x !== d.key); if (!
 /** How full the get-up meter is, 0 to 1. It fills by itself, faster with good presses. */
 export const upness = (t, d) => clamp((t + (d.push || 0)) / Math.max(.01, d.dur));
 /** Good presses a second from a computer wrestler: skill helps a little, momentum (0 to 100, or SUPA MODE) a lot. */
-export function cpuPushes(level, mom) { return .5 + level * 1.2 + clamp(mom / 100) * 8; }
+export function cpuPushes(level, mom) { return .2 + level * .6 + clamp(mom / 100) * 8; }
 /** The same grapple move again and again: full damage twice, then less each time in a row. */
 export const WORN = [1, 1, .75, .55, .4, .3];
 export class Repeats {

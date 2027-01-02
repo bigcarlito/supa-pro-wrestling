@@ -78,7 +78,7 @@ export class Broadcast {
       case 'secondWind': sfx('supa', { v: .5, rate: .9 }); sfx('pop'); if (!demo) hud.callout('SECOND WIND!', { small: true, color: '#9dff6a', side: e.f.idx ? 'r' : 'l' }); say('wind', 7); break;
       case 'taunt': if (e.f.def.align === 'villain') arena.boo(1); sfx(e.f.def.align === 'villain' ? 'boo' : 'pop', { v: .8 }); say('taunt', 3, { chance: .7 }); break;
       case 'climb': say('climb', 5); break;
-      case 'perch': sfx('ooh', { v: .6 }); break;
+      case 'perch': sfx('ooh', { v: .6 }); arena.pop?.(.6); break;
       case 'dive': { const o = e.f.o; sfx('whoosh2'); arena.hype = 1; arena.flashRate = 40; this.flash = .8; director.set({ k: 'dive', f: e.f, x0: o.x0, z0: o.z0, tx: o.tx, tz: o.tz }); this.dive = { from: tape.t - .8, at: tape.t + 1.7, f: e.f, name: e.name }; if (!demo) hud.banner(e.f, e.name, false); com.then('dive', 5, .55); break; }
       case 'pin': director.set({ k: 'pin', P: e }); if (!demo) { hud.pinStart(e); say('pin', 5, { chance: .8 }); } this.pinT = tape.t - .3; break;
       case 'kickPress': if (!demo) { hud.pinPress(e.P, e.ok); if (this.human[e.P.v.idx]) sfx(e.ok ? 'perfect' : 'bad', { v: .7, vary: 0 }); } break;

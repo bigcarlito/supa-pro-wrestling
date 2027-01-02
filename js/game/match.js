@@ -3,7 +3,7 @@ import { moodOf } from '../character/built.js';
 import { Fighter, wrap, turn, LIMIT, CAN_ACT, DOWNED, fitAnchor, SOLO, MOVES, RING, emptyPad } from './fighter.js';
 import { overTop, TOSS, LOCKUP, PIN } from '../anim/clips.js';
 import { posePair } from '../anim/pair.js';
-import { blockHit, pickStrike, pickBack, comboEnder, pressLevel, HOLD_MAX, GRIP, pickRunStrike, STRING, aimWhip, marker, scorePress, upgrade, resolveLockup, settled, HURT, CAUGHT, zoneHalf, damage, kickoutHalf, fatigue, COUNT_TIME, clamp, DMG, TRADE, DAZE_HOLD, DAZE_FADE, DAZE_ANSWER, dazeFrom, stunFor, reaction, SWEEPS, READY, deliberate, FLOOR, STRIP, keepOut, sideOf, RingCount, HARD, overSide, downTime, pushUp, upness } from './rules.js';
+import { blockHit, pickStrike, pickBack, comboEnder, pressLevel, HOLD_MAX, GRIP, pickRunStrike, STRING, aimWhip, marker, scorePress, upgrade, resolveLockup, settled, HURT, CAUGHT, zoneHalf, damage, kickoutHalf, fatigue, COUNT_TIME, clamp, DMG, TRADE, DAZE_HOLD, DAZE_FADE, DAZE_ANSWER, dazeFrom, stunFor, reaction, SWEEPS, READY, deliberate, FLOOR, STRIP, keepOut, sideOf, RingCount, HARD, overSide, downTime, pushUp, upness, slamTime, climbTime, splashScale, heft, POSE } from './rules.js';
 import { Brain } from './ai.js';
 import { casuals, onSpot } from '../anim/motion.js';
 import { Referee } from './referee.js';
@@ -72,7 +72,7 @@ export class Match {
   }
   /** Out on their feet: wobbling, wide open, and unable to do anything but shake it off. */
   groggy(f, t = 2.3) { f.setState('groggy', { dur: t, hits: 0 }); f.play('groggy', { fade: .16 }); f.daze = 0; f.vx = f.vz = 0; f.combo = f.hits = 0; this.emit('groggy', { f }); }
-  toDown(f, type, extra = 0) { f.downType = type; f.setState('down', { dur: downTime(f.hp, extra * .8 + (f.stats.stamina < 5 ? .2 : 0) + (f.wreck ? 1.3 : 0)), push: 0, stomps: 0 }); f.wreck = false; f.play(type === 'prone' ? 'prone' : 'supine', { fade: .16 }); f.vx = f.vz = 0; f.clampRing(2.5); }
+  toDown(f, type, extra = 0, slam) { f.downType = type; f.setState('down', { dur: downTime(f.hp, extra * .8 + slamTime(slam, f.hp) + (f.stats.stamina < 5 ? .2 : 0) + (f.wreck ? 1.3 : 0)), push: 0, stomps: 0 }); f.wreck = false; f.play(type === 'prone' ? 'prone' : 'supine', { fade: .16 }); f.vx = f.vz = 0; f.clampRing(2.5); }
   getUp(f) { const kip = f.downType === 'supine' && f.hp > 45 && f.stats.speed >= 7; f.setState('getup', {}); f.play(kip ? 'kipup' : f.downType === 'prone' ? 'getupFront' : 'getupBack', { fade: .10, speed: 1.55 }); if (f.wind && f.hp < 26) { f.wind = false; f.mom.streak = 0; f.mom.add(38); f.hp = Math.min(100, f.hp + 8); this.emit('secondWind', { f }); this.arena.roar(.95); } }
 
   // ---------------------------------------------------------------- per-fighter state machine
@@ -99,8 +99,9 @@ export class Match {
       case 'getup': if (p.any) f.mash = this.time; if (f.ct >= c.dur) { if (this.time - (f.mash ?? -9) < .25) f.settle = this.time + .25; f.bake(c.keys[c.keys.length - 1].c, f); f.clip = null; this.idle(f, .12); if (f.out) f.clampRing(); f.safe = this.time + .35; } return;
       case 'win': if (f.again) { this.faceCamera(f, dt * 1.2); if (f.ct >= c.dur) f.play(f.again, { fade: .3 }); } return;
       case 'taunt': return this.showingOff(f, dt);
-      case 'climb': if (f.ct >= c.dur) { f.x = f.o.cx * 2.96; f.z = f.o.cz * 2.96; f.yaw = wrap(f.yaw + Math.PI); f.y = 1.23; f.setState('perch'); f.play('perch', { fade: .12 }); this.emit('perch', { f }); this.arena.roar(.8); } else { const u = clamp(f.t / .3); f.x += (f.o.cx * 2.60 - f.x) * u * .3; f.z += (f.o.cz * 2.60 - f.z) * u * .3; f.yaw = turn(f.yaw, f.o.a, dt * 12); f.y = (1.23 - 1.23 * f.scale) * clamp(f.ct / c.dur); } return;
-      case 'perch': f.yaw = turn(f.yaw, f.angTo(o), dt * 5); if ((p.strike || p.special || p.grapple) && f.t > .15 || f.t > 3.2) this.dive(f); return;
+      case 'climb': { const u = clamp(f.t / f.o.T), h = .5 + .45 * heft(f.def.wt); f.ct = c.dur * (u - h * Math.sin(u * 6 * Math.PI) / (6 * Math.PI)); } if (f.t >= f.o.T) { // up in three heaves, the heavier the more they stop between them
+        f.x = f.o.cx * 2.96; f.z = f.o.cz * 2.96; f.yaw = wrap(f.yaw + Math.PI); f.y = 1.23; f.setState('perch'); f.play(f.showT = f.showT === 'topPoint' ? 'topArms' : 'topPoint', { fade: .14, speed: SOLO.topArms.dur / POSE }); this.emit('perch', { f }); this.arena.roar(.8); } else { const u = clamp(f.t / .3); f.x += (f.o.cx * 2.60 - f.x) * u * .3; f.z += (f.o.cz * 2.60 - f.z) * u * .3; f.yaw = turn(f.yaw, f.o.a, dt * 12); f.y = (1.23 - 1.23 * f.scale) * clamp(f.ct / c.dur); } return;
+      case 'perch': f.yaw = turn(f.yaw, f.angTo(o), dt * 5); if (p.strike || p.special || p.grapple) f.o.go = 1; if (f.t >= POSE) { if (f.o.go || f.t > POSE + 2.5) return this.dive(f); if (f.clipName !== 'perch') f.play('perch', { fade: .2 }); } return;
       case 'dive': return this.diving(f, dt);
       case 'throw': { const u = 1 - clamp(f.t / .16), e = 1 - u * u; f.x = f.o.x + f.o.mx * e; f.z = f.o.z + f.o.mz * e; f.clampRing(); if (f.t > .14) f.yaw = turn(f.yaw, f.angTo(o), dt * 9); if (f.ct >= c.dur) this.idle(f, .12); return; }
       case 'exit': return this.exiting(f);
@@ -313,7 +314,7 @@ export class Match {
   endMove() {
     const M = this.move, { a, v, clip } = M; this.move = null; if (M.loose) { a.bake(clip.a.keys[clip.a.keys.length - 1].c, M.anchor); a.y = a.base; a.clampRing(2.66); this.idle(a, .2); return; } const ka = clip.a.keys, kv = clip.v.keys; const an = M.anchor;
     a.bake(ka[ka.length - 1].c, an); v.bake(kv[kv.length - 1].c, an, a.scale / v.scale); a.y = a.base; v.y = v.base; a.clampRing(2.66); v.clampRing(2.66); a.rig.flail = v.rig.flail = 0; this.idle(a, .2);
-    if (clip.end === 'supine' || clip.end === 'prone') this.toDown(v, clip.end, M.finisher ? 2.2 : M.grade === 'heavy' ? .8 : M.id === 'backdrop' ? .3 : 0); else if (clip.end === 'groggy') this.groggy(v, 1.6);
+    if (clip.end === 'supine' || clip.end === 'prone') this.toDown(v, clip.end, M.id === 'backdrop' ? .3 : 0, M.finisher ? 'finisher' : M.grade); else if (clip.end === 'groggy') this.groggy(v, 1.6);
     else this.idle(v, .2);
     this.emit('moveEnd', M);
   }
@@ -340,7 +341,7 @@ export class Match {
     const o = f.opp, d = f.dist(o), c = this.corner(f); if (f.out) { if (this.nearRing(f)) return this.rollIn(f); if (o.st === 'down' && d < 1.65) return this.emit('noPin', { f }); } if (o.st === 'down' && d < 1.65) return this.startPin(f, o);
     if (!c && this.canFlip(f)) { if (this.grab(f, GRIP.throw)) { this.reach(f); f.o.flip = true; f.lastGrapple = this.time; } return; }
     const n = !c && this.atRopes(f); if (n) return this.climbOut(f, n);
-    if (c) { f.setState('climb', { ...c, a: Math.atan2(c.cx, c.cz) }); f.play('climb', { fade: .12, speed: 1.15 + f.stats.speed * .04 + .3 }); f.vx = f.vz = 0; this.emit('climb', { f }); return; }
+    if (c) { f.setState('climb', { ...c, a: Math.atan2(c.cx, c.cz), T: climbTime(f.def.wt, f.stats.speed) }); f.play('climb', { fade: .12, speed: 0 }); f.vx = f.vz = 0; this.emit('climb', { f }); return; }
     const list = casuals(f.def), t = list[f.showN = ((f.showN ?? -1) + 1) % list.length]; f.setState('taunt', { pay: 0 }); f.reachAt = [0, 0]; f.play(t, { speed: SOLO[t].speed || 1.3 }); f.vx = f.vz = 0;
   }
   dive(f) {
@@ -351,7 +352,7 @@ export class Match {
   diving(f, dt) {
     const o = f.opp, D = f.o, u = clamp(f.t / D.dur); f.x = D.x0 + (D.tx - D.x0) * u; f.z = D.z0 + (D.tz - D.z0) * u; f.y = 1.23 + (D.y1 - 1.23) * u + 4 * .62 * u * (1 - u); if (u < 1 || D.done) return; D.done = 1; f.out = D.y1 < 0; f.y = f.base; f.clampRing(2.66);
     const down = DOWNED.has(o.st), t = down ? o.chest : o, dd = Math.hypot(t.x - f.x, t.z - f.z), hit = o.out === f.out && dd < (down ? 1.0 : .95) && !['getup', 'move'].includes(o.st) && !this.dodging(o); this.emit('thud', { f, y: f.base, x: f.x, z: f.z, p: 1.2 });
-    if (hit) { this.hurt(o, f, 'dive', { scale: f.out ? HARD : 1, name: moveName(f.def, D.id), big: true, pos: { x: f.x, y: f.y + .5, z: f.z } }); f.tally.moves++; this.stats.moves++; this.hitstop(.14); this.slowmo(.3, .4); if (down) { o.o.dur = (o.o.dur || 0) + 1.6; o.rig.hit(18, 0, 0); } else this.knock(o, 'fallBack', f); f.x -= Math.sin(f.yaw) * .55; f.z -= Math.cos(f.yaw) * .55; f.setState('fall', { clip: 'x', thud: 1 }); f.clip = SOLO.getupFront; f.ct = 0; f.cs = 1.15; f.rig.fade(.22); f.st = 'getup'; }
+    if (hit) { this.hurt(o, f, 'dive', { scale: (f.out ? HARD : 1) * splashScale(f.def.wt, f.stats.power), name: moveName(f.def, D.id), big: true, pos: { x: f.x, y: f.y + .5, z: f.z } }); f.tally.moves++; this.stats.moves++; this.hitstop(.14); this.slowmo(.3, .4); if (down) { o.o.dur = (o.o.dur || 0) + 1.6; o.rig.hit(18, 0, 0); } else this.knock(o, 'fallBack', f); f.x -= Math.sin(f.yaw) * .55; f.z -= Math.cos(f.yaw) * .55; f.setState('fall', { clip: 'x', thud: 1 }); f.clip = SOLO.getupFront; f.ct = 0; f.cs = 1.15; f.rig.fade(.22); f.st = 'getup'; }
     else { this.hurt(f, null, 'crash', { scale: f.out ? HARD : 1, name: 'NOBODY HOME', big: true }); this.emit('crash', { f }); this.toDown(f, 'prone', .6); }
   }
   startPin(f, o) {

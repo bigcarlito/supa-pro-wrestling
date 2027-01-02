@@ -107,4 +107,9 @@ test('the more hurt, the longer on the mat, and only switching buttons gets you 
   const d = { dur: 4 }; assert.equal(R.pushUp(d, ['strike']), 'ok'); d.gap = 0; assert.equal(R.pushUp(d, ['strike']), 'same'); assert.equal(d.push, R.PUSH); assert.equal(R.pushUp(d, ['strike', 'kick']), 'ok'); assert.equal(R.pushUp(d, ['grapple']), null, 'too close together'); assert.equal(d.push, R.PUSH * 2); assert.equal(R.pushUp(d, []), null);
   assert.ok(R.upness(1, d) > 1 / 4); assert.equal(R.upness(9, d), 1);
 });
+test('top rope: the small and quick make it on a slammed opponent a quarter hurt, the huge only on one who is nearly done', () => {
+  const need = (lb, sp, walk) => R.climbTime(lb, sp) + R.POSE + walk, mat = (hp) => (R.downTime(hp) + R.slamTime('heavy', hp)) / (1 + R.cpuPushes(.5, 0) * R.PUSH); // on the mat against an average computer wrestler with no momentum
+  assert.ok(mat(75) > need(196, 10, .5), 'cometa'); assert.ok(mat(90) < need(196, 10, .5), 'not on a fresh one'); for (const [lb, sp] of [[468, 4], [447, 4]]) { assert.ok(mat(35) < need(lb, sp, .6)); assert.ok(mat(15) > need(lb, sp, .6)); }
+  const hit = (lb, power) => R.damage('dive', { power }, { stamina: 7 }, 1, R.splashScale(lb, power)); assert.ok(Math.abs(hit(468, 10) / hit(196, 5) - 468 / 196) < 1e-9, 'damage goes by weight');
+});
 test('a computer wrestler with momentum fights to their feet faster', () => { let p = 0; for (const m of [0, 25, 50, 75, 100]) { const r = R.cpuPushes(.5, m); assert.ok(r > p); p = r; } assert.ok(R.cpuPushes(.5, 100) > 3 * R.cpuPushes(.5, 0));  const q = new Momentum(); q.v = 80; q.taken(14); assert.ok(q.v < 40 && q.heart === 80, 'a big hit does not take the fight out at once'); for (let i = 0; i < 300; i++) q.tick(.1); assert.ok(q.heart < 10); });
