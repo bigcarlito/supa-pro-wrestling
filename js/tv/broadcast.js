@@ -19,7 +19,7 @@ export class Broadcast {
         if (d >= 8) sfx('ooh', { v: .35 + power * .3, vary: .1 });
         if (e.broken >= 18) say('broken', 4, { chance: .7 }); else if (by && by.mom.streak > 22 && by.mom.streak - d <= 22) say('streak', 4); else if (kind === 'heavyStrike') say('strike', 2, { chance: .3 }); else if (kind === 'running') say('running', 4, { chance: .75 }); if (f.hp < 25 && f.hp + d >= 25) com.then('low', 3, 1.4); break;
       }
-      case 'supa': arena.rig.hit(1); sfx('supa'); sfx('pop', { delay: .15 }); fx.sparks(e.f.x, e.f.base + .1, e.f.z, 60, e.f.def.color, 6, 5); fx.shock(e.f.x, e.f.z, 2, e.f.base); if (!demo) hud.callout('SUPA MODE!', { sub: `${e.f.def.short}'S FINISHER IS READY`, color: '#ffc61a', life: 1.8 }); post.punch = .9; say('supa', 7); this.theme(e.f); break;
+      case 'supa': arena.rig.hit(1); sfx('supa'); sfx('pop', { delay: .15 }); fx.sparks(e.f.x, e.f.base + .1, e.f.z, 60, e.f.def.color, 6, 5); fx.shock(e.f.x, e.f.z, 2, e.f.base); if (!demo) hud.callout('SUPA MODE!', { sub: `${e.f.def.short}'S FINISHER IS READY. GRAPPLE AND HIT THE GOLD`, color: '#ffc61a', life: 1.8 }); post.punch = .9; say('supa', 7); this.theme(e.f); break;
       case 'supaEnd': sfx('bad', { v: .4 }); this.theme(null); break;
       case 'slam': this.slam(e.x, e.z, e.p, e.main, e.y); if (e.main && e.p > .8) this.app.arena.rig.hit(e.M.finisher ? 1.2 : e.p * .45); if (e.main && e.M.finisher) { fx.sparks(e.x, e.y + .1, e.z, 90, e.M.a.def.color, 7, 6); post.punch = 1.1; } break;
       case 'thud': this.slam(e.x, e.z, e.p * .9, true, e.y); break;

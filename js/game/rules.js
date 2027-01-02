@@ -57,6 +57,8 @@ export function zoneHalf(grade, { zone = 1, tired = 0, stat = 5, tech = 5, hold 
 /** Marker position 0..1 at time t, plus which pass it is on (-1 once the meter has expired). */
 export function marker(t) { let i = 0; for (; i < SWEEPS.length; i++) { if (t < SWEEPS[i]) break; t -= SWEEPS[i]; } if (i >= SWEEPS.length) return { x: 1, pass: -1, left: 0 }; const u = t / SWEEPS[i]; return { x: i % 2 ? 1 - u : u, pass: i, left: SWEEPS[i] - t }; }
 export function scorePress({ grade, x, center, half }) { const dist = Math.abs(x - center); return { grade, dist, hit: dist <= half, timing: Math.round(100 * clamp(1 - dist / 0.22)), perfect: dist <= half && dist < 0.018 }; }
+/** In SUPA MODE a slam or hold that lands in the gold becomes the finisher, whichever button it was. `gold` is the finisher's half-width, or nothing outside SUPA MODE. */
+export const upgrade = (grade, x, center, gold) => (gold && (grade === 'light' || grade === 'heavy') && Math.abs(x - center) <= gold ? 'finisher' : grade);
 /** a, b are scorePress results or null (never pressed). Closest press inside its own zone wins. Returns 0, 1 or -1 for a stalemate. */
 export function resolveLockup(a, b) { if (!a?.hit && !b?.hit) return -1; if (!a?.hit || !b?.hit) return a?.hit ? 0 : 1; return a.dist <= b.dist ? 0 : 1; }
 /** Once the marker is further past the centre than the best press so far, nobody can beat it. */

@@ -50,6 +50,8 @@ Three unanswered taps make the fourth a strong one. Away and kick is a leg sweep
 
 **The grapple meter.** The orange bar under your momentum. A grapple uses half of it and a rope throw a quarter. Run it dry and you can't grab anyone until it is back past the notch. It refills slowly on its own and faster when your strikes land, and SUPA MODE fills it at once.
 
+**Finishers.** In SUPA MODE the gold zone appears. Land any slam or hold in it, or press the special button there, and it becomes your finisher. Outside the gold you get the normal move.
+
 **Mix it up.** The same grapple move does full damage twice, then 75%, 55%, 40% and 30% each time in a row. Any other slam or hold brings it back. Whips and strikes in between don't, and finishers never wear out. The lock-up shows what a worn move is worth. The numbers are `WORN` in `js/game/rules.js`.
 
 **Defence.** Strikes beat grabs, grabs beat blocks, blocks beat strikes. A block takes a sliver of damage and wears down a guard meter; an empty meter means a broken guard. A block raised in the last sixth of a second is a parry and leaves the attacker groggy. The attacker is slow to recover from a block, and hitting back right away does half as much damage again. A dodge avoids everything for a moment. Grapple just before a strike lands still catches it, and grapple as someone charges is a back body drop.
