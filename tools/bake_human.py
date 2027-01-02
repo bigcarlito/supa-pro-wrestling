@@ -127,11 +127,17 @@ CAP, BALL = np.array([.15, .09, -.04]), np.array([.94, .93, .96])  # the shoulde
 def cap(v, a, e, sx, amount):
     c = a + CAP * [sx, 1, 1]; p = v[:NB] - c; g = p / np.maximum(np.linalg.norm(p / BALL, axis=1), 1e-6)[:, None]; t = (v[:NB] - a) @ unit(e - a); X = v[:NB, 0] * sx - c[0] * sx
     k = sm(-.66, .12, X) * sm(.72, .34, t) * (v[:NB, 1] > a[1] - 1.1) * sm(1.5, 1.2, np.linalg.norm(p, axis=1)); v[:NB] += (g - p) * (k * amount)[:, None]
+# the upper arm is a tapering bone with egg-shaped muscles on it: [middle and half length along the arm, thickness, how far off the bone, which way: front, out]
+BELLIES = [[.61, .74, .69, .36, (.97, .25)], [.57, .90, .61, .26, (-.80, .60)]]
+def belly(v, a, d, o, f, L, hold):
+    q = v[:NB] - a; s = q @ d; t = s / L; r = q - np.outer(s, d); l = np.maximum(np.linalg.norm(r, axis=1), 1e-6); n = r / l[:, None]; R = [np.interp(t, [.3, .5, .9, 1.1], [.52, .50, .46, .46])]
+    for m, A, T, off, (df, do) in BELLIES: w = f * df + o * do; w /= np.linalg.norm(w); c = n @ w; p2 = T ** 2 * np.clip(1 - ((s - m * L) / A) ** 2, 0, 1); k = p2 - off ** 2 * (1 - c ** 2); R.append(np.where(k > 0, off * c + np.sqrt(np.maximum(k, 0)), 0))
+    R = np.log(sum(np.exp(18 * x_) for x_ in R) / 1.6) / 18; v[:NB] += n * ((R - l) * hold * sm(.32, .46, t) * sm(1.0, .86, t))[:, None]
 def bulge(v, J, amount):
     for s, sd, sx in (('L', 'Left', 1), ('R', 'Right', -1)):
         a, e = J[sd + 'Arm'], J[sd + 'ForeArm']; cap(v, a, e, sx, amount); L = np.linalg.norm(e - a); d = (e - a) / L; o = np.array([sx * .707, .707, 0]); o = unit(o - d * (o @ d)); f = np.cross(d, o); f *= np.sign(f[2]); q = v[:NB] - a; t = q @ d / L; r = q - np.outer(t * L, d); n = r / np.maximum(np.linalg.norm(r, axis=1), 1e-6)[:, None]
         g = lambda k: np.interp(t, np.linspace(-.3, 1.4, 171), np.convolve(np.pad(np.interp(np.linspace(-.3, 1.4, 171), AT, SWELL[k]), 5, mode='edge'), np.hanning(13)[1:-1] / np.hanning(13).sum(), 'valid'))
-        co, cf = n @ o, n @ f; w = np.stack([np.clip(co, 0, 1) ** 2, np.clip(cf, 0, 1) ** 2, np.clip(-cf, 0, 1) ** 2, np.clip(-co, 0, 1) ** 2]); k = w[0] * g('out') + w[1] * g('front') + w[2] * g('back') + w[3] * .4 * g('front') * sm(.45, .6, t); hold = sm(.05, .5, W[:, b('arm' + s)] + W[:, b('fore' + s)] + .8 * W[:, b('clav' + s)] * np.clip(co, 0, 1)); v[:NB] += r * (k * hold * amount)[:, None]; near = (hold * sm(-.25, -.05, t) * sm(1.15, .95, t))[:, None]
+        co, cf = n @ o, n @ f; w = np.stack([np.clip(co, 0, 1) ** 2, np.clip(cf, 0, 1) ** 2, np.clip(-cf, 0, 1) ** 2, np.clip(-co, 0, 1) ** 2]); k = w[0] * g('out') + w[1] * g('front') + w[2] * g('back') + w[3] * .4 * g('front') * sm(.45, .6, t); hold = sm(.05, .5, W[:, b('arm' + s)] + W[:, b('fore' + s)] + .8 * W[:, b('clav' + s)] * np.clip(co, 0, 1)); v[:NB] += r * (k * hold * amount)[:, None]; belly(v, a, d, o, f, L, hold * amount); near = (hold * sm(-.25, -.05, t) * sm(1.15, .95, t))[:, None]
         for _ in range(3): v[:NB] += (diffuse(v[:NB].copy(), 1, .5) - v[:NB]) * near
 def elbow(v, J, size, taper, ulna):
     """A bony point at the back of the elbow. The arm is narrow around it, so it shows as a corner when the arm bends."""
@@ -236,4 +242,4 @@ data = {'n': N, 'skin': NB, 'lo': lo.tolist(), 'hi': hi.tolist(), 'rest': quant(
     'lip': b64(np.round(lip * 255), 'u1'), 'inside': b64(np.round(inside * 255), 'u1'), 'gum': b64(gum * 255, 'u1'), 'eye': {'r': R_eye, 'c': sol[:3].tolist(), 'L': b64(EYE[lean[EYE][:, 0] > 0], '<u2'), 'R': b64(EYE[lean[EYE][:, 0] < 0], '<u2')}, 'hands': hands, 'handShapes': {k: sparse(v) for k, v in morphs.items()}, 'face': {k: sparse(v) for k, v in face.items()}, 'looks': {k: sparse(v) for k, v in looks.items()}, 'parts': parts}
 s = json.dumps(data); open(out, 'w').write(s); print(out, len(s) // 1024, 'KB')
 if len(sys.argv) > 4:  # for looking at while working on this file
-    np.savez(sys.argv[4], C=np.array(C), W=W, skin=skin, **{'f_' + k: v for k, v in face.items()}, **{'h_' + k: v for k, v in morphs.items()}, **{'l_' + k: v for k, v in looks.items()}, tall=np.concatenate([tri(k) for k in F]))
+    np.savez(sys.argv[4], C=np.array(C), arm=np.array([JC[1]['LeftArm'], JC[1]['LeftForeArm']]), W=W, skin=skin, **{'f_' + k: v for k, v in face.items()}, **{'h_' + k: v for k, v in morphs.items()}, **{'l_' + k: v for k, v in looks.items()}, tall=np.concatenate([tri(k) for k in F]))

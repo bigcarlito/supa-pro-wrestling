@@ -45,7 +45,7 @@ on = ~np.isnan(P[:, :, 0]); pt, qn, pu, pv = P[on], unit(Q[on]), U[on], V[on]; p
 
 VX = M * [0, 1, 1] + np.abs(M) * [1, 0, 0]; dots = len(pt); pt, qn = np.vstack([pt, VX]), np.vstack([qn, np.c_[N[:, 0] * np.where(M[:, 0] < 0, -1, 1), N[:, 1:]]])  # the points of the skin come along: they are pressed in too
 
-# ---- the lines. (view, strength, points): f front (x, y), b back (x, y), o outside (z, y), a the arm from outside (z, y)
+# ---- the lines. (view, strength, points): f front (x, y), b back (x, y), o outside (z, y), a the arm from outside (z, y), u on the upper arm (along, degrees around)
 L = [
     ('f', .9, [(0, 12.95), (0, 12.2), (0, 11.4)]),  # breastbone
     ('f', 1.1, [(.04, 11.42), (.45, 11.24), (.9, 11.2), (1.3, 11.36), (1.7, 11.66), (2.02, 12.0)]),  # under the chest
@@ -58,12 +58,12 @@ L = [
     ('f', 1.0, [(1.85, 11.20), (1.45, 11.08), (1.14, 10.84)]), ('f', 1.05, [(1.74, 10.84), (1.38, 10.72), (1.10, 10.46)]), ('f', .95, [(1.50, 10.44), (1.24, 10.34), (1.06, 10.10)]),  # ribs
     ('f', .8, [(2.06, 11.3), (1.84, 10.72), (1.46, 10.22)]), ('f', .6, [(1.40, 9.96), (1.16, 9.68), (.90, 9.40)]),  # the wings from the front, and the waist
     ('f', .9, [(1.42, 9.05), (1.05, 8.82), (.68, 8.4), (.36, 7.95)]),  # the V at the hips
-    ('f', 1.1, [(2.12, 12.06), (2.55, 12.10), (3.0, 12.16), (3.34, 12.16)]), ('b', 1.1, [(2.1, 12.20), (2.6, 12.24), (3.05, 12.24), (3.36, 12.14)]),  # under the shoulder
+    ('u', 1.0, [(.29, 105), (.35, 65), (.41, 12), (.37, -40), (.29, -95)]),  # under the shoulder
+    ('u', .9, [(.42, 26), (.55, 33), (.70, 33), (.86, 48)]), ('u', .9, [(.44, 166), (.58, 160), (.74, 152), (.88, 128)]), ('u', .18, [(.48, 94), (.62, 93), (.76, 92)]),  # biceps: an edge on either side, and the faintest split
+    ('u', .45, [(.44, -14), (.57, -11), (.72, -12), (.88, -30)]), ('u', .9, [(.42, -96), (.53, -93), (.64, -88)]), ('u', .7, [(.64, -88), (.76, -66), (.88, -62)]), ('u', .7, [(.64, -88), (.76, -114), (.88, -118)]),  # triceps
     ('f', .5, [(2.05, 13.12), (2.55, 12.84), (3.02, 12.42)]), ('b', .6, [(2.0, 13.05), (2.55, 12.80), (3.06, 12.42)]),  # its three heads
-    ('f', 1.1, [(2.50, 11.72), (2.86, 11.24), (3.20, 10.86)]), ('f', 1.1, [(3.34, 12.02), (3.56, 11.74), (3.68, 11.30)]), ('f', .9, [(3.18, 10.86), (3.44, 11.00), (3.68, 11.30)]), ('f', .4, [(2.94, 11.86), (3.14, 11.58), (3.36, 11.24)]),  # biceps
-    ('a', .9, [(-.02, 12.05), (.20, 11.55), (.50, 11.05)]), ('a', 1.0, [(.42, 11.0), (.82, 10.56), (1.28, 10.08)]), ('a', .9, [(.14, 10.60), (.56, 10.22), (1.04, 9.90)]), ('f', 1.1, [(3.60, 11.26), (3.94, 11.04), (4.24, 10.66), (4.46, 10.26)]), ('f', 1.0, [(3.84, 11.38), (4.20, 11.04), (4.48, 10.56)]),  # down the forearm, and between biceps and triceps, on the outside
+    ('a', 1.0, [(.42, 11.0), (.82, 10.56), (1.28, 10.08)]), ('a', .9, [(.14, 10.60), (.56, 10.22), (1.04, 9.90)]), ('f', 1.1, [(3.60, 11.26), (3.94, 11.04), (4.24, 10.66), (4.46, 10.26)]), ('f', 1.0, [(3.84, 11.38), (4.20, 11.04), (4.48, 10.56)]),  # down the forearm
     ('f', .7, [(3.40, 11.12), (3.86, 10.66), (4.34, 10.14)]), ('f', .55, [(3.28, 10.78), (3.74, 10.34), (4.18, 10.0)]),  # forearm
-    ('b', 1.1, [(2.48, 12.14), (2.82, 11.78), (3.08, 11.42)]), ('b', 1.0, [(3.08, 11.42), (2.98, 11.08), (3.20, 10.78)]), ('b', 1.0, [(3.08, 11.42), (3.38, 11.32), (3.52, 11.02)]),  # triceps
     ('b', .7, [(3.48, 11.22), (3.96, 10.74), (4.44, 10.18)]), ('b', .55, [(3.30, 10.72), (3.78, 10.34), (4.26, 10.0)]),
     ('b', 1.2, [(0, 13.0), (0, 11.5), (0, 10.2), (0, 8.9)]),  # spine
     ('b', .8, [(.04, 10.5), (.42, 11.4), (.86, 12.05), (1.35, 12.62)]),  # below the traps
@@ -75,7 +75,7 @@ L = [
     ('o', .8, [(-.02, 7.8), (.04, 6.6), (0, 5.3)]), ('b', .8, [(1.06, 7.1), (1.12, 6.1), (1.28, 5.2)]),
     ('b', .8, [(1.50, 4.2), (1.52, 3.4), (1.58, 2.5)]), ('b', .7, [(1.05, 2.9), (1.5, 2.45), (2.05, 2.85)]), ('o', .7, [(.10, 4.2), (.14, 3.2), (.16, 2.0)]),
 ]
-VEIN = [('f', 1.5, [(2.92, 11.96), (3.16, 11.66), (3.26, 11.36), (3.50, 11.10), (3.76, 10.94), (4.02, 10.66), (4.30, 10.28)]), ('f', 1.1, [(3.50, 11.10), (3.58, 10.80), (3.86, 10.50), (4.12, 10.14)])]
+VEIN = [('u', 1.0, [(.46, 66), (.60, 58), (.74, 68), (.88, 84)]), ('f', 1.3, [(3.50, 11.10), (3.76, 10.94), (4.02, 10.66), (4.30, 10.28)]), ('f', 1.0, [(3.50, 11.10), (3.58, 10.80), (3.86, 10.50), (4.12, 10.14)])]
 BONE = [('f', 1, [(.10, 13.06), (.6, 13.13), (1.2, 13.24), (1.8, 13.26)])]  # the collarbone itself
 VIEW = {'f': (0, 2, 1), 'b': (0, 2, -1), 'o': (2, 0, 1), 'a': (2, 0, 1)}
 def spline(q):
@@ -83,15 +83,23 @@ def spline(q):
     for i in range(1, len(e) - 2): t = np.linspace(0, 1, 24, endpoint=False)[:, None]; a, b_, c_, d = e[i - 1:i + 3]; o.append(.5 * (2 * b_ + (c_ - a) * t + (2 * a - 5 * b_ + 4 * c_ - d) * t ** 2 + (3 * b_ - a - 3 * c_ + d) * t ** 3))
     return np.vstack(o + [q[-1:]])
 half = tri[(M[tri][:, :, 0].mean(1) > 0) & (M[tri][:, :, 1].max(1) < 13.6)]; A = M[half]
+def along(o):
+    o = np.array(o); g = o[:, :3]; l = np.r_[0, np.cumsum(np.linalg.norm(np.diff(g, axis=0), axis=1))]; s = np.linspace(0, l[-1], max(8, int(l[-1] / .008))); R = np.stack([np.interp(s, l, o[:, k]) for k in range(6)], 1); R = gaussian_filter1d(R, 7, axis=0, mode='nearest'); return R, s / l[-1]
+a0, a1 = D['arm']; AD = a1 - a0; AU = unit(AD); AO = np.array([.707, .707, 0]); AO = unit(AO - AU * (AO @ AU)); AF = np.cross(AU, AO); AF *= np.sign(AF[2])
+def ray(t, deg):
+    """The skin of the upper arm, seen from its bone: how far along, and which way (0 out, 90 front, -90 back)."""
+    w = np.radians(deg); n = AO * np.cos(w) + AF * np.sin(w); c = a0 + AD * t; e1, e2 = A[:, 1] - A[:, 0], A[:, 2] - A[:, 0]; h = np.cross(n, e2); d = (e1 * h).sum(1); d = np.where(np.abs(d) < 1e-9, 1e9, d); q = c - A[:, 0]; u = (q * h).sum(1) / d; g = np.cross(q, e1); v = (g * n).sum(1) / d; r = (e2 * g).sum(1) / d; k = (u > -1e-4) & (v > -1e-4) & (u + v < 1.0001) & (r > .1) & (r < 1.3); j = np.where(k)[0]
+    return None if not len(j) else (lambda i: np.r_[c + n * r[i], unit(np.cross(e1[i], e2[i]))])(j[np.argmin(r[j])])
 def lay(view, q):
     """Drop a drawn line onto the skin, seen from one side."""
+    if view == 'u': o = [z for z in (ray(*z) for z in spline(q)) if z is not None]; return along(o)
     h, d, sg = VIEW[view]; o = []
     for x, y in spline(q):
         x = max(x, .004) if h == 0 else x; a, b_, c_ = A[:, 0], A[:, 1], A[:, 2]; den = (b_[:, 1] - c_[:, 1]) * (a[:, h] - c_[:, h]) + (c_[:, h] - b_[:, h]) * (a[:, 1] - c_[:, 1]); den = np.where(np.abs(den) < 1e-9, 1e9, den); u = ((b_[:, 1] - c_[:, 1]) * (x - c_[:, h]) + (c_[:, h] - b_[:, h]) * (y - c_[:, 1])) / den; v = ((c_[:, 1] - a[:, 1]) * (x - c_[:, h]) + (a[:, h] - c_[:, h]) * (y - c_[:, 1])) / den; k = (u > -1e-3) & (v > -1e-3) & (u + v < 1.001) & (np.abs(den) < 1e8)
         if view == 'o': k &= np.abs(A[:, :, 0].mean(1) - 1.1) < 1.3
         if not k.any(): continue
         z = u * a[:, d] + v * b_[:, d] + (1 - u - v) * c_[:, d]; j = np.where(k)[0][np.argmax((z * sg)[k])]; o.append(np.r_[u[j] * a[j] + v[j] * b_[j] + (1 - u[j] - v[j]) * c_[j], unit(np.cross(b_[j] - a[j], c_[j] - a[j]))])
-    o = np.array(o); g = o[:, :3]; l = np.r_[0, np.cumsum(np.linalg.norm(np.diff(g, axis=0), axis=1))]; s = np.linspace(0, l[-1], max(8, int(l[-1] / .008))); R = np.stack([np.interp(s, l, o[:, k]) for k in range(6)], 1); R = gaussian_filter1d(R, 7, axis=0, mode='nearest'); return R, s / l[-1]
+    return along(o)
 def near(view, q, reach):
     R, s = lay(view, q); d, i = cKDTree(R[:, :3]).query(pt, distance_upper_bound=reach, workers=-1); k = np.where(np.isfinite(d))[0]; i = i[k]; face = rise(-.1, .5, (qn[k] * R[i, 3:]).sum(1)); return k, np.maximum(d[k], 1e-4), (pt[k] - R[i, :3]) / np.maximum(d[k], 1e-4)[:, None], s[i], face
 # a groove is a sharp line in a wide, soft valley. Where valleys meet, the deepest one counts, so muscles stay round between them.
