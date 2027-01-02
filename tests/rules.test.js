@@ -101,3 +101,10 @@ test('broken and carried-off furniture stops blocking the way, and comes back fo
   const [x, z] = R.wayRound(-5, 4.5, 5, 4.5); assert.ok(Number.isFinite(x) && Number.isFinite(z));
   R.setBlocks(); assert.equal(R.BLOCKS.length, 3); assert.equal(R.keepOut(-5.9, .6).hit, 'ANNOUNCE TABLE');
 });
+
+test('the more hurt, the longer on the mat, and only switching buttons gets you up faster', () => {
+  const a = R.downTime(100), b = R.downTime(50), c = R.downTime(5); assert.ok(a < 1 && b > a * 2 && c > b * 1.7, [a, b, c].join());
+  const d = { dur: 4 }; assert.equal(R.pushUp(d, ['strike']), 'ok'); d.gap = 0; assert.equal(R.pushUp(d, ['strike']), 'same'); assert.equal(d.push, R.PUSH); assert.equal(R.pushUp(d, ['strike', 'kick']), 'ok'); assert.equal(R.pushUp(d, ['grapple']), null, 'too close together'); assert.equal(d.push, R.PUSH * 2); assert.equal(R.pushUp(d, []), null);
+  assert.ok(R.upness(1, d) > 1 / 4); assert.equal(R.upness(9, d), 1);
+});
+test('a computer wrestler with momentum fights to their feet faster', () => { let p = 0; for (const m of [0, 25, 50, 75, 100]) { const r = R.cpuPushes(.5, m); assert.ok(r > p); p = r; } assert.ok(R.cpuPushes(.5, 100) > 3 * R.cpuPushes(.5, 0));  const q = new Momentum(); q.v = 80; q.taken(14); assert.ok(q.v < 40 && q.heart === 80, 'a big hit does not take the fight out at once'); for (let i = 0; i < 300; i++) q.tick(.1); assert.ok(q.heart < 10); });

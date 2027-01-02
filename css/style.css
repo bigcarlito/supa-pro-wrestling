@@ -301,3 +301,13 @@ html:has(.meter.lock) .outc{top:38rem;left:11%}
 .chip.worn::after{content:attr(data-w);position:absolute;right:.5rem;top:-1.1rem;padding:.25rem .6rem;background:#d81e2c;color:#fff;font:italic 900 1.5rem/1 var(--tv)}
 .chip.gold{flex:0 0 auto;color:#ffe27a;box-shadow:0 0 1.6rem #ffcf3a99}.chip.gold kbd{background:#ffe03a;color:var(--ink);font-size:1.4rem}
 .chip.gold.used{color:var(--ink)}.chip span{overflow:hidden;text-overflow:ellipsis}
+
+/* knocked down: hammer different buttons to fill it and get up */
+.meter.up{top:11rem;bottom:auto;width:58rem;margin-left:-29rem}.meter.up .ttl{justify-content:center;font-size:5rem;margin-bottom:.7rem}.meter.up .ttl em{animation:lowhp .22s infinite alternate}
+.meter.up .track{height:4.6rem}.meter.up .track i{position:absolute;inset:0;transform-origin:0 50%;background:linear-gradient(#fff28a,#ffb400 55%,#ff6a00);will-change:transform}
+.meter.up.full .track i{background:linear-gradient(#d6ffb8,#2fe04e)}.meter.up.full .keys,.meter.up.full .tip{visibility:hidden}
+.meter.up .keys{display:flex;justify-content:center;gap:1rem;margin-top:1.6rem}.meter.up kbd{min-width:4rem;height:3.8rem;font-size:2rem}.meter.up kbd.used{background:#59649c;color:#c3cbee;box-shadow:none;transform:translateY(.3rem)}
+.meter.up.two{top:13.5rem;width:42rem;margin:0}.meter.up.two.l{left:3rem}.meter.up.two.r{left:auto;right:3rem}.meter.up.two .tip{font-size:1.5rem}
+.is-touch.playing .meter.up{top:11rem;bottom:auto;width:46rem;margin-left:-23rem}.is-touch .meter.up kbd{font-size:1.3rem}
+html.is-touch:has(.meter.up) #pausebtn{visibility:hidden}
+@media (prefers-reduced-motion:reduce){.meter.up .ttl em{animation:none}}

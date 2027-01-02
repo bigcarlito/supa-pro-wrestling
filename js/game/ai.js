@@ -1,6 +1,6 @@
 // CPU opponent. Presses the same buttons a player does; skill sets reaction and timing error.
 import { emptyPad, DOWNED, wrap } from './fighter.js';
-import { gauss, SWEEPS, clamp, COUNT_TIME, TRIP, LONG, FULL, GRIP, STRIP, sideOf, keepOut, wayRound } from './rules.js';
+import { gauss, SWEEPS, clamp, COUNT_TIME, cpuPushes, TRIP, LONG, FULL, GRIP, STRIP, sideOf, keepOut, wayRound } from './rules.js';
 export class Brain {
   constructor(m, f, level) { this.m = m; this.f = f; this.lv = level; this.wait = .5; this.plan = null; this.strafe = Math.random() < .5 ? 1 : -1; this.kicky = ['superkick', 'spinkick'].includes(f.def.moves.heavyStrike) ? .6 : .35; }
   /** Decide, then keep a strike button down for as long as this one was meant to be held. */
@@ -9,7 +9,8 @@ export class Brain {
     const f = this.f, o = f.opp, m = this.m, p = emptyPad(), lv = this.lv, d = f.dist(o); this.wait -= dt; this.hold = (this.hold || 0) - dt; const press = (k, v = 1) => { p[k] = v; p.any = 1; }, hit = () => press('strike', Math.random() < this.kicky ? 2 : 1);
     if (f.st === 'lock' && m.lock) { const L = m.lock, q = this.lockPlan; if (q) { p.x = q.px; p.z = q.pz; if (L.mt >= q.t && !L.press[f.idx]) { press({ light: 'strike', heavy: 'grapple', finisher: 'special', whip: 'run' }[q.g]); this.lockPlan = null; } } return p; }
     if (f.st === 'pinned' && m.pin) { if (this.kick != null && m.pin.ct >= this.kick) { press('strike'); this.kick = null; } return p; }
-    if (f.st === 'down' || f.st === 'groggy' || f.st === 'corner') { if (Math.random() < dt * (2 + lv * 6)) press('strike'); return p; }
+    if (f.st === 'down') { if (Math.random() < dt * cpuPushes(lv, f.mom.heart)) press(f.o.key === 'strike' ? 'grapple' : 'strike'); return p; }
+    if (f.st === 'groggy' || f.st === 'corner') { if (Math.random() < dt * (2 + lv * 6)) press('strike'); return p; }
     if (f.st === 'perch') { if (o.st === 'pinned') return p; if (DOWNED.has(o.st) ? f.t > .35 : f.t > 1.1) press('strike'); return p; }
     if (f.st === 'hit') { if (this.hg == null) { this.hg = Math.random() < .15 + lv * .2; this.wait = f.o.dur + .03 + (1 - lv) * .35 * Math.random(); } if (this.hg) { p.guard = 1; this.hold = .25 + Math.random() * .3; } return p; } this.hg = null;
     // landed one: their turn now, so cover up or wait for the answer
@@ -32,11 +33,11 @@ export class Brain {
     const c = DOWNED.has(o.st) ? o.chest : o, dd = Math.hypot(c.x - f.x, c.z - f.z);
     if (o.st === 'down') {
       if (f.out && this.job !== 'down') { this.job = 'down'; const r = Math.random(); this.act = r < .22 + m.count.top * .03 ? 'leave' : r < .7 ? 'stomp' : 'pickup'; this.wait = .15 + (1 - lv) * .45; }
-      if (this.act === 'leave') return this.goIn(p, press); if (this.job !== 'down') { this.job = 'down'; const r = Math.random(), big = o.lastBigT < 5 ? o.lastBig : 'none', canPin = (f.noPin || 0) < m.time, pin = !canPin ? 0 : big === 'finisher' ? 1 : o.hp < 12 ? .85 : o.hp < 30 ? .42 : big !== 'none' && o.hp < 55 ? .20 : .03; const corner = Math.min(...[[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([x, z]) => Math.hypot(f.x - x * 2.5, f.z - z * 2.5))); this.act = r < pin ? 'pin' : r < pin + (f.stats.speed - 3) * .07 && corner < 2.7 && o.o.dur - o.t > 1.7 ? 'climb' : r < pin + .5 ? 'stomp' : r < pin + .62 && f.mom.v < 95 ? 'taunt' : 'pickup'; this.wait = .15 + (1 - lv) * .45; }
+      if (this.act === 'leave') return this.goIn(p, press); if (this.job !== 'down') { this.job = 'down'; const r = Math.random(), big = o.lastBigT < 5 ? o.lastBig : 'none', canPin = (f.noPin || 0) < m.time, pin = !canPin ? 0 : big === 'finisher' ? 1 : o.hp < 12 ? .85 : o.hp < 30 ? .42 : big !== 'none' && o.hp < 55 ? .20 : .03; const corner = Math.min(...[[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([x, z]) => Math.hypot(f.x - x * 2.5, f.z - z * 2.5))); this.act = r < pin ? 'pin' : r < pin + (f.stats.speed - 3) * .07 && corner < 2.7 && o.downLeft > 1.7 ? 'climb' : r < pin + .5 ? 'stomp' : r < pin + .62 && f.mom.v < 95 ? 'taunt' : 'pickup'; this.wait = .15 + (1 - lv) * .45; }
       if (this.act === 'pickup' && (!grip || Math.random() < .35)) this.act = 'stomp';
       if (this.act === 'climb') { const cx = Math.sign(f.x) || 1, cz = Math.sign(f.z) || 1, e = { x: cx * 2.45, z: cz * 2.45 }; const q = Math.hypot(e.x - f.x, e.z - f.z); if (m.corner(f) && q < .7) press('special'); else this.go(p, e, q, .1); return p; }
       if (this.act === 'taunt') { if (d < 1.8 && this.wait > -.6) { this.go(p, { x: f.x * 2 - o.x, z: f.z * 2 - o.z }, 2, 0); return p; } press('special'); this.act = 'pickup'; return p; }
-      if (dd > 1.05) this.go(p, c, dd, .6); if (dd < 1.35 && this.wait < 0) { press({ pin: 'special', stomp: 'strike', pickup: 'grapple' }[this.act]); if (this.act === 'stomp') { this.big = Math.random() < .45 ? (o.o.dur - o.t > 1.4 ? FULL : LONG) + .06 : 0; this.act = Math.random() < .45 ? 'stomp' : o.hp < 24 && !f.out && (f.noPin || 0) < m.time ? 'pin' : grip && Math.random() < .55 ? 'pickup' : 'stomp'; } this.wait = .25 + (1 - lv) * .5; } return p;
+      if (dd > 1.05) this.go(p, c, dd, .6); if (dd < 1.35 && this.wait < 0) { press({ pin: 'special', stomp: 'strike', pickup: 'grapple' }[this.act]); if (this.act === 'stomp') { this.big = Math.random() < .45 ? (o.downLeft > 1.4 ? FULL : LONG) + .06 : 0; this.act = Math.random() < .45 ? 'stomp' : o.hp < 24 && !f.out && (f.noPin || 0) < m.time ? 'pin' : grip && Math.random() < .55 ? 'pickup' : 'stomp'; } this.wait = .25 + (1 - lv) * .5; } return p;
     }
     this.job = null; const hot = f.mom.supa > 0;
     // they are hung up in the corner: charge if there is room, otherwise work them over

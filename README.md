@@ -44,6 +44,8 @@ Hold a direction to switch between three quick and three power moves. Hold a dir
 
 Punch and kick each have three levels. Tap for a quick hit, press a little longer for a strong one, or hold until your wrestler glows gold and let go for a power strike, which goes straight through a block. Bigger hits hurt more but leave you open for longer, and getting hit while holding knocks you out of it.
 
+**Getting up.** The more hurt you are, the longer you stay down: under a second when fresh, over four when nearly finished, and longer after a finisher. The GET UP! meter fills by itself, and every press fills it more, as long as it isn't the same button as your last one. Getting stomped sets it back. Computer wrestlers play by the same rules with no meter shown: their presses come faster the more momentum they have, or had just before the hit (`heart` in `js/game/rules.js`). `downTime`, `PUSH` and `cpuPushes` there set the timing.
+
 **The daze meter.** Every clean hit fills the other wrestler's yellow bar, bigger hits by more. Landing one of your own clears a little of yours, and it fades if you stay out of trouble. When it is full they go groggy: wobbling, seeing stars and wide open until they shake it off by mashing. Two quick hits are free, and a third, or any strong one, puts them on the mat. Grappling a groggy opponent shrinks their zones.
 
 Three unanswered taps make the fourth a strong one. Away and kick is a leg sweep, which only trips someone already dazed. After landing a hit, away and punch is an uppercut. Hold sideways and press kick for a gut kick, which dazes more than it hurts. On the mat, tap to stomp or hold to drop on them. Presses are remembered for a moment, so early ones still count.

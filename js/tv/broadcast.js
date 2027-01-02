@@ -62,6 +62,7 @@ export class Broadcast {
       case 'counterHit': if (!demo) hud.callout('COUNTER!', { small: true, color: '#7fd0ff', side: e.f.idx ? 'r' : 'l', life: .8 }); break;
       case 'lockup': sfx('grab'); director.set({ k: 'hard', zoom: .94, up: app.input.two ? .72 : .5 }, false); if (!demo) { hud.lockStart(m.lock); say('lockup', 2, { chance: .3 }); } break;
       case 'charge': if (demo) break; sfx('tick', { v: e.n > 2 ? .9 : .5, rate: e.n > 2 ? 1.9 : 1.3 }); if (e.n > 2) { const q = e.f.w.boneWorld(e.f.hb === 2 ? 'shinR' : 'foreR'); fx.sparks(q.x, q.y, q.z, 26, '#ffd23e', 2.4, 3); this.rumble(e.f.idx, .35, 90); } break;
+      case 'push': if (demo || !this.human[e.f.idx]) break; hud.upPress(e.f, e.key, e.ok); if (e.ok) sfx('tick', { v: .45, rate: 1 + e.u * .9 }); else sfx('bad', { v: .22, vary: 0 }); break;
       case 'noGrip': if (!demo) hud.noGrip(e.f); if (this.human[e.f.idx]) sfx('bad', { v: .5, vary: 0 }); break;
       case 'gripBack': if (this.human[e.f.idx]) sfx('good', { v: .45, vary: 0 }); break;
       case 'throwBlocked': if (!demo) hud.callout('THROW BLOCKED!', { small: true, color: '#7fd0ff', side: e.f.idx ? 'r' : 'l', life: .8 }); break;

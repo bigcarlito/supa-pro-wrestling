@@ -13,7 +13,9 @@ export const TIERS = [
 ];
 export const SUPA_TIME = 13;
 export class Momentum {
-  constructor(hype = 5) { this.v = 0; this.streak = 0; this.idle = 0; this.supa = 0; this.hype = hype; this.best = 0; }
+  constructor(hype = 5) { this.v = 0; this.streak = 0; this.idle = 0; this.supa = 0; this.hype = hype; this.best = 0; this.carry = 0; }
+  /** What gets them off the mat: momentum now, or what they had just before they were hit, fading over some seconds. */
+  get heart() { return this.supa > 0 ? 100 : Math.max(this.v, this.carry); }
   get tier() { if (this.supa > 0) return 4; let t = 0; for (let i = 1; i < 4; i++) if (this.v >= TIERS[i].at) t = i; return t; }
   get boost() { return TIERS[this.tier]; }
   /** Returns true at the moment SUPA MODE ignites. */
@@ -24,14 +26,14 @@ export class Momentum {
     return this.add(dmg * 1.12 * snowball * (0.85 + this.hype * 0.03));
   }
   taken(dmg) {
-    const lost = this.streak; this.streak = 0;
+    const lost = this.streak; this.carry = this.heart; this.streak = 0;
     if (this.supa > 0) { if (dmg >= 6) this.supa = Math.max(0, this.supa - dmg * 0.55); if (this.supa <= 0) this.v = 35; return lost; }
     this.v *= 1 - clamp(dmg / 16, 0.12, 0.72); return lost;
   }
   spend() { this.supa = 0; this.v = 20; }
   /** Boosts are temporary: they drain unless you keep up the pressure. Returns true when SUPA MODE runs out. */
   tick(dt) {
-    this.idle += dt;
+    this.idle += dt; this.carry = Math.max(0, this.carry - dt * 5);
     if (this.supa > 0) { this.supa -= dt; if (this.supa <= 0) { this.supa = 0; this.v = 45; this.idle = 0; return true; } return false; }
     if (this.idle > 4.5) this.v = Math.max(0, this.v - dt * 5.5); return false;
   }
@@ -151,6 +153,16 @@ export function aimWhip(x, z, a, held = false, edge = 2.6, pull = 1.25) {
 // ------------------------------------------------------------------ damage and pins
 export const DMG = { jab: 1.9, kick: 2.2, uppercut: 4.6, heavyStrike: 4.8, powerPunch: 8, powerKick: 8.4, sweep: 3, gutkick: 3.4, corner: 3.4, stomp: 1.5, ground: 4.4, running: 5.4, dive: 12, light: 5.6, heavy: 10.4, finisher: 25, backdrop: 8, counter: 6, crash: 6, table: 11, steel: 13 };
 export function damage(kind, att, def, boost = 1, scale = 1) { return DMG[kind] * scale * (0.82 + att.power * 0.035) * (1.14 - def.stamina * 0.024) * boost; }
+/** Knocked down: seconds on the mat with no help, longer the more hurt they are. */
+export function downTime(hp, extra = 0) { const hurt = 1 - clamp(hp / 100); return Math.max(.5, .9 + hurt * 1.7 + hurt * hurt * 2 + extra); }
+/** Getting up: what a press is worth in seconds, and how close together (seconds) two presses can count. */
+export const PUSH = .2, PUSH_GAP = .065;
+/** A wrestler on the mat (d is their down state) presses these buttons. Only a different button from the last one counts. */
+export function pushUp(d, keys) { const k = keys.find((x) => x !== d.key); if (!k) return keys.length ? 'same' : null; if (d.gap > 0) return null; d.key = k; d.gap = PUSH_GAP; d.push = (d.push || 0) + PUSH; return 'ok'; }
+/** How full the get-up meter is, 0 to 1. It fills by itself, faster with good presses. */
+export const upness = (t, d) => clamp((t + (d.push || 0)) / Math.max(.01, d.dur));
+/** Good presses a second from a computer wrestler: skill helps a little, momentum (0 to 100, or SUPA MODE) a lot. */
+export function cpuPushes(level, mom) { return .5 + level * 1.2 + clamp(mom / 100) * 8; }
 /** The same grapple move again and again: full damage twice, then less each time in a row. */
 export const WORN = [1, 1, .75, .55, .4, .3];
 export class Repeats {

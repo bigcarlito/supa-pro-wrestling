@@ -3,7 +3,7 @@ import { moodOf } from '../character/built.js';
 import { Fighter, wrap, turn, LIMIT, CAN_ACT, DOWNED, fitAnchor, SOLO, MOVES, RING, emptyPad } from './fighter.js';
 import { overTop, TOSS, LOCKUP, PIN } from '../anim/clips.js';
 import { posePair } from '../anim/pair.js';
-import { blockHit, pickStrike, pickBack, comboEnder, pressLevel, HOLD_MAX, GRIP, pickRunStrike, STRING, aimWhip, marker, scorePress, upgrade, resolveLockup, settled, HURT, CAUGHT, zoneHalf, damage, kickoutHalf, fatigue, COUNT_TIME, clamp, DMG, TRADE, DAZE_HOLD, DAZE_FADE, DAZE_ANSWER, dazeFrom, stunFor, reaction, SWEEPS, READY, deliberate, FLOOR, STRIP, keepOut, sideOf, RingCount, HARD, overSide } from './rules.js';
+import { blockHit, pickStrike, pickBack, comboEnder, pressLevel, HOLD_MAX, GRIP, pickRunStrike, STRING, aimWhip, marker, scorePress, upgrade, resolveLockup, settled, HURT, CAUGHT, zoneHalf, damage, kickoutHalf, fatigue, COUNT_TIME, clamp, DMG, TRADE, DAZE_HOLD, DAZE_FADE, DAZE_ANSWER, dazeFrom, stunFor, reaction, SWEEPS, READY, deliberate, FLOOR, STRIP, keepOut, sideOf, RingCount, HARD, overSide, downTime, pushUp, upness } from './rules.js';
 import { Brain } from './ai.js';
 import { casuals, onSpot } from '../anim/motion.js';
 import { Referee } from './referee.js';
@@ -19,6 +19,8 @@ const SHOW = { start: .62, full: 1.25, after: .28, most: 2.4, stuck: .9, wait: 5
 const READS = new Set(['carry', 'idle', 'run', 'guard', 'dodge', 'strike', 'runstrike']);
 const SPEED = { bodyslam: 1.12, suplex: 1.08, piledriver: 1.12, germansuplex: 1.08, gorillapress: 1.05, airplane: 1.08 };
 
+/** The buttons that went down this frame, by name. */
+const pressed = (p) => [p.strike && (p.strike === 2 ? 'kick' : 'strike'), p.grapple && 'grapple', p.run && 'run', p.special && 'special', p.guardHit && 'guard'].filter(Boolean);
 export class Match {
   constructor({ scene, arena, defs, ctrl = ['p1', 'cpu'], level = .4, emit = () => {}, title = false }) {
     this.scene = scene; this.arena = arena; this.emit = emit; this.level = level; this.title = title; this.f = defs.map((d, i) => new Fighter(d, i)); this.f[0].opp = this.f[1]; this.f[1].opp = this.f[0];
@@ -70,12 +72,12 @@ export class Match {
   }
   /** Out on their feet: wobbling, wide open, and unable to do anything but shake it off. */
   groggy(f, t = 2.3) { f.setState('groggy', { dur: t, hits: 0 }); f.play('groggy', { fade: .16 }); f.daze = 0; f.vx = f.vz = 0; f.combo = f.hits = 0; this.emit('groggy', { f }); }
-  toDown(f, type, extra = 0) { f.downType = type; f.setState('down', { dur: .75 + (1 - f.hp / 100) * 1.75 + extra * .8 + (f.stats.stamina < 5 ? .2 : 0) + (f.wreck ? 1.3 : 0) }); f.wreck = false; f.play(type === 'prone' ? 'prone' : 'supine', { fade: .16 }); f.vx = f.vz = 0; f.clampRing(2.5); }
+  toDown(f, type, extra = 0) { f.downType = type; f.setState('down', { dur: downTime(f.hp, extra * .8 + (f.stats.stamina < 5 ? .2 : 0) + (f.wreck ? 1.3 : 0)), push: 0, stomps: 0 }); f.wreck = false; f.play(type === 'prone' ? 'prone' : 'supine', { fade: .16 }); f.vx = f.vz = 0; f.clampRing(2.5); }
   getUp(f) { const kip = f.downType === 'supine' && f.hp > 45 && f.stats.speed >= 7; f.setState('getup', {}); f.play(kip ? 'kipup' : f.downType === 'prone' ? 'getupFront' : 'getupBack', { fade: .10, speed: 1.55 }); if (f.wind && f.hp < 26) { f.wind = false; f.mom.streak = 0; f.mom.add(38); f.hp = Math.min(100, f.hp + 8); this.emit('secondWind', { f }); this.arena.roar(.95); } }
 
   // ---------------------------------------------------------------- per-fighter state machine
   updateFighter(f, dt) {
-    f.t += dt; const p = f.pad, o = f.opp, c = f.clip;
+    f.t += dt; const p = f.pad, o = f.opp, c = f.clip; if (this.time < f.settle) p.special = p.run = p.grapple = p.guardHit = 0; // the tail of hammering buttons to get up is not a move
     if (p.grapple) f.lastGrapple = this.time; if (p.strike) { f.hb = p.strike; f.ht = 0; f.holding = true; } if (f.holding) { if (p.held & f.hb) f.ht += this.real; else f.holding = false; } // how long the last strike press lasted
     if (p.strike || p.grapple || p.run || p.special) f.buf = { strike: p.strike, grapple: p.grapple, run: p.run, special: p.special, t: this.time }; else if (f.buf && READS.has(f.st)) { if (this.time - f.buf.t < BUFFER) for (const k of ['strike', 'grapple', 'run', 'special']) p[k] ||= f.buf[k]; else f.buf = null; }
     f.easy = this.phase !== 'live' || (f.sinceHit > 1 && (o.st === 'down' || f.dist(o) > 2.7 || f.still > 2.5));
@@ -93,8 +95,8 @@ export class Match {
       case 'groggy': { const w = Math.sin(f.t * 2.9 + f.idx) * .34 * dt; f.x += Math.cos(f.yaw) * w; f.z -= Math.sin(f.yaw) * w; f.clampRing(); } f.o.dur -= p.any ? .09 : 0; if (f.t > f.o.dur) this.idle(f, .25); return;
       case 'grab': { f.x += Math.sin(f.yaw) * dt * (f.t < .2 ? (f.o.whip ? 4.4 : 3.2) : .2); f.z += Math.cos(f.yaw) * dt * (f.t < .2 ? (f.o.whip ? 4.4 : 3.2) : .2); f.clampRing(); if (f.t > .06 && f.t < .23 && !f.o.done) this.tryGrab(f); if (f.st === 'grab' && f.t > .36) this.idle(f, .12); return; }
       case 'fall': f.integrate(dt); f.vx *= 1 - dt * 4; f.vz *= 1 - dt * 4; f.clampRing(); if (f.ct >= c.dur) { f.bake(c.keys[c.keys.length - 1].c, f); this.toDown(f, f.o.clip === 'fallBack' ? 'supine' : 'prone'); } else if (!f.o.thud && f.ct > c.dur * .52) { f.o.thud = 1; const q = f.w.boneWorld('hips'); this.emit('thud', { f, y: f.base, x: q.x, z: q.z, p: .7 }); this.splat(f); } return;
-      case 'down': f.o.dur -= p.any ? .07 : 0; if (f.t > f.o.dur && this.phase !== 'over' && !(o.st === 'dive')) this.getUp(f); return;
-      case 'getup': if (f.ct >= c.dur) { f.bake(c.keys[c.keys.length - 1].c, f); f.clip = null; this.idle(f, .12); if (f.out) f.clampRing(); f.safe = this.time + .35; } return;
+      case 'down': f.o.gap = (f.o.gap || 0) - this.real; if (p.any && this.phase === 'live') { const r = pushUp(f.o, pressed(p)); if (r) this.emit('push', { f, ok: r === 'ok', key: f.o.key, u: upness(f.t, f.o) }); } if (upness(f.t, f.o) >= 1 && this.phase !== 'over' && !(o.st === 'dive')) this.getUp(f); return;
+      case 'getup': if (p.any) f.mash = this.time; if (f.ct >= c.dur) { if (this.time - (f.mash ?? -9) < .25) f.settle = this.time + .25; f.bake(c.keys[c.keys.length - 1].c, f); f.clip = null; this.idle(f, .12); if (f.out) f.clampRing(); f.safe = this.time + .35; } return;
       case 'win': if (f.again) { this.faceCamera(f, dt * 1.2); if (f.ct >= c.dur) f.play(f.again, { fade: .3 }); } return;
       case 'taunt': return this.showingOff(f, dt);
       case 'climb': if (f.ct >= c.dur) { f.x = f.o.cx * 2.96; f.z = f.o.cz * 2.96; f.yaw = wrap(f.yaw + Math.PI); f.y = 1.23; f.setState('perch'); f.play('perch', { fade: .12 }); this.emit('perch', { f }); this.arena.roar(.8); } else { const u = clamp(f.t / .3); f.x += (f.o.cx * 2.60 - f.x) * u * .3; f.z += (f.o.cz * 2.60 - f.z) * u * .3; f.yaw = turn(f.yaw, f.o.a, dt * 12); f.y = (1.23 - 1.23 * f.scale) * clamp(f.ct / c.dur); } return;
@@ -226,7 +228,7 @@ export class Match {
   }
   land(f, run) {
     const o = f.opp, d = f.dist(o), id = f.o.id, reach = (run ? 1.45 : f.o.heavy ? 1.45 : 1.28) * (.9 + f.scale * .1);
-    if (f.o.ground) { const c = o.chest, dd = Math.hypot(c.x - f.x, c.z - f.z); const q = f.w.boneWorld('hips'); if (f.o.big) this.emit('thud', { f, y: f.base, x: q.x, z: q.z, p: .9 }); if (DOWNED.has(o.st) && dd < 1.55) { this.hurt(o, f, f.o.big ? 'ground' : 'stomp', { name: moveName(f.def, id), scale: (f.o.power ? 1.4 : 1) * (f.out && f.o.big ? HARD : 1), big: f.o.power || (f.out && f.o.big) }); f.tally.strikes++; if (f.grip.add(f.o.big ? GRIP.strong : GRIP.tap)) this.emit('gripBack', { f }); if (o.st === 'down') o.o.dur += f.o.big ? .55 : .25; o.rig.hit(f.o.big ? 16 : 8, 0, 0); this.hitstop(f.o.big ? .09 : .04); } else if (f.o.big) this.emit('miss', { f }); return; }
+    if (f.o.ground) { const c = o.chest, dd = Math.hypot(c.x - f.x, c.z - f.z); const q = f.w.boneWorld('hips'); if (f.o.big) this.emit('thud', { f, y: f.base, x: q.x, z: q.z, p: .9 }); if (DOWNED.has(o.st) && dd < 1.55) { this.hurt(o, f, f.o.big ? 'ground' : 'stomp', { name: moveName(f.def, id), scale: (f.o.power ? 1.4 : 1) * (f.out && f.o.big ? HARD : 1), big: f.o.power || (f.out && f.o.big) }); f.tally.strikes++; if (f.grip.add(f.o.big ? GRIP.strong : GRIP.tap)) this.emit('gripBack', { f }); if (o.st === 'down') o.o.dur += (f.o.big ? .55 : .25) / (1 + .5 * o.o.stomps++); o.rig.hit(f.o.big ? 16 : 8, 0, 0); this.hitstop(f.o.big ? .09 : .04); } else if (f.o.big) this.emit('miss', { f }); return; }
     if (o.st === 'perch' && d < 2.0) { o.y = 0; o.yaw = Math.atan2(-o.x, -o.z); o.x *= .72; o.z *= .72; this.hurt(o, f, 'crash', { name: 'KNOCKED OFF THE TOP', big: true }); this.knock(o, 'fallFront'); this.hitstop(.12); this.emit('knockoff', { f, v: o }); return; }
     if (this.dodging(o) && d < reach + .5) { this.emit('evade', { f: o, v: f }); const lit = o.mom.add(6); if (lit) this.emit('supa', { f: o }); f.combo = 0; return; }
     if (d > reach || !f.facing(o, run ? 1.0 : 1.25) || !(o.standing || o.st === 'strike') || o.st === 'getup' || (o.safe || 0) > this.time) { this.emit('whiff', { f }); f.combo = 0; return; }
@@ -364,7 +366,7 @@ export class Match {
     if (P.ct >= COUNT_TIME) { P.count++; this.emit('count', { n: P.count, P }); this.hitstop(.02); if (P.count >= 3) return this.finish(P.a, P); this.nextCount(); }
   }
   kickout() { const P = this.pin; P.out = 1e-3; P.v.falls++; if (P.count >= 2) this.stats.nearFalls++; P.v.mom.add(P.count >= 2 ? 12 : 4); P.a.rig.fade(.1); P.v.rig.fade(.08); this.emit('kickout', { P, n: P.count }); this.arena.roar(P.count >= 2 ? 1 : .55); this.ref.call(P.count >= 2 ? 'two' : 'up'); }
-  endPin() { const { a, v, anchor } = this.pin; this.pin = null; a.bake(PIN.off.keys[PIN.off.keys.length - 1].c, anchor); v.bake([0, 0, 0, 0, 270], anchor); this.idle(a, .25); a.clampRing(); this.toDown(v, 'supine'); v.o.dur = .75 + (1 - v.hp / 100) * .7; v.lastBig = 'none'; a.noPin = this.time + 7; for (const b of this.brains) if (b) b.job = null; }
+  endPin() { const { a, v, anchor } = this.pin; this.pin = null; a.bake(PIN.off.keys[PIN.off.keys.length - 1].c, anchor); v.bake([0, 0, 0, 0, 270], anchor); this.idle(a, .25); a.clampRing(); this.toDown(v, 'supine'); v.o.dur = .8 + (1 - v.hp / 100) * 1.3; v.lastBig = 'none'; a.noPin = this.time + 7; for (const b of this.brains) if (b) b.job = null; }
   posePin(dt) {
     const P = this.pin, A = P.a.rig, V = P.v.rig, set = (r, cl, t, ch) => { r.w.root.position.set(P.anchor.x, 0, P.anchor.z); r.w.root.rotation.y = P.anchor.yaw; r.feetMode = cl?.feet || 'anchor'; r.kx = r.ky = 1; r.flail = 0; if (cl) { cl.sample(t, r.ch); r.w.setFace(cl.prop('face', t, 0)); } };
     if (P.out) { set(A, PIN.off, P.out * .9); set(V, PIN.kick, P.out); } else { set(A, PIN.a, P.t); set(V, PIN_V, P.t); }

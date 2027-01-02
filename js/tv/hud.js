@@ -1,14 +1,15 @@
 // Broadcast graphics: nameplates, timing meter, callouts, captions, lower thirds, wipes.
-import { TIERS, overSide } from '../game/rules.js';
+import { TIERS, overSide, upness } from '../game/rules.js';
 import { SPEAKERS } from '../data/commentary.js';
 const $ = (s, r = document) => r.querySelector(s);
 export const el = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstChild; };
 const G = ['whip', 'light', 'heavy', 'finisher'], KEY = { whip: 'run', light: 'strike', heavy: 'grapple', finisher: 'special' }, CAP = { whip: 'WHIP', light: 'QUICK', heavy: 'POWER', finisher: 'FINISHER' };
+const UP = ['strike', 'kick', 'grapple', 'run', 'special', 'guard'];
 export const copyCanvas = (src) => { const c = document.createElement('canvas'); c.width = src.width; c.height = src.height; c.getContext('2d').drawImage(src, 0, 0); return c; };
 export class Hud {
-  constructor(app) { this.app = app; this.hud = $('#hud'); this.over = $('#over'); this.cap = $('#cap'); this.bug = $('#bug'); this.w = $('#wipe'); this.capT = 0; this.now = 0; this.temps = []; }
+  constructor(app) { this.app = app; this.hud = $('#hud'); this.over = $('#over'); this.cap = $('#cap'); this.bug = $('#bug'); this.w = $('#wipe'); this.capT = 0; this.now = 0; this.temps = []; this.ups = [null, null]; }
   add(node, life) { this.over.append(node); if (life) this.temps.push({ node, t: life }); return node; }
-  clear() { this.over.replaceChildren(); this.temps = []; this.meter = this.pinEl = this.low = this.hint = null; }
+  clear() { this.over.replaceChildren(); this.temps = []; this.ups = [null, null]; this.meter = this.pinEl = this.low = this.hint = null; }
   setup(m, human) {
     this.m = m; this.human = human; this.clear(); this.hud.replaceChildren(); this.p = m.f.map((f, i) => {
       const d = f.def, e = el(`<div class="plate ${i ? 'b' : 'a'}" style="--c:${d.color};--c2:${d.color2}"><div class="hp"><s></s><i></i></div><div class="mo"><i></i></div><div class="gr"><i></i><b></b></div><div class="gl ink">GRAPPLE</div><div class="gd"><i></i></div><div class="dz"><i></i><span class="ink">DAZED</span></div><div class="tier ink"></div><div class="un ink"></div><div class="face"></div><div class="nm ink">${i && human[i] ? '<u>P2</u>' : ''}${i && !human[i] ? '<u>CPU</u>' : ''}${d.name}${!i ? '<u>P1</u>' : ''}</div></div>`); $('.face', e).append(copyCanvas(this.app.portraits[d.id])); this.hud.append(e);
@@ -16,7 +17,7 @@ export class Hud {
     });
     this.clk = el(`<div class="clock"><b class="ink">0:00</b><span>${m.title ? 'TITLE MATCH' : 'ONE FALL'}</span></div>`); this.hud.append(this.clk); this.oc = el('<div class="outc" hidden><b></b><span class="ink"></span></div>'); this.hud.append(this.oc); this.ok = ''; this.hint = null; this.sec = -1;
   }
-  show(on) { this.hud.hidden = !on; this.bug.hidden = !on; document.documentElement.classList.toggle('playing', on); if (!on) { this.lockEnd(); this.pinEnd(); this.hint?.remove(); this.hint = null; } }
+  show(on) { this.hud.hidden = !on; this.bug.hidden = !on; document.documentElement.classList.toggle('playing', on); if (!on) { this.lockEnd(); this.pinEnd(); this.upEnd(0); this.upEnd(1); this.hint?.remove(); this.hint = null; } }
   update(dt) {
     this.now += dt; for (const t of this.temps) if ((t.t -= dt) <= 0) { t.node.remove(); t.dead = 1; } this.temps = this.temps.filter((t) => !t.dead);
     if (this.capT > 0 && (this.capT -= dt) <= 0) this.uncaption(); if (this.hud.hidden || !this.m) return; const m = this.m;
@@ -30,13 +31,13 @@ export class Hud {
     });
     const s = Math.floor(m.clock); if (s !== this.sec) { this.sec = s; this.clk.firstChild.textContent = `${(s / 60) | 0}:${String(s % 60).padStart(2, '0')}`; }
     const C = m.count, out = m.f.filter((f) => f.out), k = out.length && m.phase === 'live' ? `${C.on ? C.top : ''}|${out.length > 1 ? 'BOTH' : out[0].def.short} OUTSIDE` : ''; if (k !== this.ok) { this.ok = k; this.oc.hidden = !k; const [n, t] = k.split('|'), b = this.oc.firstChild; if (b.textContent !== (n || '')) { b.textContent = n || ''; b.style.animation = 'none'; void b.offsetWidth; b.style.animation = ''; } this.oc.lastChild.textContent = n ? t : (t || '') + ', NO COUNT YET'; this.oc.classList.toggle('hot', +n >= 15); }
-    this.hints(m); this.lockTick(); this.pinTick();
+    this.hints(m); this.lockTick(); this.pinTick(); this.upTick(m);
   }
   // ---------------------------------------------------------------- contextual button help
   hints(m) {
     if (this.app.input.two || !this.human[0] || m.phase !== 'live' || m.lock || m.pin || m.move || !this.app.opts.hints) { if (this.hint) { this.hint.remove(); this.hint = null; this.hk = ''; } return; }
     const f = m.f[0], o = f.opp, L = this.app.input.labels(0), d = f.dist(o); let a = [];
-    if (f.st === 'down') a = [[L.strike, 'MASH TO GET UP!', 1]]; else if (f.st === 'hit' || (f.reply > m.time && f.st === 'idle')) a = [[L.strike, 'HIT BACK!', 1], [L.guard, 'BLOCK']]; else if (f.st === 'groggy') a = [[L.strike, 'MASH TO SHAKE IT OFF!', 1]]; else if (f.st === 'corner') a = [[L.strike, 'MASH TO GET OUT!', 1]]; else if (f.st === 'perch') a = [[L.special, 'LEAP!', 1]];
+    if (f.st === 'down') a = []; else if (f.st === 'hit' || (f.reply > m.time && f.st === 'idle')) a = [[L.strike, 'HIT BACK!', 1], [L.guard, 'BLOCK']]; else if (f.st === 'groggy') a = [[L.strike, 'MASH TO SHAKE IT OFF!', 1]]; else if (f.st === 'corner') a = [[L.strike, 'MASH TO GET OUT!', 1]]; else if (f.st === 'perch') a = [[L.special, 'LEAP!', 1]];
     else if (f.st === 'carry') a = [[L.grapple, 'THROW THE STEPS', 1], [L.guard, 'PUT THEM DOWN']]; else if (f.out && f.st === 'idle' && m.gear.reach(f)) a = [[L.grapple, 'PICK UP THE STEPS', 1], ...(m.nearRing(f) ? [[L.special, 'ROLL BACK IN', m.count.n[0] >= 12]] : [])];
     else if (f.st === 'charge') a = f.ht > .1 ? [[f.hb === 2 ? L.kick : L.strike, f.o.lv > 2 ? 'RELEASE!' : 'HOLD FOR FULL POWER', 1]] : []; else if (f.st === 'idle' || f.st === 'run') { const toss = ['BACK + ' + L.grapple, !f.out && !o.out && d < 2 && overSide(f, o, o.angTo(f), true) ? 'THROW THEM OVER THE ROPES' : 'ROPE THROW']; if (toss[1] !== 'ROPE THROW') toss.push(1); const late = m.count.n[0] >= 12 || o.out !== f.out; if (f.out && f.st === 'idle' && (late || !(d < 2.2))) a = m.nearRing(f) ? [[L.special, 'ROLL BACK IN', 1]] : [[L.move, 'GET TO THE RING', late]]; else if (f.out && o.st === 'down' && d < 1.65) a = [[L.grapple, 'PICK UP', 1], [L.strike, 'STOMP'], ...(m.nearRing(f) ? [[L.special, 'ROLL BACK IN']] : [])]; else if (f.out && f.st === 'idle') a = [[L.strike, 'PUNCH'], [L.kick, 'KICK'], ...(f.grip.spent ? [] : [[L.grapple, 'GRAPPLE'], ['BACK + ' + L.grapple, 'THROW THEM BEHIND YOU', 1]]), ...(m.nearRing(f) ? [[L.special, 'ROLL BACK IN']] : [])]; else if (o.out && !f.out) a = m.corner(f) ? [[L.special, 'CLIMB UP AND DIVE!', 1]] : m.atRopes(f) ? [[L.special, 'GO AFTER THEM', 1]] : [[L.move, 'GO TO THE ROPES TO FOLLOW'], [L.special, 'TAUNT']]; else if (!m.corner(f) && m.atRopes(f) && !(o.st === 'down' && d < 1.65)) a = m.canFlip(f) ? [...(f.grip.spent ? [] : [[L.special, 'FLIP THEM OVER THE ROPES', 1], [L.grapple, 'GRAPPLE']]), [L.strike, 'PUNCH'], [L.kick, 'KICK']] : [[L.special, 'GO OUTSIDE', 1], [L.grapple, 'GRAPPLE'], ...(f.grip.spent || d > 2 ? [] : [toss])]; else if (o.st === 'down' && d < 1.65) a = [[L.special, 'PIN', 1], [L.strike, 'HIT THE MAT'], [L.grapple, 'PICK UP']]; else if (f.st === 'run') a = [[L.strike, 'RUNNING SMASH', 1], [L.kick, 'RUNNING KICK', 1]]; else if (o.st === 'corner') a = d > 1.7 ? [[L.run, 'CHARGE!', 1], [L.strike, 'THEN STRIKE']] : [[L.strike, 'WORK THEM OVER', 1], [L.grapple, 'GRAPPLE'], [L.special, 'TAUNT']]; else if (o.st === 'guard' && f.grip.spent) a = [['HOLD ' + L.strike, 'A FULL HOLD BREAKS THE BLOCK', 1]]; else if (o.st === 'guard') a = [[L.grapple, 'GRAB BEATS A BLOCK', 1]]; else if (f.combo >= 3 && f.comboT > 0) a = [[L.strike, 'BIG PUNCH', 1], [L.kick, 'BIG KICK', 1]]; else if (m.corner(f)) a = [[L.special, 'CLIMB THE TURNBUCKLE', 1], [L.grapple, 'GRAPPLE']]; else if (o.st === 'groggy' && !f.grip.spent) a = [['HOLD ' + L.strike, 'KNOCK THEM DOWN!', 1], [L.grapple, 'GRAPPLE NOW!', 1]]; else a = [[L.strike, 'PUNCH'], [L.kick, 'KICK'], ['HOLD', 'HIT HARDER'], ...(f.grip.spent ? [] : [[L.grapple, 'GRAPPLE']]), [L.guard, 'BLOCK'], [L.run, 'RUN'], ...(f.grip.spent ? [] : [toss])]; }
     const k = a.map((x) => x.join()).join('|'); if (k === this.hk) return; this.hk = k; this.hint?.remove(); this.hint = null; if (a.length) { this.hint = el(`<div class="hints">${a.map(([b, t, h]) => `<span class="ink ${h ? 'hot' : ''}"><kbd>${b}</kbd>${t}</span>`).join('')}</div>`); this.over.append(this.hint); }
@@ -60,6 +61,20 @@ export class Hud {
   lockEnd() { this.meter?.remove(); this.meter = null; }
   /** Light up the winner's bar in its colour and let the other go dark. */
   verdict(w) { const n = this.meter; if (!n) return; this.meter = null; n.classList.remove('wait'); n.classList.add('done', w < 0 ? 'none' : w ? 'winb' : 'wina'); this.temps = this.temps.filter((q) => q.node !== n); this.temps.push({ node: n, t: w < 0 ? .4 : .95 }); }
+  // ---------------------------------------------------------------- get-up meter, only for people, never for the computer
+  upTick(m) {
+    m.f.forEach((f, i) => {
+      const U = this.ups[i]; if (!this.human[i] || this.app.demo) return; if (f.st !== 'down' || m.phase !== 'live' || m.pin || m.lock) { if (U) { if (f.st === 'getup') { U.bar.style.transform = ''; U.e.classList.add('full'); this.temps = this.temps.filter((q) => q.node !== U.e); this.temps.push({ node: U.e, t: .35 }); this.ups[i] = null; } else this.upEnd(i); } return; }
+      const q = this.ups[i] || this.upStart(i), u = upness(f.t, f.o); q.bar.style.transform = `scaleX(${u.toFixed(4)})`;
+    });
+  }
+  upStart(i) {
+    const L = this.app.input.labels(i), two = this.human[0] && this.human[1], e = el(`<div class="meter up ${two ? (i ? 'two r' : 'two l') : ''}"><div class="ttl ink"><em>GET UP!</em></div><div class="track"><i></i></div><div class="keys">${UP.map((k) => `<kbd data-k="${k}">${L[k]}</kbd>`).join('')}</div>${this.app.opts.hints ? '<div class="tip ink">Keep switching buttons! The same one twice in a row does nothing.</div>' : ''}</div>`); this.add(e);
+    return this.ups[i] = { e, bar: $('.track i', e), keys: Object.fromEntries([...e.querySelectorAll('kbd')].map((n) => [n.dataset.k, n])), last: null };
+  }
+  upEnd(i) { const U = this.ups?.[i]; if (U) { U.e.remove(); this.ups[i] = null; } }
+  /** A press on the mat: the button just used goes dark until another one is pressed. */
+  upPress(f, key, ok) { const U = this.ups[f.idx]; if (!U) return; if (ok) { U.keys[U.last]?.classList.remove('used'); U.keys[key]?.classList.add('used'); U.last = key; } const n = ok ? U.e.querySelector('.track') : U.keys[key]; n?.animate?.(ok ? [{ filter: 'brightness(1.7)', transform: 'scale(1.025)' }, { filter: 'none', transform: 'none' }] : [{ transform: 'translateX(-.5rem)' }, { transform: 'translateX(.5rem)' }, { transform: 'none' }], { duration: 130 }); }
   // ---------------------------------------------------------------- pin meter
   pinStart(P) { this.pinEnd(); const mine = this.human[P.v.idx], L = this.app.input.labels(P.v.idx); this.pinEl = this.add(el(`<div class="meter kick ${mine ? '' : 'foe'}"><div class="ttl ink"><em>${mine ? 'KICK OUT!' : P.v.def.short + ' TRIES TO KICK OUT'}</em>${mine ? `<span><kbd>${L.grapple}</kbd> IN THE GREEN</span>` : ''}</div><div class="track"><div class="z"></div><div class="mark"></div></div></div>`)); this.pz = $('.z', this.pinEl); this.pm = $('.mark', this.pinEl); this.pw = $('.track', this.pinEl).clientWidth; this.pk = -1; }
   pinTick() { const P = this.m?.pin; if (!P || !this.pinEl) return; if (P.count !== this.pk) { this.pk = P.count; this.pz.style.left = (P.center - P.half) * 100 + '%'; this.pz.style.width = P.half * 200 + '%'; this.pinEl.querySelectorAll('.pin1').forEach((n) => n.remove()); } this.pm.style.transform = `translateX(${(Math.max(0, Math.min(1, P.x || 0)) * (P.ct < 0 ? 0 : 1) * this.pw).toFixed(1)}px)`; }
