@@ -164,6 +164,8 @@ export const heft = (lb) => clamp((lb - 190) / 280);
 export function climbTime(lb, speed) { return .6 + heft(lb) * 1.6 + (10 - speed) * .06; }
 /** A leap off the top hurts in proportion to what lands on you (pounds), and nothing else about the one leaping but momentum. */
 export function splashScale(lb, power) { return lb / 250 / (.82 + power * .035); }
+/** How often a computer wrestler who is on their feet sees a leap off the top coming and gets out of the way. */
+export const splashDodge = (level) => clamp(.35 + level * .65, 0, .95);
 /** Getting up: what a press is worth in seconds, and how close together (seconds) two presses can count. */
 export const PUSH = .2, PUSH_GAP = .065;
 /** A wrestler on the mat (d is their down state) presses these buttons. Only a different button from the last one counts. */

@@ -1,6 +1,6 @@
 // CPU opponent. Presses the same buttons a player does; skill sets reaction and timing error.
 import { emptyPad, DOWNED, wrap } from './fighter.js';
-import { gauss, SWEEPS, clamp, COUNT_TIME, cpuPushes, climbTime, POSE, TRIP, LONG, FULL, GRIP, STRIP, sideOf, keepOut, wayRound } from './rules.js';
+import { gauss, SWEEPS, clamp, COUNT_TIME, cpuPushes, climbTime, POSE, splashDodge, TRIP, LONG, FULL, GRIP, STRIP, sideOf, keepOut, wayRound } from './rules.js';
 export class Brain {
   constructor(m, f, level) { this.m = m; this.f = f; this.lv = level; this.wait = .5; this.plan = null; this.strafe = Math.random() < .5 ? 1 : -1; this.kicky = ['superkick', 'spinkick'].includes(f.def.moves.heavyStrike) ? .6 : .35; }
   /** Decide, then keep a strike button down for as long as this one was meant to be held. */
@@ -13,6 +13,12 @@ export class Brain {
     if (f.st === 'groggy' || f.st === 'corner') { if (Math.random() < dt * (2 + lv * 6)) press('strike'); return p; }
     if (f.st === 'perch') { if (o.st === 'pinned') return p; if (f.t > POSE + (DOWNED.has(o.st) ? 0 : .5)) press('strike'); return p; }
     if (f.st === 'hit') { if (this.hg == null) { this.hg = Math.random() < .15 + lv * .2; this.wait = f.o.dur + .03 + (1 - lv) * .35 * Math.random(); } if (this.hg) { p.guard = 1; this.hold = .25 + Math.random() * .3; } return p; } this.hg = null;
+    // somebody is flying at them: notice it, step out from under, and dive clear at the last moment if that was not enough
+    if (o.st !== 'dive') this.fly = null; else if (!o.o.done && ['idle', 'guard', 'run', 'dodge'].includes(f.st)) {
+      const D = o.o, left = D.dur - o.t, F = this.fly ||= { see: Math.random() < splashDodge(lv), at: .08 + (1 - lv) * .22 * Math.random() }; F.at -= dt; if (!F.see || F.at > 0) return p;
+      const ux = (D.tx - D.x0), uz = (D.tz - D.z0), n = Math.hypot(ux, uz) || 1, off = Math.hypot(f.x - D.tx, f.z - D.tz); if (off > 1.45) return p;
+      F.side ||= Math.sign(-uz * (f.x - D.tx) + ux * (f.z - D.tz)) * (off > .35 ? 1 : 0) || (f.out ? this.strafe : Math.sign(uz * f.x - ux * f.z) || this.strafe); p.x = -uz / n * F.side; p.z = ux / n * F.side; if (left < .24 && off < 1.15) p.guard = p.guardHit = p.any = 1; return p;
+    }
     // landed one: their turn now, so cover up or wait for the answer
     if (m.time < f.rest) { if (this.rk !== f.rest) { this.rk = f.rest; const open = ['groggy', 'corner', 'fall'].includes(o.st); if (!open && Math.random() < .15 + lv * .45) this.hold = f.rest - m.time + .1 + Math.random() * .35; this.wait = f.rest - m.time + (open ? .02 : .04) + (1 - lv) * .5 * Math.random(); } if (this.hold > 0) p.guard = 1; return p; }
     if (f.st === 'guard') { if (['strike', 'runstrike'].includes(o.st) && !o.o.done && Math.random() < lv) this.hold = Math.max(this.hold, .22); p.guard = this.hold > 0 ? 1 : 0; if (o.st === 'grab' && Math.random() < lv * .4) press('strike'); if (o.st === 'groggy') p.guard = 0; if (f.counterT > m.time && Math.random() < dt * (2 + lv * 9)) hit(); return p; }
