@@ -79,6 +79,8 @@ for spec in sys.argv[3:]:
         for z in (-.05, .15): clear = np.minimum(clear, (P[idx[s + 'Foot']] + W[:, b] @ np.array([0, -ankle, z * leg / .7]))[:, 1])
     clear -= np.percentile(clear, 10); clear[np.abs(clear) < .02 * leg] = 0
     move = np.stack([hip[:, 0] - hip[0, 0], clear, hip[:, 2] - hip[0, 2]], -1) / leg
+    # how fast the ground goes by under the lowest foot, for a walk or run done on the spot
+    F = np.stack([P[idx[s + 'Foot']] for s in ('Left', 'Right')]); k = F[:, :-1, 1].argmin(0); pace = -np.median((F[k, np.arange(1, N), 2] - F[k, np.arange(N - 1), 2]) * FPS) / leg
     grip = {}
     for h, s in (('L', 'Left'), ('R', 'Right')):
         c = np.mean([np.degrees(np.arccos(np.clip(np.einsum('ni,ni->n', *(x / np.linalg.norm(x, axis=-1, keepdims=True) for x in (P[idx[f'{s}Hand{f}2']] - P[idx[f'{s}Hand{f}1']], P[idx[f'{s}Hand{f}3']] - P[idx[f'{s}Hand{f}2']]))), -1, 1))) for f in ('Index', 'Middle', 'Ring')], 0); k, st = [], None
@@ -86,6 +88,6 @@ for spec in sys.argv[3:]:
             w = 'fist' if v > (30 if st == 'fist' else 42) else 'open'
             if w != st: st = w; k.append([round(float(t), 2), w])
         grip[h] = k; print(h, 'curl', c.min().round(), c.max().round(), end=' ')
-    lib[as_] = {'n': N, 'dur': round(float(T[-1] - T[0]), 3), 'q': b64(np.round(q * 32767).astype('<i2')), 'm': b64(move.astype('<f4')), 'hands': grip}
-    print(f'{as_}: {T[-1] - T[0]:.2f}s  drift x {move[-1, 0]:.2f} z {move[-1, 2]:.2f}  widest {np.abs(move[:, [0, 2]]).max():.2f}  jump {clear.max() / leg:.2f} low {clear.min() / leg:.2f}  turn {np.degrees(np.arctan2(W[-1, 0, 0, 2], W[-1, 0, 2, 2])):.0f}')
+    lib[as_] = {'n': N, 'dur': round(float(T[-1] - T[0]), 3), 'q': b64(np.round(q * 32767).astype('<i2')), 'm': b64(move.astype('<f4')), 'hands': grip, 'pace': round(float(pace), 3)}
+    print(f'{as_}: {T[-1] - T[0]:.2f}s  drift x {move[-1, 0]:.2f} z {move[-1, 2]:.2f}  widest {np.abs(move[:, [0, 2]]).max():.2f}  jump {clear.max() / leg:.2f} low {clear.min() / leg:.2f}  pace {pace:.2f}  turn {np.degrees(np.arctan2(W[-1, 0, 0, 2], W[-1, 0, 2, 2])):.0f}')
 json.dump(lib, open(out, 'w'), separators=(',', ':')); print(out, round(os.path.getsize(out) / 1024), 'KB')

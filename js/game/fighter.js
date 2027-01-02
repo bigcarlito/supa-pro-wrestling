@@ -50,16 +50,22 @@ export class Fighter {
     } else this.gait(dt, c);
     r.apply(dt); r.ground(this.y);
   }
+  /** Fists up when it matters, arms down when it doesn't: `easy` is where they are headed, `calm` how far along. */
+  relax(dt, c, busy) {
+    const to = this.easy && !busy ? 1 : 0; this.calm = clamp((this.calm ?? 0) + Math.sign(to - (this.calm ?? 0)) * dt * (to ? 2.2 : 5)); if (this.calm < .01) return; const u = this.calm, k = u * u * (3 - 2 * u), r = (this.rc ||= new Float32Array(c.length));
+    SOLO.rest.sample(this.t + this.idx * 3.1, r); for (let i = 0; i < c.length; i++) c[i] += (r[i] - c[i]) * k;
+  }
   /** Procedural footwork for walking, circling and running. */
   gait(dt, c) {
     const wind = this.st === 'charge', up = this.st === 'guard' || wind; if (wind) { SOLO[this.hb === 2 ? 'chargeK' : 'chargeP'].sample(this.ht, c); if (this.ht > .5) { c[9] += Math.sin(this.t * 60) * 1.6; c[5] += Math.sin(this.t * 47) * 1.2; } } else SOLO[up ? 'guard' : this.st === 'carry' ? 'carry' : 'idle'].sample(this.t + this.idx * .7, c); for (const h of ['L', 'R']) this.w.setHand(h, up ? 'fist' : this.st === 'carry' ? 'grip' : 'open'); if (this.st === 'dodge') { c[1] -= .13 * Math.sin(Math.min(1, this.t / this.o.dur) * Math.PI); c[3] += 10; } this.w.setFace(this.st === 'run' || up ? 1 : this.hp < 25 ? 2 : 0);
-    const sp = Math.hypot(this.vx, this.vz) / this.scale; this.gs = (this.gs ?? 0) + (Math.min(1, sp / 1.2) - (this.gs ?? 0)) * Math.min(1, dt * 12); const g = this.gs; if (g < .02) return;
+    const sp = Math.hypot(this.vx, this.vz) / this.scale; this.relax(dt, c, up || this.st === 'dodge' || this.st === 'carry' || this.st === 'run'); this.gs = (this.gs ?? 0) + (Math.min(1, sp / 1.2) - (this.gs ?? 0)) * Math.min(1, dt * 12); const g = this.gs; if (g < .02) return;
     const run = up || this.st === 'dodge' ? 0 : clamp((sp - 2.6) / 1.4), stride = .30 + sp * .11 + run * .22, ux = this.vx / (sp * this.scale + 1e-4), uz = this.vz / (sp * this.scale + 1e-4), s = Math.sin(this.yaw), q = Math.cos(this.yaw), lx = ux * q - uz * s, lz = ux * s + uz * q;
     this.phase = (this.phase + dt * sp / (stride * 2.1)) % 1; if (this.stepSide !== (this.phase < .5)) { this.stepSide = this.phase < .5; if (run > .5) this.onStep?.(1); }
     for (const [i, off, sg] of [[35, 0, 1], [41, .5, -1]]) {
       const ph = (this.phase + off) % 1; let k, lift = 0; if (ph < .55) k = 1 - 2 * (ph / .55); else { const u = (ph - .55) / .45; k = -1 + 2 * (u * u * (3 - 2 * u)); lift = Math.sin(u * Math.PI) * (.09 + run * .22); }
       const bx = c[i] * (1 - run * .6), bz = c[i + 2] * (1 - g * .7) * (1 - run); c[i] = c[i] + (bx + lx * k * stride - c[i]) * g; c[i + 2] = c[i + 2] + (bz + lz * k * stride - c[i + 2]) * g; c[i + 1] = .08 + lift * g; c[i + 5] = (lift ? 28 * run + 10 : 0) * g;
       const sw = Math.sin((ph + .25) * TAU), a = i === 35 ? 20 : 15; // arms counter-swing
+      if (this.calm > .01) c[a] += sw * 20 * this.calm * g * (1 - run) * Math.sign(lz || 1);
       if (run > .02) { c[a] += (sw * 58 + 6 - c[a]) * run; c[a + 1] += (16 - c[a + 1]) * run; c[a + 3] += (92 - c[a + 3]) * run; }
     }
     c[1] += (-.02 + Math.abs(Math.sin(this.phase * TAU)) * .035) * g + run * .02; c[3] += run * 8 + lz * 4 * g; c[5] -= lx * 6 * g * (1 - run); c[4] += Math.sin(this.phase * TAU) * 7 * run; c[10] -= Math.sin(this.phase * TAU) * 16 * run;

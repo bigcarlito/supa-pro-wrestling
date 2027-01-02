@@ -11,13 +11,13 @@ const $ = (s) => document.querySelector(s), still = matchMedia('(prefers-reduced
 const BUILDS = { Skinny: [.35, 0, .04], Athlete: [.5, .48, .08], Bodybuilder: [.55, 1, 0], 'Big belly': [.4, .1, 1], Giant: [1, .85, .55] };
 const FACES = { tough: 'Tough', pain: 'Pain', shock: 'Shock', glee: 'Glee', rage: 'Rage', out: 'Knocked out' };
 // clip, then the faces to pull and when
-const MOVES = { Flex: ['tauntFlex', [0, 'glee']], Roar: ['tauntRoar', [0, 'rage']], Punch: ['haymaker', [0, 'effort'], [.28, 'rage']], Superkick: ['superkick', [0, 'effort'], [.25, 'rage']], 'Take a hit': ['hitHead', [0, 'pain']], 'Gut shot': ['hitGut', [0, 'shock'], [.22, 'pain']], Dizzy: ['groggy', [0, 'out']], Celebrate: ['victory', [0, 'glee']], 'Belly bounce': ['idle', [0, 'glee']], Dance: ['m_groove', [0, 'glee']], Backflip: ['m_backflip', [0, 'effort'], [1.4, 'glee']], 'Spin jump': ['m_spinjump', [0, 'effort'], [1.8, 'glee']], Cheer: ['m_cheer3', [0, 'glee']], 'Phone call': ['m_call', [0, 'glee']] };
+const MOVES = { Flex: ['tauntFlex', [0, 'glee']], Roar: ['tauntRoar', [0, 'rage']], Punch: ['haymaker', [0, 'effort'], [.28, 'rage']], Superkick: ['superkick', [0, 'effort'], [.25, 'rage']], 'Take a hit': ['hitHead', [0, 'pain']], 'Gut shot': ['hitGut', [0, 'shock'], [.22, 'pain']], Dizzy: ['groggy', [0, 'out']], Celebrate: ['victory', [0, 'glee']], 'Belly bounce': ['rest', [0, 'glee']], 'Fighting stance': ['idle', [0, 'tough']], Dance: ['m_groove', [0, 'glee']], Backflip: ['m_backflip', [0, 'effort'], [1.4, 'glee']], 'Spin jump': ['m_spinjump', [0, 'effort'], [1.8, 'glee']], Cheer: ['m_cheer3', [0, 'glee']], 'Phone call': ['m_call', [0, 'glee']] };
 const HEADS = { Rugged: { euro: .6, square: .5 }, Sharp: { euro: 1 }, Bold: { afro: 1, square: .3 }, Smooth: { asia: 1 }, Round: { round: 1, afro: .2 }, Bruiser: { euro: .7, nose: 1, square: .9 } };
 const COLORS = { skin: ['Skin', ['#e8b894', '#d69a74', '#b87850', '#865236', '#5c3623']], hairColor: ['Hair', ['#d8b04a', '#6a4024', '#1c1418', '#b8401c', '#b4b0ac']], eyes: ['Eyes', ['#3f7fb0', '#4c8a5a', '#6a4426', '#33231c', '#8a9298']], trunks: ['Trunks', ['#c81d2a', '#1c56d8', '#17131a', '#6a22b8', '#1f9a58']] };
 
 const store = { get() { try { return JSON.parse(localStorage.getItem('spw-builder-2')); } catch { return null; } }, set(v) { try { localStorage.setItem('spw-builder-2', JSON.stringify(v)); } catch { /* fine without */ } } };
 const START = { height: .55, muscle: .85, fat: .12, hair: 'flattop', hairColor: '#d8b04a', beard: 'stubble', gear: ['bands', 'belt'] };
-let spec, ch, rig, face = 'glee', clip = 'idle', t = 0, plan = null, yaw = .28, spin = 0, close = 0, zoom = 0, dirty = false, hop = 0;
+let spec, ch, rig, face = 'glee', clip = 'rest', t = 0, plan = null, yaw = .28, spin = 0, close = 0, zoom = 0, dirty = false, hop = 0;
 
 const r = new THREE.WebGLRenderer({ canvas: $('#gl'), antialias: true, alpha: true }); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(26, 1, .1, 40);
@@ -56,8 +56,8 @@ function frame(now) {
 }
 function step(dt) {
   t += dt; const c = SOLO[clip]; if (plan) while (plan.length && t >= plan[0][0]) ch.express(plan.shift()[1]);
-  if (clip !== 'idle' && t > (c.loop ? 2.6 : c.dur + .25)) { clip = 'idle'; t = 0; rig.fade(.3); plan = null; ch.express(face); }
-  const m = SOLO[clip]; m.sample(still && clip === 'idle' ? 0 : t, rig.ch); rig.feetMode = m.feet; yaw += spin; spin *= .90; ch.root.rotation.y = yaw; rig.apply(dt); rig.ground(0); let lift = 0; if (hop) { hop += dt; const n = hop / .5; if (n >= 4) { hop = 0; ch.express(face); } else lift = .19 * 4 * (n % 1) * (1 - n % 1); } ch.root.position.y = lift; for (const s of ['L', 'R']) ch.setHand(s, m.prop('h' + s, t, clip === 'idle' ? 'fist' : 'open')); ch.secondary(dt);
+  if (clip !== 'rest' && t > (c.loop ? 2.6 : c.dur + .25)) { clip = 'rest'; t = 0; rig.fade(.3); plan = null; ch.express(face); }
+  const m = SOLO[clip]; m.sample(still && clip === 'rest' ? 0 : t, rig.ch); rig.feetMode = m.feet; yaw += spin; spin *= .90; ch.root.rotation.y = yaw; rig.apply(dt); rig.ground(0); let lift = 0; if (hop) { hop += dt; const n = hop / .5; if (n >= 4) { hop = 0; ch.express(face); } else lift = .19 * 4 * (n % 1) * (1 - n % 1); } ch.root.position.y = lift; for (const s of ['L', 'R']) ch.setHand(s, m.prop('h' + s, t, clip === 'idle' ? 'fist' : 'open')); ch.secondary(dt);
   zoom += (close - zoom) * (1 - Math.exp(-dt * 7)); ch.boneWorld('head', H); const wide = Math.max(1, .92 / cam.aspect), k = ch.scale, d = (4.6 * (1 - zoom) + 1.45 * k * zoom) * wide; look.set(H.x * zoom, .93 * (1 - zoom) + (H.y + .105 * k) * zoom, H.z * zoom); cam.position.set(look.x, look.y + .18 * (1 - zoom) + .02, look.z + d); cam.lookAt(look);
 }
 async function start(was) {

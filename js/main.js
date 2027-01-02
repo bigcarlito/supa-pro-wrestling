@@ -4,7 +4,8 @@ import { ROSTER, byId } from './data/roster.js';
 import { buildOpenBelt } from './model/wrestler.js';
 import { preload } from './model/make.js';
 import { loadCharacters } from './character/built.js';
-import { loadMotions, entranceOf } from './anim/motion.js';
+import { SOLO } from './anim/clips.js';
+import { loadMotions, onSpot } from './anim/motion.js';
 import { loadModel } from './model/imported.js';
 import { Arena, RING } from './world/arena.js';
 import { Post } from './world/post.js';
@@ -13,7 +14,7 @@ import { logoCanvas } from './world/art.js';
 import { Match, moveName } from './game/match.js';
 import { screenPad } from './game/rules.js';
 import { Director } from './tv/director.js';
-import { Studio, poseOf, tauntOf } from './tv/studio.js';
+import { Studio, tauntOf } from './tv/studio.js';
 import { Hud, el } from './tv/hud.js';
 import { Screens } from './tv/screens.js';
 import { Broadcast } from './tv/broadcast.js';
@@ -101,14 +102,14 @@ class App {
     else items = [{ t: 'REMATCH', go: again }, { t: 'NEW WRESTLERS', go: () => this.pick(cfg.kind === 'two') }, { t: 'MAIN MENU', go: quit }]; void go; S.result(m, crown, items);
   }
   /** Put both wrestlers and the referee on their marks. */
-  stand() { const m = this.match; m.f.forEach((f, i) => { f.w.setAttire(false); f.w.setBelt(false); f.w.root.visible = true; f.out = false; f.x = i ? 1.45 : -1.45; f.z = .1; f.y = 0; f.vx = f.vz = 0; f.yaw = i ? -Math.PI / 2 : Math.PI / 2; m.idle(f, .01); f.gs = 0; }); m.ref.x = 0; m.ref.z = -1.5; }
+  stand() { const m = this.match; m.f.forEach((f, i) => { f.w.setAttire(false); f.w.setBelt(false); f.w.root.visible = true; f.out = false; f.x = i ? 1.45 : -1.45; f.z = .1; f.y = 0; f.vx = f.vz = 0; f.yaw = i ? -Math.PI / 2 : Math.PI / 2; m.idle(f, .01); f.gs = 0; f.calm = 1; f.easy = true; }); m.ref.x = 0; m.ref.z = -1.5; }
   *opening() {
     yield* this.cut(() => { this.view = 'arena'; this.studio.clear(); this.killMatch(); this.arena.setMode('celebrate', '#ffc61a'); this.arena.hypeTarget = .7; this.audio.music('title'); }); this.com.say('show_open', 9, { force: true, i: 0 }); this.arena.roar(1); this.hud.add(el('<div class="lower" style="--c:#1746d1;--c2:#e01f2d"><b class="ink">LIVE TONIGHT</b><br><span>Title ladder. Twelve wrestlers, one belt</span></div>')); let next = .8; const L = this.com.until - this.com.t;
     yield* this.shot(Math.max(6, L + .3), (u, t, dt) => { const a = -.9 + u * 1.5; this.director.manual([Math.sin(a) * (12 - u * 5), 5.6 - u * 3.2, Math.cos(a) * (12 - u * 5)], [0, .6 + (1 - u) * .8, -3 * (1 - u)], 46); if ((next -= dt) < 0) { next = 1.1; this.fx.boom((Math.random() - .5) * 8, 4.6, -3 - Math.random() * 3, pickOne(['#ffc61a', '#ff4aa8', '#38d0ff'])); this.audio.play('pyro', { v: .35 }); } });
   }
   *promo(def) {
-    const i = (Math.random() * 2) | 0, dur = this.audio.len(`promo_${def.id}_${i}`) || 6; yield* this.cut(() => { this.screens.clear(); this.killMatch(); this.view = 'studio'; this.studio.clear(); this.studio.set('wall'); this.studio.put(0, def, { clip: 'idle', attire: true, yaw: -.12 }); this.hud.clear(); this.hud.skip(true); this.audio.music(def.id, { v: .45 }); const h = def.scale; this.studio.shot([.45, 1.42 * h, 2.6], [0, 1.33 * h, 0], 30); }); this.hud.lower(def, 'BACKSTAGE, EARLIER TONIGHT'); this.com.say('promo_' + def.id, 9, { force: true, i }); this.talk = 1; const h = def.scale;
-    try { yield* this.shot(dur + .2, (u) => { const z = 2.6 - ease(u) * .95; this.studio.shot([.45 - u * .35, (1.42 + u * .03) * h, z], [0, (1.31 + u * .08) * h, 0], 30); }); this.talk = 0; this.studio.play(0, tauntOf(def.id)); yield 1.1; } finally { this.talk = null; this.com.reset(); this.hud.lowerOff(true); }
+    const i = (Math.random() * 2) | 0, dur = this.audio.len(`promo_${def.id}_${i}`) || 6; yield* this.cut(() => { this.screens.clear(); this.killMatch(); this.view = 'studio'; this.studio.clear(); this.studio.set('wall'); this.studio.put(0, def, { clip: SOLO.m_agree ? 'm_agree' : 'rest', attire: true, yaw: -.12 }); this.hud.clear(); this.hud.skip(true); this.audio.music(def.id, { v: .45 }); const h = def.scale; this.studio.shot([.45, 1.42 * h, 2.6], [0, 1.33 * h, 0], 30); }); this.hud.lower(def, 'BACKSTAGE, EARLIER TONIGHT'); this.com.say('promo_' + def.id, 9, { force: true, i }); this.talk = 1; const h = def.scale;
+    try { yield* this.shot(dur + .2, (u) => { const z = 2.6 - ease(u) * .95; this.studio.shot([.45 - u * .35, (1.42 + u * .03) * h, z], [0, (1.31 + u * .08) * h, 0], 30); }); this.talk = 0; this.studio.play(0, tauntOf(def)); yield 1.1; } finally { this.talk = null; this.com.reset(); this.hud.lowerOff(true); }
   }
   *tale(a, b, title) {
     yield* this.cut(() => { this.screens.clear(); this.killMatch(); this.hud.clear(); this.hud.skip(true); this.view = 'studio'; this.studio.clear(); this.studio.set('rays'); this.studio.put(0, a, { x: -2.15, yaw: .35, attire: true }); this.studio.put(1, b, { x: 2.15, yaw: -.35, attire: true, belt: title }); this.studio.colors(a, b); this.audio.music('select'); this.screens.tape(a, b, title); }); const x = Math.min(1, this.studio.cam.aspect / 1.78) * 2.15; if (x < 2.1) { this.studio.slots[0].x = -x; this.studio.slots[1].x = x; }
@@ -116,12 +117,12 @@ class App {
   }
   *entrance(i, cfg) {
     const m = this.match, f = m.f[i], d = f.def, o = f.opp, R = RING.floor, champ = cfg.title && i === 1, bad = d.align === 'villain'; const place = (x, y, z, yaw) => { f.x = x; f.y = y; f.z = z; f.yaw = yaw; f.vx = f.vz = 0; f.w.root.position.set(x, y, z); f.w.root.rotation.y = yaw; f.w.root.updateMatrixWorld(true); };
-    const begin = () => { this.stand(); if (i === 1) o.w.root.visible = false; f.setState('ent'); f.gs = 0; place(0, R + .5, -19.2, 0); f.play(poseOf(d.id), { fade: .01 }); f.w.setAttire(true); f.w.setBelt(champ); this.arena.setMode('entrance', d.color); this.arena.showName(d, d.nick); this.arena.hypeTarget = .75; this.audio.music(d.id); this.director.manual([1.5, R + 1.5, -9.5], [0, R + 4.0, -19.2], 46); this.hud.lowerOff(true); };
-    yield* this.cut(begin); const spot = () => { this.arena.spot.position.set(f.x * .5, 12, f.z + 7); this.arena.spot.target.position.set(f.x, f.y + .9, f.z); }; const t0 = this.com.t, len = this.com.say('ent_' + d.id, 9, { force: true }) || 5; let k = 0; const pyro = (h = 8) => { for (const s of [-3.1, 3.1]) this.fx.sparks(s, R + .5, -18.6, 46, d.color, h, 1.6); };
+    const begin = () => { this.stand(); if (i === 1) o.w.root.visible = false; f.setState('ent'); f.gs = 0; place(0, R + .5, -19.2, 0); f.play('rest', { fade: .01 }); f.w.setAttire(true); f.w.setBelt(champ); this.arena.setMode('entrance', d.color); this.arena.showName(d, d.nick); this.arena.hypeTarget = .75; this.audio.music(d.id); this.director.manual([1.5, R + 1.5, -9.5], [0, R + 4.0, -19.2], 46); this.hud.lowerOff(true); };
+    const show = onSpot(d), quick = show.reduce((a, b) => (SOLO[b].dur < SOLO[a].dur ? b : a)); yield* this.cut(begin); const spot = () => { this.arena.spot.position.set(f.x * .5, 12, f.z + 7); this.arena.spot.target.position.set(f.x, f.y + .9, f.z); }; const t0 = this.com.t, len = this.com.say('ent_' + d.id, 9, { force: true }) || 5; let k = 0; const pyro = (h = 8) => { for (const s of [-3.1, 3.1]) this.fx.sparks(s, R + .5, -18.6, 46, d.color, h, 1.6); };
     try {
-      yield* this.shot(3.3, (u, t, dt) => { spot(); const e = ease(clamp(u * 1.25)); this.director.manual([1.5 - e * 2.0, R + 1.5 - e * .7, -9.5 - e * 5.9], [0, R + 4.0 - e * 2.55, -19.2], 46 - e * 8); if (k === 0 && t > .35) { k = 1; this.audio.play('pyro', { v: .9 }); this.audio.play(bad ? 'boo' : 'pop', { v: .9 }); this.arena.roar(1); this.director.shake(.35); this.hud.lower(d, `${d.nick.toUpperCase()}  /  ${d.from.toUpperCase()}  /  ${d.wt} LB`); } if (t > .35 && t < 1.7 && Math.random() < dt * 9) pyro(7 + Math.random() * 3); });
-      f.clip = null; f.rig.fade(.01); place(0, R, -14.6, 0); const v = 1.75; f.vz = v; let z = -14.6; yield* this.shot(3.2, (u, t, dt) => { z += v * dt; f.z = z; f.vz = v; spot(); this.director.manual([1.25 - u * .9, R + 1.15, z + 3.9 - u * .4], [.05, R + .93, z], 40); });
-      this.hud.lowerOff(); place(i ? .5 : -.5, 0, .4, 0); f.vz = 0; f.play(entranceOf(d.id), { fade: .01 }); this.audio.play(bad ? 'boo' : 'pop', { v: .8 }); if (bad) this.arena.boo(1); this.arena.roar(1); const left = Math.max(2.4, len - (this.com.t - t0)); yield* this.shot(left, (u) => { spot(); const a = -.75 + u * .9; this.director.manual([f.x + Math.sin(a) * 4.1, .55 + u * .75, f.z + Math.cos(a) * 4.1], [f.x, .95, f.z], 38); if (f.clip && f.ct >= f.clip.dur) f.play(poseOf(d.id), { fade: .25 }); });
+      yield* this.shot(3.3, (u, t, dt) => { spot(); const e = ease(clamp(u * 1.25)); this.director.manual([1.5 - e * 2.0, R + 1.5 - e * .7, -9.5 - e * 5.9], [0, R + 4.0 - e * 2.55, -19.2], 46 - e * 8); if (k === 0 && t > .35) { k = 1; f.play(quick, { fade: .25, speed: SOLO[quick].speed || 1 }); this.audio.play('pyro', { v: .9 }); this.audio.play(bad ? 'boo' : 'pop', { v: .9 }); this.arena.roar(1); this.director.shake(.35); this.hud.lower(d, `${d.nick.toUpperCase()}  /  ${d.from.toUpperCase()}  /  ${d.wt} LB`); } if (t > .35 && t < 1.7 && Math.random() < dt * 9) pyro(7 + Math.random() * 3); });
+      const walk = SOLO.m_walk, g = f.w.shape.dim, v = 1.5; f.clip = null; if (walk) f.play('m_walk', { speed: v / (walk.pace * (g.thigh + g.shin) * f.scale) }); f.rig.fade(.01); place(0, R, -14.6, 0); f.vz = v; let z = -14.6; yield* this.shot(3.2, (u, t, dt) => { z += v * dt; f.z = z; f.vz = v; spot(); this.director.manual([1.25 - u * .9, R + 1.15, z + 3.9 - u * .4], [.05, R + .93, z], 40); });
+      this.hud.lowerOff(); place(i ? .5 : -.5, 0, .4, 0); f.vz = 0; f.play(show[0], { fade: .01, speed: SOLO[show[0]].speed || 1 }); this.audio.play(bad ? 'boo' : 'pop', { v: .8 }); if (bad) this.arena.boo(1); this.arena.roar(1); const left = Math.max(2.4, len - (this.com.t - t0)); yield* this.shot(left, (u) => { spot(); const a = -.75 + u * .9; this.director.manual([f.x + Math.sin(a) * 4.1, .55 + u * .75, f.z + Math.cos(a) * 4.1], [f.x, .95, f.z], 38); if (f.clip && f.ct >= f.clip.dur) f.play('rest', { fade: .35 }); });
     } finally { this.com.reset(); this.hud.lowerOff(true); f.vx = f.vz = 0; f.w.setAttire(false); o.w.root.visible = true; if (i === 1) { this.stand(); o.w.root.visible = false; } }
   }
   *ringside(cfg) {

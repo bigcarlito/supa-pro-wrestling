@@ -129,7 +129,7 @@ python3 tools/import_motion.py new.glb                                      # li
 python3 tools/import_motion.py new.glb models/motions.json Backflip=backflip   # add one, or several
 ```
 
-In `js/anim/motion.js`, `CUTS` says how each one plays (trim, speed, face, whether it covers ground), `SHOW_OFF` what each wrestler does on the taunt button, and `WAITING` what they do when left alone. They join the hand-keyed clips as `m_<name>`. How a celebration pays momentum is `SHOW` in `js/game/match.js`.
+In `js/anim/motion.js`, `CUTS` says how each one plays (trim, speed, face, whether it covers ground). They join the hand-keyed clips as `m_<name>`. Each wrestler picks up to three in `casual` in `js/data/roster.js`: those are their taunts, and what they do now and then while standing in the menus, before the match and when left alone. Otherwise they stand in the `rest` clip, and put their fists up (`idle`) only when the other one is close and on their feet. How a celebration pays momentum is `SHOW` in `js/game/match.js`.
 
 ## Character builder
 
