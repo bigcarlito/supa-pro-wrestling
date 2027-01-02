@@ -126,6 +126,8 @@ await loadCharacters(); const c = new Character({ height: .6, muscle: .9, fat: .
 c.set({ fat: .8 }); c.wear('boa'); c.express('pain'); c.secondary(dt); // once a frame
 ```
 
+To put one in the game, give a roster entry `built: { ...settings }` (see `frankie` and `brisket` at the end of `js/data/roster.js`). `js/model/make.js` then makes them from `js/character/built.js`, which picks their face from what is happening in the match, and puts on the entrance gear and title belt.
+
 It has the same bones and methods as `Wrestler`, so `Rig` and every clip work on it. In `js/character/`, `human.js` fits the body to the game's skeleton, `face.js` mixes MakeHuman's face movements into expressions, `hair.js` grows short hair and beards, `jiggle.js` hangs the gut, chest and seat on springs (looser with fat; `secondary(dt)` runs them), and `gear.js` has the clothes and gear: straps are cut from the skin and hard pieces are pinned to it, so both fit any body. `tools/character_lab.html` draws contact sheets.
 
 `tools/bake_human.py` makes `models/human.json` from four OBJ exports of one MakeHuman person (low and high weight, low and high muscle; same height, pose and export settings) and the shape changes in the `makehuman` 1.3.2 package. How far past the originals the extremes go is at `MUS` and `FAT` there. MakeHuman shares its meshes and shape changes under CC0 (static.makehumancommunity.org/about/license.html).

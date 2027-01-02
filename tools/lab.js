@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { ROSTER, byId, REFEREE } from '../js/data/roster.js';
 import { Wrestler } from '../js/model/wrestler.js';
+import { make } from '../js/model/make.js';
 import { loadModel } from '../js/model/imported.js';
 await Promise.all(ROSTER.filter((d) => d.model).map((d) => loadModel(d.model, '../models/')));
 await Promise.all(['Anton', 'Bowlby One', 'Dela Gothic One', 'Racing Sans One'].map((f) => document.fonts.load(`40px "${f}"`)));
@@ -17,7 +18,7 @@ const cam = (p, t, fov = 30) => { const c = new THREE.PerspectiveCamera(fov, 1, 
 window.lab = {
   THREE, scene, grid, cam, ROSTER, byId, REFEREE, Wrestler,
   roster(ids, view = 'front', w = 300, h = 520) {
-    const list = ids.map((i) => new Wrestler(i === 'ref' ? REFEREE : byId[i])); let cur = null;
+    const list = ids.map((i) => make(i === 'ref' ? REFEREE : byId[i])); let cur = null;
     const views = { front: [[0, 1.15, 5.2], [0, 1.0, 0]], back: [[0, 1.15, -5.2], [0, 1.0, 0]], three: [[2.6, 1.5, 4.2], [0, 1.0, 0]], face: [[.25, 1.78, 1.6], [0, 1.72, 0], 18], side: [[5.2, 1.15, 0], [0, 1, 0]] };
     const vs = [].concat(view); const t0 = performance.now();
     grid(ids.length, vs.length, w, h, (n) => { cur?.root.removeFromParent(); cur = list[n % ids.length]; scene.add(cur.root); cur.root.updateMatrixWorld(true); for (let i = 0; i < 40; i++) cur.secondary(1 / 60); const v = views[vs[(n / ids.length) | 0]]; const y = cur.scale; return cam([v[0][0], v[0][1] * y, v[0][2]], [v[1][0], v[1][1] * y, v[1][2]], v[2]); });
@@ -26,7 +27,7 @@ window.lab = {
 };
 
 import { Rig } from '../js/anim/pose.js'; import { MOVES, SOLO, LOCKUP, PIN } from '../js/anim/clips.js'; import { posePair } from '../js/anim/pair.js';
-const cache = {}; const W = (i, n = 0) => (cache[i + n] ||= new Wrestler(i === 'ref' ? REFEREE : byId[i]));
+const cache = {}; const W = (i, n = 0) => (cache[i + n] ||= make(i === 'ref' ? REFEREE : byId[i]));
 Object.assign(window.lab, { MOVES, SOLO,
   moves(names, a = 'steele', b = 'graves', cols = 8, w = 200, h = 170, camP = [3.6, 1.5, 3.0], look = [0, .9, .2]) {
     const wa = W(a), wb = W(b, 1), A = new Rig(wa), V = new Rig(wb); scene.add(wa.root, wb.root); const c = cam(camP, look, 34);

@@ -1,8 +1,8 @@
 // The studio set: wrestler select, tale of the tape, backstage interviews and portraits.
 import * as THREE from 'three';
-import { Wrestler } from '../model/wrestler.js'; import { Rig } from '../anim/pose.js'; import { SOLO } from '../anim/clips.js'; import { logoCanvas, tex, cv } from '../world/art.js'; import { toon } from '../model/toon.js';
-const POSE = { steele: 'poseHero', voltage: 'poseFlex', graves: 'poseGhoul', kodiak: 'poseArms', gideon: 'poseFlex', cometa: 'poseHero', arashi: 'poseArms', val: 'poseHero', jax: 'poseFlex', dash: 'poseHero' };
-const TAUNT = { gideon: 'tauntPreen', graves: 'tauntThroat', voltage: 'tauntRoar', kodiak: 'tauntRoar', cometa: 'tauntRoar', arashi: 'tauntThroat', jax: 'tauntRoar', dash: 'tauntPreen' };
+import { make } from '../model/make.js'; import { Rig } from '../anim/pose.js'; import { SOLO } from '../anim/clips.js'; import { logoCanvas, tex, cv } from '../world/art.js'; import { toon } from '../model/toon.js';
+const POSE = { steele: 'poseHero', voltage: 'poseFlex', graves: 'poseGhoul', kodiak: 'poseArms', gideon: 'poseFlex', cometa: 'poseHero', arashi: 'poseArms', val: 'poseHero', jax: 'poseFlex', dash: 'poseHero', frankie: 'poseFlex', brisket: 'poseArms' };
+const TAUNT = { gideon: 'tauntPreen', graves: 'tauntThroat', voltage: 'tauntRoar', kodiak: 'tauntRoar', cometa: 'tauntRoar', arashi: 'tauntThroat', jax: 'tauntRoar', dash: 'tauntPreen', frankie: 'tauntPreen', brisket: 'tauntRoar' };
 export const poseOf = (id) => POSE[id] || 'poseHero', tauntOf = (id) => TAUNT[id] || 'tauntFlex';
 export class Studio {
   constructor() {
@@ -17,7 +17,7 @@ export class Studio {
     // interview microphone
     const mic = this.mic = new THREE.Group(), ball = new THREE.Mesh(new THREE.SphereGeometry(.034, 18, 14), toon({ color: '#3a3f55', ao: false, spec: .7 })), st = new THREE.Mesh(new THREE.CylinderGeometry(.018, .014, .20, 14), toon({ color: '#15121f', ao: false, spec: .4 })), cube = new THREE.Mesh(new THREE.BoxGeometry(.075, .062, .075), toon({ color: '#e01f2d', ao: false })); st.position.y = -.12; cube.position.y = -.065; mic.add(ball, st, cube); mic.visible = false; s.add(mic);
   }
-  get(def) { let e = this.pool[def.id]; if (!e) { const w = new Wrestler(def); e = this.pool[def.id] = { w, rig: new Rig(w), def, t: 0 }; } return e; }
+  get(def) { let e = this.pool[def.id]; if (!e) { const w = make(def); e = this.pool[def.id] = { w, rig: new Rig(w), def, t: 0 }; } return e; }
   colors(a, b) { this.u.uTwo.value = b ? 1 : 0; const set = (c, h, m) => { c.set(h); c.multiplyScalar(m); }; set(this.u.uA.value, a.color2, .72); set(this.u.uB.value, a.color2, .30); if (b) { set(this.u.uC.value, b.color2, .72); set(this.u.uD.value, b.color2, .30); } }
   /** Place a wrestler in slot 0 or 1. null clears it. */
   put(i, def, { x = 0, z = 0, yaw = 0, clip, attire = false, belt = false, dark = false } = {}) {
@@ -29,12 +29,12 @@ export class Studio {
   shot(p, l, fov = 30) { this.cam.position.set(...p); this.cam.lookAt(...l); this.cam.fov = fov; this.cam.updateProjectionMatrix(); }
   update(dt, talk) {
     this.t += dt; this.u.uT.value = this.t;
-    for (const e of this.slots) if (e) { e.t += dt; const c = SOLO[e.clip], r = e.rig; if (!c.loop && e.t > c.dur + .05 && e.clip !== poseOf(e.def.id)) { e.clip = poseOf(e.def.id); e.t = 0; r.fade(.3); } const cl = SOLO[e.clip]; cl.sample(e.t, r.ch); r.feetMode = cl.feet; e.w.root.position.set(e.x, 0, e.z); e.w.root.rotation.y = e.yaw; if (talk != null) { r.ch[12] += Math.sin(this.t * 7.3) * 3.5 * talk; r.ch[13] += Math.sin(this.t * 3.1) * 7 * talk; } r.apply(dt); r.ground(0); for (const s of ['L', 'R']) e.w.setHand(s, cl.prop('h' + s, e.t, 'open')); e.w.setFace(talk != null ? (talk > .1 && Math.sin(this.t * 21) > -.15 ? 3 : 1) : cl.prop('face', e.t, 0)); e.w.secondary(dt); }
+    for (const e of this.slots) if (e) { e.t += dt; const c = SOLO[e.clip], r = e.rig; if (!c.loop && e.t > c.dur + .05 && e.clip !== poseOf(e.def.id)) { e.clip = poseOf(e.def.id); e.t = 0; r.fade(.3); } const cl = SOLO[e.clip]; cl.sample(e.t, r.ch); r.feetMode = cl.feet; e.w.root.position.set(e.x, 0, e.z); e.w.root.rotation.y = e.yaw; if (talk != null) { r.ch[12] += Math.sin(this.t * 7.3) * 3.5 * talk; r.ch[13] += Math.sin(this.t * 3.1) * 7 * talk; } r.apply(dt); r.ground(0); for (const s of ['L', 'R']) e.w.setHand(s, cl.prop('h' + s, e.t, 'open')); if (talk != null && e.w.talk) e.w.talk(talk * Math.max(0, .5 + .5 * Math.sin(this.t * 17) + .35 * Math.sin(this.t * 7.3))); else e.w.setFace(talk != null ? (talk > .1 && Math.sin(this.t * 21) > -.15 ? 3 : 1) : cl.prop('face', e.t, 0)); e.w.secondary(dt); }
     if (this.mic.visible && this.slots[0]) { const h = this.slots[0].w.boneWorld('head'); this.mic.position.set(h.x + .07, h.y - .055, h.z + .235); this.mic.rotation.set(.55, 0, -.2); }
   }
   /** Head-and-shoulders canvas used by nameplates and menus. */
   portrait(r, def, size = 220) {
-    this.clear(); this.discs.forEach((d) => (d.visible = false)); const e = this.put(0, def, { clip: 'idle' }); this.discs[0].visible = this.floor.visible = this.bg.visible = false; const bg = this.scene.background; this.scene.background = null; const c = SOLO.idle; c.sample(.2, e.rig.ch); e.rig.apply(.016); e.rig.ground(0); e.w.setFace(1); for (let i = 0; i < 20; i++) e.w.secondary(1 / 60); const h = e.w.boneWorld('head'), k = def.scale; this.shot([h.x + .22 * k, h.y + .10 * k, h.z + 1.55 * k], [h.x, h.y + .055 * k, h.z], 17); this.cam.aspect = 1; this.cam.updateProjectionMatrix(); r.setRenderTarget(null); r.setPixelRatio(1); r.setSize(size, size, false); r.setClearColor(0, 0); r.clear(); r.render(this.scene, this.cam);
+    this.clear(); this.discs.forEach((d) => (d.visible = false)); const e = this.put(0, def, { clip: 'idle' }); this.discs[0].visible = this.floor.visible = this.bg.visible = false; const bg = this.scene.background; this.scene.background = null; const c = SOLO.idle; c.sample(.2, e.rig.ch); e.rig.apply(.016); e.rig.ground(0); e.w.setFace(def.mug || 1); for (let i = 0; i < 20; i++) e.w.secondary(1 / 60); const h = e.w.boneWorld('head'), k = def.scale; this.shot([h.x + .22 * k, h.y + .10 * k, h.z + 1.55 * k], [h.x, h.y + .055 * k, h.z], 17); this.cam.aspect = 1; this.cam.updateProjectionMatrix(); r.setRenderTarget(null); r.setPixelRatio(1); r.setSize(size, size, false); r.setClearColor(0, 0); r.clear(); r.render(this.scene, this.cam);
     const [k2, c2] = cv(size, size); c2.drawImage(r.domElement, 0, 0, size, size); this.scene.background = bg; this.floor.visible = this.bg.visible = true; this.clear(); return k2;
   }
 }

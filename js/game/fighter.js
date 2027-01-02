@@ -1,5 +1,5 @@
 // One wrestler in the ring: state, movement, animation playback.
-import { Wrestler } from '../model/wrestler.js';
+import { make } from '../model/make.js';
 import { Rig } from '../anim/pose.js';
 import { SOLO, MOVES } from '../anim/clips.js';
 import { Momentum, Grip, clamp, FLOOR, STRIP, BLOCKS, keepOut, sideOf } from './rules.js';
@@ -16,7 +16,7 @@ export const DOWNED = new Set(['down', 'pinned']);
 
 export class Fighter {
   constructor(def, idx) {
-    this.def = def; this.idx = idx; this.w = new Wrestler(def); this.rig = new Rig(this.w); this.stats = def.stats; this.scale = def.scale;
+    this.def = def; this.idx = idx; this.w = make(def); this.rig = new Rig(this.w); this.stats = def.stats; this.scale = def.scale;
     this.x = idx ? 1.1 : -1.1; this.z = 0; this.y = 0; this.yaw = idx ? -Math.PI / 2 : Math.PI / 2; this.vx = 0; this.vz = 0; this.phase = 0; this.pad = emptyPad();
     this.reset(); this.setState('idle');
   }

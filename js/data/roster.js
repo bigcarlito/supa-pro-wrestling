@@ -240,6 +240,25 @@ export const ROSTER = [
       },
     },
   },
+  // ---- put together in the character builder: `built` is the settings that builder.html copies
+  {
+    id: 'frankie', name: 'FRANKIE FLAMINGO', short: 'FLAMINGO', nick: 'The Prettiest Bird in the Ring', from: 'Miami Beach, Florida', ht: `6'1"`, wt: 298, align: 'villain',
+    color: '#ff5fc0', color2: '#6a3ad8', style: 'Flamboyant Bruiser',
+    stats: { power: 8, speed: 6, stamina: 7, tech: 6, hype: 10 }, scale: 1.02, mug: 'glee',
+    moves: { light: ['bodyslam', 'kneelift', 'armdrag'], heavy: ['suplex', 'chokeslam', 'piledriver'], finisher: 'airplane', finisherName: 'FLAMINGO SPIN', ground: 'elbowdrop', running: 'clothesline', dive: 'divingelbow', heavyStrike: 'superkick' },
+    promo: ['Feast your eyes, people! Feathers by Paris, muscles by Miami, and this beautiful smile? All mine, baby!', 'You know why a flamingo stands on one leg? Because the other one is busy kicking YOUR face!'],
+    theme: { key: 43, bpm: 122, mode: 'mixo', feel: 'strut' }, look: {},
+    built: { height: .5, muscle: .78, fat: .36, cut: .5, face: { euro: .6, square: .5 }, skin: '#d69a74', trunks: '#c81d2a', trim: '#ffc61a', boots: '#17131a', hair: 'mohawk', beard: 'stache', hairColor: '#d8b04a', eyes: '#3f7fb0', gear: ['bands', 'boa'] },
+  },
+  {
+    id: 'brisket', name: 'BIG BILL BRISKET', short: 'BRISKET', nick: 'The Smokehouse Special', from: 'Amarillo, Texas', ht: `6'5"`, wt: 447, align: 'hero',
+    color: '#ff8a2a', color2: '#1c56d8', style: 'Belly-First Brawler',
+    stats: { power: 10, speed: 4, stamina: 9, tech: 4, hype: 8 }, scale: 1.104, mug: 'tough',
+    moves: { light: ['bodyslam', 'headbutt', 'hiptoss'], heavy: ['powerslam', 'backbreaker', 'suplex'], finisher: 'powerbomb', finisherName: 'THE LUNCH RUSH', ground: 'splash', running: 'shoulderblock', dive: 'divingsplash', heavyStrike: 'doubleaxe' },
+    promo: ['Son, I been smoked low and slow for thirty years. You? You are a side dish!', 'This belly cost me a fortune in barbecue, and tonight, you get it for FREE!'],
+    theme: { key: 40, bpm: 104, mode: 'mixo', feel: 'stomp' }, look: {},
+    built: { height: .8, muscle: .35, fat: .95, cut: .5, face: { round: .6, square: .4, euro: .5 }, skin: '#e0a682', trunks: '#1c56d8', trim: '#fff6e0', boots: '#5a3420', hair: 'bald', beard: 'beard', hairColor: '#8a4420', eyes: '#4c8a5a', gear: [] },
+  },
 ];
 export const byId = Object.fromEntries(ROSTER.map((r) => [r.id, r]));
 

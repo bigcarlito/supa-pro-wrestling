@@ -12,6 +12,7 @@ ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'); SR = 2400
 CAST = {
  'buck': (['am_michael', 'am_fenrir'], 1.20, 1.05, 2.6, .05, 'en-us'), 'mouth': (['am_puck'], 1.16, 1.03, 2.0, .05, 'en-us'), 'ring': (['am_onyx', 'bm_george'], .92, .98, 2.2, .55, 'en-us'), 'ref': (['am_eric'], 1.1, 1.04, 3.0, .25, 'en-us'),
  'steele': (['am_fenrir'], 1.10, .95, 2.8, .12, 'en-us'), 'voltage': (['am_puck', 'am_fenrir'], 1.28, 1.02, 4.5, .12, 'en-us'), 'graves': (['am_onyx'], .78, .84, 1.6, .60, 'en-us'), 'kodiak': (['am_onyx', 'am_adam'], .86, .80, 2.4, .2, 'en-us'),
+ 'frankie': (['am_puck', 'am_liam'], 1.06, 1.08, 2.4, .12, 'en-us'), 'brisket': (['am_onyx', 'am_fenrir'], .96, .84, 3.0, .14, 'en-us'),
  'dash': (['am_liam', 'am_puck'], 1.10, 1.03, 2.2, .12, 'en-us'), 'gideon': (['bm_fable'], .98, 1.0, 1.4, .10, 'en-gb'), 'cometa': (['em_alex'], 1.08, 1.02, 2.0, .12, 'en-us'), 'arashi': (['jm_kumo'], .92, .95, 1.5, .15, 'en-us'), 'jax': (['am_fenrir', 'am_onyx'], 1.14, .88, 5.0, .16, 'en-us'), 'val': (['bf_emma', 'bf_isabella'], 1.02, .96, 1.9, .14, 'en-gb'),
 }
 _k = None

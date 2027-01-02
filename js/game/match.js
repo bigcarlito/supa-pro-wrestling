@@ -1,4 +1,5 @@
 // Match flow: who may do what, what connects, who gets the move, and the three-count.
+import { moodOf } from '../character/built.js';
 import { Fighter, wrap, turn, LIMIT, CAN_ACT, DOWNED, fitAnchor, SOLO, MOVES, RING, emptyPad } from './fighter.js';
 import { overTop, TOSS, LOCKUP, PIN } from '../anim/clips.js';
 import { posePair } from '../anim/pair.js';
@@ -37,7 +38,7 @@ export class Match {
     // pose
     if (this.move) posePair(this.move.clip, this.move.t, this.move.a.rig, this.move.v.rig, this.move.anchor, dt, this.move.loose); else if (this.lock) posePair(LOCKUP, this.lock.t, this.lock.a.rig, this.lock.v.rig, this.lock.anchor, dt);
     else if (this.pin) this.posePin(dt); for (const f of this.f) if (!['move', 'lock', 'pin', 'pinned'].includes(f.st)) f.animate(dt);
-    this.ref.update(dt); for (const f of this.f) { f.w.secondary(dt); this.glow(f); this.look(f); } this.ref.w.secondary(dt);
+    this.ref.update(dt); for (const f of this.f) { f.w.secondary(dt); this.glow(f); this.look(f); f.w.setMood?.(moodOf(f, this)); } this.ref.w.secondary(dt);
   }
   glow(f) { const s = f.mom.supa > 0, tier = f.mom.tier, w = f.st === 'charge' ? f.o.lv - 1 : 0; f.glowA = (f.glowA || 0) + ((w ? w * .3 + Math.sin(this.time * 30) * .1 * w : s ? .42 + Math.sin(this.time * 9) * .16 : tier === 3 ? .12 : 0) - (f.glowA || 0)) * .12; f.w.setGlow(w > 1 ? '#ffd23e' : w ? '#ffffff' : f.def.color, f.glowA); f.flash = Math.max(0, (f.flash || 0) - this.real * 7); f.w.setFlash(f.flash * .42); }
   look(f) { f.rig.headLook = (CAN_ACT.has(f.st) || f.st === 'guard' || f.st === 'charge' || f.st === 'dodge') && f.dist(f.opp) < 5 ? { x: DOWNED.has(f.opp.st) ? 26 : 0, y: clamp(wrap(f.angTo(f.opp) - f.yaw) * 57.3, -60, 60) } : null; }

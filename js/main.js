@@ -1,7 +1,9 @@
 // Supa Pro Wrestling: boot, main loop, and the running order of the show.
 import * as THREE from 'three';
 import { ROSTER, byId } from './data/roster.js';
-import { preload, buildOpenBelt } from './model/wrestler.js';
+import { buildOpenBelt } from './model/wrestler.js';
+import { preload } from './model/make.js';
+import { loadCharacters } from './character/built.js';
 import { loadModel } from './model/imported.js';
 import { Arena, RING } from './world/arena.js';
 import { Post } from './world/post.js';
@@ -34,7 +36,7 @@ class App {
     const r = this.r = new THREE.WebGLRenderer({ canvas: document.querySelector('#gl'), antialias: false, alpha: true, powerPreference: 'high-performance' }); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.info.autoReset = true;
     const sound = this.audio.preload(); this.post = new Post(r); this.post.punch = 0; this.studio = new Studio(); await step('Letting the crowd in', .08);
     this.scene = new THREE.Scene(); this.arena = new Arena(this.scene, { crowd: matchMedia('(pointer: coarse)').matches ? 1800 : 3400 }); this.fx = new Fx(this.scene); this.cam = new THREE.PerspectiveCamera(34, 16 / 9, .1, 90); this.director = new Director(this.cam);
-    await Promise.all([this.arena.ready, ...ROSTER.filter((d) => d.model).map((d) => loadModel(d.model))]);
+    await Promise.all([this.arena.ready, loadCharacters(), ...ROSTER.filter((d) => d.model).map((d) => loadModel(d.model))]);
     for (let i = 0; i < ROSTER.length; i++) { await step(`${ROSTER[i].name} is in the building`, .12 + i / ROSTER.length * .8); preload(ROSTER[i]); this.portraits[ROSTER[i].id] = this.studio.portrait(r, ROSTER[i]); }
     await step('Checking the microphones', .93); await Promise.race([sound, new Promise((q) => setTimeout(q, 9000))]); document.querySelector('#bug i').style.backgroundImage = `url(${logoCanvas(700, 310).toDataURL()})`; this.input.buildTouch(document.querySelector('#ui')); const pb = el('<button id="pausebtn">II</button>'); pb.addEventListener('click', () => this.pause()); document.querySelector('#ui').append(pb);
     this.applyOpts(true); this.fit(); addEventListener('resize', () => this.fit()); const un = () => this.audio.unlock(); addEventListener('pointerdown', un); addEventListener('pointerdown', () => { this.tap = !!this.seq && !this.busy && !this.paused; }, true); addEventListener('keydown', un); document.addEventListener('visibilitychange', () => { if (document.hidden) { this.audio.ctx?.suspend(); this.pause(); } else this.audio.ctx?.resume(); });
@@ -61,7 +63,7 @@ class App {
   /** With the side-on camera, the stick means what it looks like on screen. */
   steer(pads, m) { const D = this.director; if (!D.side) return pads; const [a, b] = m.f; return pads.map((p) => screenPad(p, D.ang, b.x - a.x, b.z - a.z)); }
   toggleCam() { this.opts.cam = this.opts.cam === 'side' ? 'tv' : 'side'; this.applyOpts(); this.audio.play('ui_move'); this.hud.callout(this.opts.cam === 'side' ? 'SIDE-ON CAMERA' : 'TV CAMERA', { small: true, life: 1.1 }); }
-  draw(dt) { const u = this.post.mf.uniforms; u.punch.value = this.post.punch; u.slow.value = this.replaying ? 1 : 0; const s = this.view === 'studio' ? this.studio : this; if (s === this) { const m = this.match; const who = m ? [m.f[0].w.root, m.f[1].w.root, m.ref.w.root] : []; this.mirror?.update(who); this.mirror?.floor(this.cam, m?.f.some((f) => f.w.root.visible && f.w.root.position.y < -.6) ? 'floor' : null, who); } this.post.render(s.scene, s.cam, dt); }
+  draw(dt) { const u = this.post.mf.uniforms; u.punch.value = this.post.punch; u.slow.value = this.replaying ? 1 : 0; const s = this.view === 'studio' ? this.studio : this; if (s === this) { const m = this.match; const who = m ? [m.f[0].w.root, m.f[1].w.root, m.ref.w.root] : []; this.mirror?.update([...who, this.fx.pts, ...this.fx.pool, ...this.fx.rings]); this.mirror?.floor(this.cam, m?.f.some((f) => f.w.root.visible && f.w.root.position.y < -.6) ? 'floor' : null, who); } this.post.render(s.scene, s.cam, dt); }
 
   // ---------------------------------------------------------------- running order
   /** Sequences are generators: yield seconds, a condition, or { hold } to refuse skipping. */
@@ -100,7 +102,7 @@ class App {
   /** Put both wrestlers and the referee on their marks. */
   stand() { const m = this.match; m.f.forEach((f, i) => { f.w.setAttire(false); f.w.setBelt(false); f.w.root.visible = true; f.out = false; f.x = i ? 1.45 : -1.45; f.z = .1; f.y = 0; f.vx = f.vz = 0; f.yaw = i ? -Math.PI / 2 : Math.PI / 2; m.idle(f, .01); f.gs = 0; }); m.ref.x = 0; m.ref.z = -1.5; }
   *opening() {
-    yield* this.cut(() => { this.view = 'arena'; this.studio.clear(); this.killMatch(); this.arena.setMode('celebrate', '#ffc61a'); this.arena.hypeTarget = .7; this.audio.music('title'); }); this.com.say('show_open', 9, { force: true, i: 0 }); this.arena.roar(1); this.hud.add(el('<div class="lower" style="--c:#1746d1;--c2:#e01f2d"><b class="ink">LIVE TONIGHT</b><br><span>Title ladder. Eight wrestlers, one belt</span></div>')); let next = .8; const L = this.com.until - this.com.t;
+    yield* this.cut(() => { this.view = 'arena'; this.studio.clear(); this.killMatch(); this.arena.setMode('celebrate', '#ffc61a'); this.arena.hypeTarget = .7; this.audio.music('title'); }); this.com.say('show_open', 9, { force: true, i: 0 }); this.arena.roar(1); this.hud.add(el('<div class="lower" style="--c:#1746d1;--c2:#e01f2d"><b class="ink">LIVE TONIGHT</b><br><span>Title ladder. Twelve wrestlers, one belt</span></div>')); let next = .8; const L = this.com.until - this.com.t;
     yield* this.shot(Math.max(6, L + .3), (u, t, dt) => { const a = -.9 + u * 1.5; this.director.manual([Math.sin(a) * (12 - u * 5), 5.6 - u * 3.2, Math.cos(a) * (12 - u * 5)], [0, .6 + (1 - u) * .8, -3 * (1 - u)], 46); if ((next -= dt) < 0) { next = 1.1; this.fx.boom((Math.random() - .5) * 8, 4.6, -3 - Math.random() * 3, pickOne(['#ffc61a', '#ff4aa8', '#38d0ff'])); this.audio.play('pyro', { v: .35 }); } });
   }
   *promo(def) {

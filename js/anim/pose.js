@@ -134,8 +134,9 @@ export class Rig {
   }
   /** Keep hands, feet, head and knees above the canvas. */
   ground(floorY) {
-    const b = this.b, s = this.w.scale; let push = 0;
+    const b = this.b, w = this.w, s = w.scale; let push = 0;
     for (const [i, r] of [[0, .10 * this.w.shape.hips[2]], [2, .10 * this.w.shape.chest[2]], [4, .07], [14, .05 * this.w.shape.shinL[2]], [17, .05 * this.w.shape.shinL[2]]]) { const y = b[i].matrixWorld.elements[13]; push = Math.max(push, floorY + r * s - y); }
+    if (w.front > .16) { const e = b[1].matrixWorld.elements, face = Math.max(0, -e[9] / s); if (face > .2) push = Math.max(push, floorY + w.front * .66 * face * s - e[13]); } // on top of a big belly
     if (push > .001) { b[0].position.y += push / s; this.w.root.updateMatrixWorld(true); }
     for (const [n, i] of [['L', 8], ['R', 12]]) { const e = b[i].matrixWorld.elements; const tipY = e[13] - e[5] * .10; const low = Math.min(e[13], tipY); if (low < floorY + .035 * s) { vT.set(e[12], e[13] + (floorY + .035 * s - low), e[14]); this.reach(n, vT.clone(), 1, new THREE.Vector3(0, .8, 0).add(new THREE.Vector3(n === 'L' ? .4 : -.4, 0, -.2).applyQuaternion(b[2].getWorldQuaternion(q2)))); } }
     for (const [th, sh, ft, sg] of [[13, 14, 15, 1], [16, 17, 18, -1]]) { const e = b[ft].matrixWorld.elements; const toe = e[13] - e[5] * .07 * s + Math.min(0, e[9]) * .15 * s, low = Math.min(e[13] - .05 * s, toe); if (low < floorY - .004) { vT.set(e[12], e[13] + (floorY - low), e[14]); const pole = new THREE.Vector3(sg * .1, 0, 1).applyQuaternion(b[th].getWorldQuaternion(q2)); b[ft].getWorldQuaternion(q3); const keep = q3.clone(); twoBone(b, th, sh, this.w.shape.dim.thigh * s, this.w.shape.dim.shin * s, vT.clone(), pole, 1, 1); b[sh].getWorldQuaternion(q2); b[ft].quaternion.copy(q2.invert().multiply(keep)); b[ft].updateMatrixWorld(true); } }
