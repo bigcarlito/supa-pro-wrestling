@@ -119,6 +119,18 @@ for k, p in J0.items():
         q = {'Arm': .75, 'ForeArm': .55, 'Hand': .5, 'UpLeg': .95, 'Leg': .8, 'Foot': .6}[k.replace('Left', '').replace('Right', '')]; near_j[k] = np.where(d < q)[0]
 def joints(v): return {k: J0[k] + np.array([0 if k in ('Hips', 'Neck', 'Head') else 1, 0 if k == 'Hips' else 1, 1]) * (v[i] - S[i]).mean(0) for k, i in near_j.items()}
 
+# ---- a strong arm in profile: the shoulder is a round cap, it pinches in where that ends, and biceps and triceps swell out again below
+JC = [joints(v) for v in C]; AT = [-.25, -.05, .15, .30, .46, .54, .65, .74, .83, .93, 1.05]  # along the upper arm; then how much wider it gets on its outer, front and back side
+SWELL = {'out': [-.10, -.03, .18, .46, -.28, -.28, .26, .50, .42, .12, 0], 'front': [0, .03, .10, .10, -.24, .02, .46, .52, .28, .06, 0], 'back': [0, .04, .14, .12, -.24, .04, .42, .52, .32, .06, 0]}
+def bulge(v, J, amount):
+    for s, sd, sx in (('L', 'Left', 1), ('R', 'Right', -1)):
+        a, e = J[sd + 'Arm'], J[sd + 'ForeArm']; L = np.linalg.norm(e - a); d = (e - a) / L; o = np.array([sx * .707, .707, 0]); o = unit(o - d * (o @ d)); f = np.cross(d, o); f *= np.sign(f[2]); q = v[:NB] - a; t = q @ d / L; r = q - np.outer(t * L, d); n = r / np.maximum(np.linalg.norm(r, axis=1), 1e-6)[:, None]
+        g = lambda k: np.interp(t, np.linspace(-.3, 1.2, 151), np.convolve(np.pad(np.interp(np.linspace(-.3, 1.2, 151), AT, SWELL[k]), 5, mode='edge'), np.hanning(13)[1:-1] / np.hanning(13).sum(), 'valid'))
+        dip = np.exp(-((v[:NB, 0] * sx - (a[0] * sx - .15)) ** 2 + (v[:NB, 1] - a[1] - .95) ** 2 + (v[:NB, 2] - a[2]) ** 2 * .3) / .16); v[:NB, 1] -= .16 * amount * dip  # and a dip between it and the neck
+        co, cf = n @ o, n @ f; w = np.stack([np.clip(co, 0, 1) ** 2, np.clip(cf, 0, 1) ** 2, np.clip(-cf, 0, 1) ** 2, np.clip(-co, 0, 1) ** 2]); k = w[0] * g('out') + w[1] * g('front') + w[2] * g('back') + w[3] * .4 * g('front') * sm(.45, .6, t); hold = sm(.05, .5, W[:, b('arm' + s)] + W[:, b('fore' + s)] + .8 * W[:, b('clav' + s)] * np.clip(co, 0, 1)); v[:NB] += r * (k * hold * amount)[:, None]; near = (hold * sm(-.25, -.05, t) * sm(1.15, .95, t))[:, None]
+        for _ in range(3): v[:NB] += (diffuse(v[:NB].copy(), 1, .5) - v[:NB]) * near
+bulge(C[1], JC[1], 1); bulge(C[3], JC[3], .7)
+
 # ---- hands: find the fingers by how the mesh branches, then curl them
 adj = [[] for _ in range(NB)]
 for a, c in E: adj[a].append(c); adj[c].append(a)
@@ -208,7 +220,7 @@ for k, n in (('eyes', 'low-poly'), ('brows', 'eyebrow012'), ('teeth', 'teeth_bas
 eye = lambda v, sg: (lambda e: [e.mean(0).round(4).tolist()])(v[EYE[lean[EYE][:, 0] * sg > 0]])[0]
 e = lean[EYE[lean[EYE][:, 0] > 0]]; A = np.c_[2 * e, np.ones(len(e))]; sol = np.linalg.lstsq(A, (e ** 2).sum(1), rcond=None)[0]; R_eye = float(np.sqrt(sol[3] + sol[:3] @ sol[:3])); print('eye ball', sol[:3], R_eye, 'middle', e.mean(0))
 quant = lambda v: b64(np.round((v - lo) / (hi - lo) * 65535), '<u2')
-data = {'n': N, 'skin': NB, 'lo': lo.tolist(), 'hi': hi.tolist(), 'rest': quant(ref), 'corners': [{'pos': quant(v), 'joints': {k: np.round(p, 4).tolist() for k, p in joints(v).items()}} for v in C], 'tri': b64(skin, '<u2'), 'bone': b64(top, 'u1'), 'weight': b64(np.round(tw * 65535), '<u2'),
+data = {'n': N, 'skin': NB, 'lo': lo.tolist(), 'hi': hi.tolist(), 'rest': quant(ref), 'corners': [{'pos': quant(v), 'joints': {k: np.round(p, 4).tolist() for k, p in j.items()}} for v, j in zip(C, JC)], 'tri': b64(skin, '<u2'), 'bone': b64(top, 'u1'), 'weight': b64(np.round(tw * 65535), '<u2'),
     'lip': b64(np.round(lip * 255), 'u1'), 'inside': b64(np.round(inside * 255), 'u1'), 'gum': b64(gum * 255, 'u1'), 'eye': {'r': R_eye, 'c': sol[:3].tolist(), 'L': b64(EYE[lean[EYE][:, 0] > 0], '<u2'), 'R': b64(EYE[lean[EYE][:, 0] < 0], '<u2')}, 'hands': hands, 'handShapes': {k: sparse(v) for k, v in morphs.items()}, 'face': {k: sparse(v) for k, v in face.items()}, 'looks': {k: sparse(v) for k, v in looks.items()}, 'parts': parts}
 s = json.dumps(data); open(out, 'w').write(s); print(out, len(s) // 1024, 'KB')
 if len(sys.argv) > 4:  # for looking at while working on this file
