@@ -147,7 +147,7 @@ def elbow(v, J, size, taper, ulna):
         u = q @ d2; f = q - np.outer(u, d2); low = f @ unit(tip - d2 * (tip @ d2)) / np.maximum(np.linalg.norm(f, axis=1), 1e-6); r_ -= f * (ulna * sm(.0, .8, u) * sm(1.8, 1.0, u) * sm(-.35, .6, low) * on)[:, None]  # the bone runs straight from the elbow to the wrist, with no muscle hanging under it
         v[:NB] += r_ - r + tip * (size * np.exp(-(t / .20) ** 2 - (side / .26) ** 2) * (back > 0) * on)[:, None]
 # waist and hips: MakeHuman hardly widens them for muscle, so they are widened here. How much, at each height, and how much deeper front to back.
-HIGH = [6.2, 6.8, 7.4, 7.9, 8.4, 9.0, 9.6, 10.2, 10.9]; WIDER = [(1, [0, .03, .12, .24, .31, .28, .20, .12, 0], .10), (2, [0, 0, .05, .10, .15, .14, .08, .03, 0], .0), (3, [0, .06, .22, .42, .52, .44, .30, .16, 0], .07)]
+HIGH = [6.2, 6.8, 7.4, 7.9, 8.4, 9.0, 9.6, 10.2, 10.9]; WIDER = [(1, [0, 0, .03, .15, .29, .28, .20, .12, 0], .10), (2, [0, 0, .01, .06, .14, .14, .08, .03, 0], .0), (3, [0, 0, .06, .26, .48, .44, .30, .16, 0], .07)]
 limbs = W[:, [b(q + s) for q in ('arm', 'fore', 'hand') for s in 'LR']].sum(1); body = sm(.35, .05, limbs)
 for i, add, deep in WIDER:
     v = C[i]; Y = v[:NB, 1]; half_ = np.interp(Y, HIGH, [np.abs(v[:NB][(np.abs(Y - h) < .15) & (limbs < .3), 0]).max() for h in HIGH]); k = np.interp(Y, HIGH, add) * body; v[:NB, 0] += np.sign(v[:NB, 0]) * k * np.clip(np.abs(v[:NB, 0]) / half_, 0, 1) ** 1.4; v[:NB, 2] += (v[:NB, 2] - .2) * deep * k / max(add)
@@ -155,9 +155,9 @@ for i, add, deep in WIDER:
 JOIN = [(0, .10, .06), (1, .34, .20), (2, .30, .30), (3, .44, .32)]  # which body, how much at the hip, how much inside the thigh
 side_ = (np.exp(-((y - 8.9) / .55) ** 2) * sm(.8, 1.3, np.abs(x)) * body)[:, None]; W = W * (1 - side_) + diffuse(W, 60) * side_; W /= W.sum(1, keepdims=True)
 for i, out_, in_ in JOIN:
-    v = C[i]; J = JC[i]; Y = v[:NB, 1].copy(); push = np.zeros((NB, 3)); wide = np.interp(Y, HIGH, [np.abs(v[:NB][(np.abs(Y - h) < .15) & (limbs < .3), 0]).max() for h in HIGH]); push[:, 0] += np.sign(v[:NB, 0]) * out_ * np.exp(-((Y - 8.1) / np.where(Y > 8.1, .8, .65)) ** 2) * sm(.35, 1, np.abs(v[:NB, 0]) / wide) * body
+    v = C[i]; J = JC[i]; Y = v[:NB, 1].copy(); push = np.zeros((NB, 3)); wide = np.interp(Y, HIGH, [np.abs(v[:NB][(np.abs(Y - h) < .15) & (limbs < .3), 0]).max() for h in HIGH]); push[:, 0] += np.sign(v[:NB, 0]) * out_ * np.exp(-((Y - 8.25) / np.where(Y > 8.25, .8, .5)) ** 2) * sm(.35, 1, np.abs(v[:NB, 0]) / wide) * body
     for s, sd, sx in (('L', 'Left', 1), ('R', 'Right', -1)):
-        a, e = J[sd + 'UpLeg'], J[sd + 'Leg']; d = unit(e - a); q = v[:NB] - a; t = q @ d / np.linalg.norm(e - a); r = q - np.outer(q @ d, d); n = r / np.maximum(np.linalg.norm(r, axis=1), 1e-6)[:, None]; push[:, 0] -= sx * in_ * np.clip(-n[:, 0] * sx, 0, 1) ** 1.3 * sm(.02, .28, t) * sm(.85, .4, t) * sm(.45, .85, W[:, b('thigh' + s)])
+        a, e = J[sd + 'UpLeg'], J[sd + 'Leg']; d = unit(e - a); q = v[:NB] - a; t = q @ d / np.linalg.norm(e - a); r = q - np.outer(q @ d, d); n = r / np.maximum(np.linalg.norm(r, axis=1), 1e-6)[:, None]; push[:, 0] -= sx * in_ * np.clip(-n[:, 0] * sx, 0, 1) ** 1.3 * sm(.02, .22, t) * sm(.58, .26, t) * sm(.45, .85, W[:, b('thigh' + s)])
     v[:NB] += diffuse(push, 6)
 top = np.argsort(-W, 1)[:, :4]; tw = np.take_along_axis(W, top, 1); tw /= tw.sum(1, keepdims=True)
 bulge(C[1], JC[1], 1); bulge(C[3], JC[3], .7)
