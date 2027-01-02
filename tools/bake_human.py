@@ -121,8 +121,8 @@ for k, p in J0.items():
 def joints(v): return {k: J0[k] + np.array([0 if k in ('Hips', 'Neck', 'Head') else 1, 0 if k == 'Hips' else 1, 1]) * (v[i] - S[i]).mean(0) for k, i in near_j.items()}
 
 # ---- a strong arm in profile: the shoulder is a round cap, it pinches in where that ends, and biceps and triceps swell out again below
-JC = [joints(v) for v in C]; AT = [.16, .24, .30, .36, .45, .55, .68, .78, .88, 1.0, 1.1]  # along the upper arm; then how much wider it gets on its outer, front and back side
-SWELL = {'out': [0, -.16, -.40, -.60, -.52, .02, .58, .68, .44, .05, 0], 'front': [0, -.06, -.20, -.34, -.24, .10, .44, .46, .22, .04, 0], 'back': [0, -.10, -.32, -.50, -.36, .14, .44, .46, .24, .04, 0]}
+JC = [joints(v) for v in C]; AT = [.16, .24, .30, .36, .45, .55, .64, .74, .84, .93, 1.0, 1.1, 1.25]  # along the upper arm; then how much wider it gets on its outer, front and back side: a round biceps, a longer and flatter triceps, both gone by the elbow
+SWELL = {'out': [0, -.16, -.40, -.60, -.42, .20, .50, .46, .14, -.16, -.26, -.16, 0], 'front': [0, -.06, -.20, -.34, -.20, .22, .64, .54, .12, -.16, -.20, -.10, 0], 'back': [0, -.10, -.32, -.50, -.34, .06, .26, .36, .14, -.16, -.24, -.14, 0]}
 CAP, BALL = np.array([.15, .09, -.04]), np.array([.94, .93, .96])  # the shoulder: a ball this far from the joint, and its size. A ball stays round whichever way the arm turns.
 def cap(v, a, e, sx, amount):
     c = a + CAP * [sx, 1, 1]; p = v[:NB] - c; g = p / np.maximum(np.linalg.norm(p / BALL, axis=1), 1e-6)[:, None]; t = (v[:NB] - a) @ unit(e - a); X = v[:NB, 0] * sx - c[0] * sx
@@ -130,10 +130,18 @@ def cap(v, a, e, sx, amount):
 def bulge(v, J, amount):
     for s, sd, sx in (('L', 'Left', 1), ('R', 'Right', -1)):
         a, e = J[sd + 'Arm'], J[sd + 'ForeArm']; cap(v, a, e, sx, amount); L = np.linalg.norm(e - a); d = (e - a) / L; o = np.array([sx * .707, .707, 0]); o = unit(o - d * (o @ d)); f = np.cross(d, o); f *= np.sign(f[2]); q = v[:NB] - a; t = q @ d / L; r = q - np.outer(t * L, d); n = r / np.maximum(np.linalg.norm(r, axis=1), 1e-6)[:, None]
-        g = lambda k: np.interp(t, np.linspace(-.3, 1.2, 151), np.convolve(np.pad(np.interp(np.linspace(-.3, 1.2, 151), AT, SWELL[k]), 5, mode='edge'), np.hanning(13)[1:-1] / np.hanning(13).sum(), 'valid'))
+        g = lambda k: np.interp(t, np.linspace(-.3, 1.4, 171), np.convolve(np.pad(np.interp(np.linspace(-.3, 1.4, 171), AT, SWELL[k]), 5, mode='edge'), np.hanning(13)[1:-1] / np.hanning(13).sum(), 'valid'))
         co, cf = n @ o, n @ f; w = np.stack([np.clip(co, 0, 1) ** 2, np.clip(cf, 0, 1) ** 2, np.clip(-cf, 0, 1) ** 2, np.clip(-co, 0, 1) ** 2]); k = w[0] * g('out') + w[1] * g('front') + w[2] * g('back') + w[3] * .4 * g('front') * sm(.45, .6, t); hold = sm(.05, .5, W[:, b('arm' + s)] + W[:, b('fore' + s)] + .8 * W[:, b('clav' + s)] * np.clip(co, 0, 1)); v[:NB] += r * (k * hold * amount)[:, None]; near = (hold * sm(-.25, -.05, t) * sm(1.15, .95, t))[:, None]
         for _ in range(3): v[:NB] += (diffuse(v[:NB].copy(), 1, .5) - v[:NB]) * near
+def elbow(v, J, size, taper, ulna):
+    """A bony point at the back of the elbow. The arm is narrow around it, so it shows as a corner when the arm bends."""
+    for s, sd, sx in (('L', 'Left', 1), ('R', 'Right', -1)):
+        a, e, h = J[sd + 'Arm'], J[sd + 'ForeArm'], J[sd + 'Hand']; d1, d2 = unit(e - a), unit(h - e); ax = unit(d1 + d2); tip = d1 - d2; tip = unit(tip - ax * (tip @ ax)); q = v[:NB] - e; t = q @ ax; r = q - np.outer(t, ax); l = np.linalg.norm(r, axis=1); back = np.clip(r @ tip / np.maximum(l, 1e-6), 0, 1); on = sm(.2, .6, W[:, b('arm' + s)] + W[:, b('fore' + s)]) * sm(1.5, 1.1, l)
+        r_ = r * (1 - taper * np.exp(-((t - .02) / .30) ** 2) * (1 - back) * on)[:, None] - r * (taper * .9 * (np.exp(-((t - .42) / .26) ** 2) + np.exp(-((t + .42) / .22) ** 2)) * back * on)[:, None]; side = np.linalg.norm(r_ - np.outer(r_ @ tip, tip), axis=1)
+        u = q @ d2; f = q - np.outer(u, d2); low = f @ unit(tip - d2 * (tip @ d2)) / np.maximum(np.linalg.norm(f, axis=1), 1e-6); r_ -= f * (ulna * sm(.0, .8, u) * sm(1.8, 1.0, u) * sm(-.35, .6, low) * on)[:, None]  # the bone runs straight from the elbow to the wrist, with no muscle hanging under it
+        v[:NB] += r_ - r + tip * (size * np.exp(-(t / .20) ** 2 - (side / .26) ** 2) * (back > 0) * on)[:, None]
 bulge(C[1], JC[1], 1); bulge(C[3], JC[3], .7)
+for v, J, k in zip(C, JC, ((.13, .05, 0), (.24, .18, .27), (.18, .10, .13), (.23, .15, .24))): elbow(v, J, *k)
 
 # ---- hands: find the fingers by how the mesh branches, then curl them
 adj = [[] for _ in range(NB)]
