@@ -10,7 +10,7 @@ export const GIRTH = .1085, HEAD = 1.0;
 const wide = (J) => J.LeftArm[0] * GIRTH * 1.07; // where the shoulders should sit
 
 export class Human {
-  constructor(d) {
+  constructor(d, cut) {
     const size = d.hi.map((h, c) => h - d.lo[c]), un = (s) => { const q = new Uint16Array(bytes(s)), P = new Float32Array(q.length); for (let i = 0; i < q.length; i++) P[i] = d.lo[i % 3] + q[i] / 65535 * size[i % 3]; return P; }, u8 = (s) => new Uint8Array(bytes(s)), u16 = (s) => new Uint16Array(bytes(s));
     this.d = d; this.all = d.n; this.n = d.skin; this.idx = u16(d.tri); this.rest = un(d.rest); this.corner = d.corners.map((c) => un(c.pos)); this.joints = d.corners.map((c) => c.joints);
     this.bone = Uint16Array.from(u8(d.bone)); this.weight = Float32Array.from(u16(d.weight), (w) => w / 65535); this.lip = u8(d.lip); this.inside = u8(d.inside); this.gum = u8(d.gum);
@@ -18,8 +18,15 @@ export class Human {
     this.eye = { r: d.eye.r, L: u16(d.eye.L), R: u16(d.eye.R) }; const mean = [0, 0, 0]; for (const v of this.eye.L) for (let c = 0; c < 3; c++) mean[c] += this.rest[v * 3 + c] / this.eye.L.length; this.eye.off = d.eye.c.map((v, c) => v - mean[c]);
     this.parts = Object.fromEntries(Object.entries(d.parts).map(([k, p]) => [k, { v: u16(p.v), uv: new Float32Array(bytes(p.uv)), tri: u16(p.tri) }]));
     // joints are softened once, on an average body
-    const f = this.build(.45, .35, {}), g = new THREE.BufferGeometry(), n = this.n; g.setAttribute('position', new THREE.BufferAttribute(f.pos.slice(0, n * 3), 3)); g.setAttribute('skinIndex', new THREE.BufferAttribute(this.bone.slice(), 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(this.weight.slice(), 4)); g.setIndex(new THREE.BufferAttribute(this.idx, 1)); softenJoints(g, f.shoulder, f.shape, 3); this.si = g.attributes.skinIndex.array; this.sw = g.attributes.skinWeight.array; soften(this);
+    const f = this.build(.45, .35, {}), g = new THREE.BufferGeometry(), n = this.n; g.setAttribute('position', new THREE.BufferAttribute(f.pos.slice(0, n * 3), 3)); g.setAttribute('skinIndex', new THREE.BufferAttribute(this.bone.slice(), 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(this.weight.slice(), 4)); g.setIndex(new THREE.BufferAttribute(this.idx, 1)); softenJoints(g, f.shoulder, f.shape, 3); this.si = g.attributes.skinIndex.array; this.sw = g.attributes.skinWeight.array; soften(this); this.paper(cut);
   }
+  /** Where the skin sits on the muscle picture. Points that sit at two places are listed again after the rest: `twin` says whose copies they are. */
+  paper(cut) {
+    const n = this.n, uv = new Uint16Array(bytes(cut.uv)), dup = this.twin = new Uint16Array(bytes(cut.dup)), at = new Uint32Array(bytes(cut.corner)), to = new Uint16Array(bytes(cut.to)), more = (a, s) => { const o = new a.constructor((n + dup.length) * s); o.set(a.subarray(0, n * s)); return this.copy(o, s); };
+    this.uv = Float32Array.from(uv, (v) => v / 65535); this.face3 = this.idx.slice(); at.forEach((i, k) => { this.face3[i] = to[k]; }); this.siAll = more(this.si, 4); this.swAll = more(this.sw, 4);
+  }
+  /** Bring the copies in line with the points they are copies of. */
+  copy(a, s) { const n = this.n, D = this.twin; for (let i = 0; i < D.length; i++) for (let c = 0; c < s; c++) a[(n + i) * s + c] = a[D[i] * s + c]; return a; }
   /** Any body: its points and joints in the game's bind pose, and every face and hand move measured on it. */
   build(m, f, looks) {
     const w = [(1 - m) * (1 - f), m * (1 - f), (1 - m) * f, m * f], [a, b, c, e] = this.corner, N = this.all, P = new Float32Array(N * 3); for (let i = 0; i < P.length; i++) P[i] = a[i] * w[0] + b[i] * w[1] + c[i] * w[2] + e[i] * w[3];

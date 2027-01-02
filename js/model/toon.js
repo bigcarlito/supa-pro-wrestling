@@ -13,7 +13,7 @@ uniform vec3 uGlow; uniform float uGlowAmt; uniform float uFlash; uniform float 
 uniform sampler2D uTex; uniform vec4 uBounds; uniform vec4 uFront; uniform vec4 uBack;
 #endif
 uniform vec4 uShine; uniform float uSweat;
-${MIRROR}uniform float uSoft; // 0: hard comic bands. Detailed models need softer ones, or every dent in the skin becomes a blotch.
+${MIRROR}uniform float uCut; uniform float uSoft; // 0: hard comic bands. Detailed models need softer ones, or every dent in the skin becomes a blotch.
 float bandStep(float e, float x, float k){ float w = max(fwidth(x)*0.9, 0.012 + uSoft * k); return smoothstep(e-w, e+w, x); }
 `;
 
@@ -27,6 +27,14 @@ const FRAG_COLOR = /* glsl */`
   diffuseColor.rgb *= mix(b, f, smoothstep(-0.10, 0.10, vRestN.z / max(length(vRestN), 1e-4))).rgb;
 }
 #endif
+`;
+
+// Muscles on skin: red and green hold the slope, blue the depth of the groove. uCut sets how strongly they show.
+const FRAG_CUT = /* glsl */`
+{
+  vec3 k = texture2D(normalMap, vNormalMapUv).xyz; normal = normalize(tbn * vec3((k.xy - .50196) * 2.0 * 1.5 * uCut, 1.0));
+  float g = k.z * min(uCut, 1.2); diffuseColor.rgb *= 1.0 - g * vec3(.34, .46, .48);
+}
 `;
 
 const FRAG_OUT = /* glsl */`
@@ -65,11 +73,11 @@ const FRAG_OUT = /* glsl */`
 `;
 
 export function toon(opts = {}) {
-  const { color = 0xffffff, proj = null, spec = 0, rim = 0.55, shade = [0.34, 0.24, 0.40], rimCol = [0.75, 0.88, 1.0], ao = true, rest = false, map = null, normalMap = null, side = THREE.FrontSide, emissive = 0, transparent = false, shine = null, soft = 0 } = opts;
+  const { color = 0xffffff, proj = null, spec = 0, rim = 0.55, shade = [0.34, 0.24, 0.40], rimCol = [0.75, 0.88, 1.0], ao = true, rest = false, map = null, normalMap = null, side = THREE.FrontSide, emissive = 0, transparent = false, shine = null, soft = 0, cut = false } = opts;
   const m = new THREE.MeshLambertMaterial({ color, map, normalMap, side, emissive, transparent });
   const u = m.userData.u = {
     uShade: { value: new THREE.Vector3(...shade) }, uRimCol: { value: new THREE.Vector3(...rimCol) }, uRim: { value: rim }, uSpec: { value: spec },
-    uGlow: { value: new THREE.Color(1, 0.6, 0.1) }, uGlowAmt: { value: 0 }, uFlash: { value: 0 }, uTime: { value: 0 }, uSweat: { value: 0 }, uSoft: { value: soft }, uShine: { value: new THREE.Vector4(...(shine || [0, 0, 0, 0])) },
+    uGlow: { value: new THREE.Color(1, 0.6, 0.1) }, uGlowAmt: { value: 0 }, uFlash: { value: 0 }, uTime: { value: 0 }, uSweat: { value: 0 }, uSoft: { value: soft }, uCut: { value: 1 }, uShine: { value: new THREE.Vector4(...(shine || [0, 0, 0, 0])) },
   };
   if (proj) {
     u.uTex = { value: proj.tex }; u.uBounds = { value: new THREE.Vector4(...proj.bounds) };
@@ -81,9 +89,9 @@ export function toon(opts = {}) {
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vRest; varying vec3 vRestN; varying float vAo;\n#ifdef TOON_AO\nattribute float ao;\n#endif\n#ifdef TOON_REST\nattribute vec3 rest;\n#endif')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n\n#ifdef TOON_REST\nvRest = rest;\n#else\nvRest = position;\n#endif\nvRestN = normal;\n#ifdef TOON_AO\nvAo = ao;\n#else\nvAo = 1.0;\n#endif');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', FRAG_HEAD).replace('#include <color_fragment>', FRAG_COLOR).replace('#include <opaque_fragment>', FRAG_OUT);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', FRAG_HEAD).replace('#include <color_fragment>', FRAG_COLOR).replace('#include <opaque_fragment>', FRAG_OUT); if (cut) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', FRAG_CUT);
   };
-  m.customProgramCacheKey = () => 'toon' + (proj ? 'P' : '') + (ao ? 'A' : '') + (rest ? 'R' : '');
+  m.customProgramCacheKey = () => 'toon' + (proj ? 'P' : '') + (ao ? 'A' : '') + (rest ? 'R' : '') + (cut ? 'C' : '');
   return m;
 }
 
