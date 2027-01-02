@@ -146,6 +146,11 @@ def elbow(v, J, size, taper, ulna):
         r_ = r * (1 - taper * np.exp(-((t - .02) / .30) ** 2) * (1 - back) * on)[:, None] - r * (taper * .9 * (np.exp(-((t - .42) / .26) ** 2) + np.exp(-((t + .42) / .22) ** 2)) * back * on)[:, None]; side = np.linalg.norm(r_ - np.outer(r_ @ tip, tip), axis=1)
         u = q @ d2; f = q - np.outer(u, d2); low = f @ unit(tip - d2 * (tip @ d2)) / np.maximum(np.linalg.norm(f, axis=1), 1e-6); r_ -= f * (ulna * sm(.0, .8, u) * sm(1.8, 1.0, u) * sm(-.35, .6, low) * on)[:, None]  # the bone runs straight from the elbow to the wrist, with no muscle hanging under it
         v[:NB] += r_ - r + tip * (size * np.exp(-(t / .20) ** 2 - (side / .26) ** 2) * (back > 0) * on)[:, None]
+# waist and hips: MakeHuman hardly widens them for muscle, so they are widened here. How much, at each height, and how much deeper front to back.
+HIGH = [6.2, 6.8, 7.4, 7.9, 8.4, 9.0, 9.6, 10.2, 10.9]; WIDER = [(1, [0, .03, .12, .24, .31, .28, .20, .12, 0], .10), (2, [0, 0, .05, .10, .15, .14, .08, .03, 0], .0), (3, [0, .06, .22, .42, .52, .44, .30, .16, 0], .07)]
+limbs = W[:, [b(q + s) for q in ('arm', 'fore', 'hand') for s in 'LR']].sum(1); body = sm(.35, .05, limbs)
+for i, add, deep in WIDER:
+    v = C[i]; Y = v[:NB, 1]; half_ = np.interp(Y, HIGH, [np.abs(v[:NB][(np.abs(Y - h) < .15) & (limbs < .3), 0]).max() for h in HIGH]); k = np.interp(Y, HIGH, add) * body; v[:NB, 0] += np.sign(v[:NB, 0]) * k * np.clip(np.abs(v[:NB, 0]) / half_, 0, 1) ** 1.4; v[:NB, 2] += (v[:NB, 2] - .2) * deep * k / max(add)
 bulge(C[1], JC[1], 1); bulge(C[3], JC[3], .7)
 for v, J, k in zip(C, JC, ((.13, .05, 0), (.24, .18, .27), (.18, .10, .13), (.23, .15, .24))): elbow(v, J, *k)
 
