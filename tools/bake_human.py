@@ -58,10 +58,17 @@ def shaped(v, d):
     o += whole(s); k = (lean[:NB, 1] > 13.9) & (lean[:NB, 2] > .7) & (np.abs(lean[:NB, 0]) < .5) & (lean[:NB, 1] < 15); m = s[k].mean(0); o[np.concatenate([EYE, TEETH, TONGUE])] += m; return o
 # ---- the four extremes, past what MakeHuman's own sliders reach
 MUS = {'torso/torso-muscle-dorsi-incr': .9, 'torso/torso-muscle-pectoral-incr': 1.1, 'torso/torso-vshape-incr': .6, 'measure/measure-neck-circ-incr': .9, 'measure/measure-shoulder-dist-incr': .7, 'armslegs/*-upperarm-muscle-incr': 1.5, 'armslegs/*-upperarm-shoulder-muscle-incr': 1.3, 'armslegs/*-lowerarm-muscle-incr': 1.4, 'armslegs/*-upperleg-muscle-incr': .8, 'armslegs/*-lowerleg-muscle-incr': .9, 'stomach/stomach-tone-incr': 1.6}
-FAT = {'stomach/stomach-pregnant-incr': .9, 'stomach/stomach-tone-decr': .6, 'measure/measure-waist-circ-incr': .6, 'measure/measure-hips-circ-incr': .3, 'buttocks/buttocks-volume-incr': .6, 'armslegs/*-upperarm-fat-incr': .9, 'armslegs/*-lowerarm-fat-incr': .7, 'armslegs/*-upperleg-fat-incr': .6, 'armslegs/*-lowerleg-fat-incr': .5, 'neck/neck-double-incr': 1, 'head/head-fat-incr': 1}
+FAT = {'stomach/stomach-tone-decr': .3, 'measure/measure-waist-circ-incr': .6, 'measure/measure-hips-circ-incr': .3, 'buttocks/buttocks-volume-incr': .6, 'armslegs/*-upperarm-fat-incr': .9, 'armslegs/*-lowerarm-fat-incr': .7, 'armslegs/*-upperleg-fat-incr': .6, 'armslegs/*-lowerleg-fat-incr': .5, 'neck/neck-double-incr': 1, 'head/head-fat-incr': 1}
 ALL = {'pelvis/bulge-decr': .6}
 m0 = lambda d, k: {n: w * k for n, w in d.items()}
 C = [shaped(lean, ALL), shaped(big + (thin - lean) * .7 + (big - lean) * .12, {**m0(MUS, 1), **ALL}), shaped(heavy + (heavy - lean) * .45, {**FAT, **ALL}), shaped(big + (big - lean) * .22 + (heavy - lean) * .30, {**m0(MUS, .8), **{n: w * .6 for n, w in FAT.items() if 'tone' not in n}, **ALL})]
+rise = lambda a, b, t: (lambda u: u * u * (3 - 2 * u))(np.clip((t - a) / (b - a), 0, 1))
+RIM = []
+def gut(v, c, R, top=11.5):
+    """A round belly: the front of the trunk is laid out on an egg of size R around c. It is spread from the lean body, where the skin is even, so it never sags to a point."""
+    s = lean[:NB]; d = s - np.array([0, 9.75, .0]); d /= np.linalg.norm(d, axis=1)[:, None]; egg = c + d / np.linalg.norm(d / np.array(R), axis=1)[:, None]
+    k = rise(-.35, .55, s[:, 2]) * rise(7.75, 8.75, s[:, 1]) * rise(top + .55, top - 1.0, s[:, 1]) * (np.abs(s[:, 0]) < 1.75 - .1 * np.clip(s[:, 1] - 10.5, 0, 9)); v[:NB] += (egg - v[:NB]) * k[:, None]; RIM.append(np.clip(4 * k * (1 - k), 0, 1))
+gut(C[2], np.array([0, 9.62, .40]), (2.25, 1.95, 3.05)); gut(C[3], np.array([0, 9.72, .32]), (1.95, 1.85, 2.35))
 for v in C: c = v[TONGUE].mean(0); v[TONGUE] = (v[TONGUE] - c) * [.92, .62, .92] + c - [0, .065, .05]  # a smaller, lower tongue, out of the way when the mouth opens
 ref = lean
 
@@ -79,6 +86,10 @@ sm = lambda a, b, v: (lambda t: t * t * (3 - 2 * t))(np.clip((v - a) / (b - a), 
 flatten = (sm(.60, .38, np.abs(S[:, 0])) * sm(6.9, 7.3, S[:, 1]) * sm(8.45, 8.0, S[:, 1]) * sm(-.15, .25, S[:, 2]))[:, None]
 for v in C:
     for _ in range(60): v[:NB] += (diffuse(v[:NB].copy(), 1, .8) - v[:NB]) * flatten
+
+for v, rim in zip(C[2:], RIM):  # and ease the rim of the belly into the rest
+    k = np.clip(diffuse(rim[:, None], 4) * 1.5, 0, 1)
+    for _ in range(25): v[:NB] += (diffuse(v[:NB].copy(), 1, .6) - v[:NB]) * k
 
 # ---- which bone holds which skin
 BONES = ['hips', 'spine', 'chest', 'neck', 'head', 'clavL', 'armL', 'foreL', 'handL', 'clavR', 'armR', 'foreR', 'handR', 'thighL', 'shinL', 'footL', 'thighR', 'shinR', 'footR']; W = np.zeros((NB, 19)); b = BONES.index; x, y, z = S.T

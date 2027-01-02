@@ -6,6 +6,7 @@ import { toon, inkMaterial } from '../model/toon.js';
 import { Human } from './human.js';
 import { normals } from './mesh.js';
 import { Face, loadFace } from './face.js';
+import { Jiggle } from './jiggle.js';
 import { GEAR, OUTFIT, covered } from './gear.js';
 import { HAIR, BEARDS, Shells } from './hair.js';
 
@@ -21,7 +22,8 @@ export class Character {
     if (!human) throw new Error('call loadCharacters() first'); this.human = this.body = human; this.ink = ink; this.spec = clean(spec); this.def = { id: 'built', look: { shoulder: 1 } }; this.mats = []; this.worn = {}; this.outfit = []; this.shells = []; this.dangles = []; this.entrance = new THREE.Group();
     this.root = new THREE.Group(); this.rig = new THREE.Group(); this.root.add(this.rig); this.si = human.si; this.sw = human.sw; const n = human.n, g = this.geo = new THREE.BufferGeometry(); this.pos = new Float32Array(n * 3); this.nor = new Float32Array(n * 3);
     for (const [k, a, c] of [['position', this.pos, 3], ['normal', this.nor, 3], ['color', new Float32Array(n * 3), 3], ['skinIndex', this.si, 4], ['skinWeight', this.sw, 4]]) g.setAttribute(k, new THREE.BufferAttribute(a, c));
-    this.bones = buildSkeleton(1); this.rig.add(this.bones[0]); setBind(this.bones); this.skel = new JointSkeleton(this.bones); this.skins = [];     this.bodyMat = this.mat({ spec: .20, soft: .09, rim: .40, shade: [.36, .25, .30], ao: false }); this.bodyMat.vertexColors = true; this.bodyMesh = this.plain(g, this.bodyMat);
+    this.bones = buildSkeleton(1); this.rig.add(this.bones[0]); setBind(this.bones); this.bones[0].updateMatrixWorld(true); this.soft = new Jiggle(); this.skel = new JointSkeleton(this.bones, this.soft); this.skins = [];
+    this.bodyMat = this.mat({ spec: .20, soft: .09, rim: .40, shade: [.36, .25, .30], ao: false }); this.bodyMat.vertexColors = true; this.bodyMesh = this.plain(g, this.bodyMat);
     if (ink) { const o = this.inkGeo = new THREE.BufferGeometry(); for (const k of ['position', 'normal', 'skinIndex', 'skinWeight']) o.setAttribute(k, g.attributes[k]); this.plain(o, inkMaterial(0x0a0610, .8)); } this.face = new Face(this); this.bones[B.head].add(this.face.g); this.head = this.face.g; this.paint(); this.fit(); this.dress(); this.groom(); for (const k of this.spec.gear) this.wear(k, true);
   }
   mat(o) { const m = toon(o); this.mats.push(m); return m; }
@@ -38,7 +40,7 @@ export class Character {
     const S = this.spec, made = this.made = human.build(S.muscle, S.fat, S.face); this.shape = made.shape; this.def.look.shoulder = made.shoulder; this.scale = this.def.scale = .88 + .28 * S.height;
     // pose aside, stand the bones in the bind pose, and move them to this body's joints
     const keep = this.bones.map((b) => b.quaternion.clone()), hip = this.bones[0].position.clone(), rp = this.root.position.clone(), rq = this.root.quaternion.clone(), to = buildSkeleton(made.shoulder, made.shape); this.root.position.set(0, 0, 0); this.root.quaternion.identity(); this.rig.scale.setScalar(this.scale); this.bones.forEach((b, i) => b.position.copy(to[i].position)); setBind(this.bones); this.root.updateMatrixWorld(true);
-    this.bindAt = this.rig.matrixWorld.clone(); const old = this.skel; this.skel = new JointSkeleton(this.bones); old.dispose(); for (const o of this.skins) o.bind(this.skel, this.bindAt); this.face.fit(new THREE.Matrix4().copy(this.bones[B.head].matrixWorld).invert().multiply(this.bindAt));
+    this.bindAt = this.rig.matrixWorld.clone(); const old = this.skel; this.skel = new JointSkeleton(this.bones, this.soft.fresh()); old.dispose(); const at = (p, out) => { let best = 9, v = 0; for (let i = 0; i < human.n; i++) { const d = Math.hypot(human.rest[i * 3] - p[0], human.rest[i * 3 + 1] - p[1], human.rest[i * 3 + 2] - p[2]); if (d < best) { best = d; v = i; } } return out.fromArray(made.pos, v * 3).applyMatrix4(this.bindAt); }; this.soft.fit(at, S.muscle, S.fat); for (const o of this.skins) o.bind(this.skel, this.bindAt); this.face.fit(new THREE.Matrix4().copy(this.bones[B.head].matrixWorld).invert().multiply(this.bindAt));
     this.bones.forEach((b, i) => b.quaternion.copy(keep[i])); if (this.fitted) this.bones[0].position.copy(hip); this.fitted = true; this.root.position.copy(rp); this.root.quaternion.copy(rq); this.root.updateMatrixWorld(true);
     this.shade(); for (const p of this.outfit) p.fit(); for (const k in this.worn) for (const p of this.worn[k]) p.fit(); const cut = Math.round(S.fat * 8); if (this.outfit.length && cut !== this.cutFor) { this.dress(); for (const k in this.worn) if (GEAR[k].recut) { this.wear(k, false); this.wear(k, true); } }
   }
@@ -66,7 +68,9 @@ export class Character {
   setBelt(on) { this.wear('belt', on); } setAttire() {}
   setGlow(color, amt) { for (const m of this.mats) if (m.userData.u) { if (color) m.userData.u.uGlow.value.set(color); m.userData.u.uGlowAmt.value = amt; } }
   setFlash(v) { for (const m of this.mats) if (m.userData.u) m.userData.u.uFlash.value = v; }
-  secondary(dt) { this.face.update(dt); this.root.updateMatrixWorld(true); for (const j of this.skel.joints) j.update(); for (const k in this.worn) for (const p of this.worn[k]) p.ride?.(); }
+  secondary(dt) { this.face.update(dt); this.root.updateMatrixWorld(true); for (const j of this.skel.joints) j.update(); this.soft.step(this.skel, dt); this.soft.place(this.skel); for (const k in this.worn) for (const p of this.worn[k]) p.ride?.(); }
+  /** Prod the soft part nearest to a line of sight, if there is one there. */
+  poke(ray) { const p = this.soft.nearest(ray, .24 * this.scale); if (p) p.vel.addScaledVector(ray.direction, 2.2); return p?.key; }
   boneWorld(name, out = new THREE.Vector3(), off) { const b = this.bones[B[name]], s = this.shape[name]; return off ? out.set(off[0] * s[0], off[1] * s[1], off[2] * s[2]).applyMatrix4(b.matrixWorld) : out.setFromMatrixPosition(b.matrixWorld); }
   dispose() { this.root.removeFromParent(); }
 }

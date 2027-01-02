@@ -40,7 +40,7 @@ const cuff = (ch, side, a, b) => { const [p, q] = ARM[side], d = q.map((v, i) =>
 /** Skin around a leg between two heights. */
 const leg = (ch, side, y0, y1) => { const own = new Set(['thigh', 'shin', 'foot'].map((n) => B[n + side])), R = ch.body.rest; return (v) => { const y = R[v * 3 + 1]; return !own.has(main(ch.body, v)) || y < y0 - .4 || y > y1 + .4 ? null : [y - y0, y1 - y]; }; };
 /** The waistband dips in front to sit under a belly. */
-const waist = (ch, z) => 9.28 - .55 * step(.25, 1, ch.spec.fat) * step(-.3, .9, z), ring = (ch, y0, y1, dip = 0) => (v) => { const R = ch.body.rest, y = R[v * 3 + 1] + dip * step(-.3, .9, R[v * 3 + 2]); return !TORSO.has(main(ch.body, v)) || y < y0 - .5 || y > y1 + .5 ? null : [y - y0, y1 - y]; };
+const waist = (ch, z) => 9.28 - .80 * step(.25, 1, ch.spec.fat) * step(-.3, .9, z), ring = (ch, y0, y1, dip = 0) => (v) => { const R = ch.body.rest, y = R[v * 3 + 1] + dip * step(-.3, .9, R[v * 3 + 2]); return !TORSO.has(main(ch.body, v)) || y < y0 - .5 || y > y1 + .5 ? null : [y - y0, y1 - y]; };
 const briefs = (ch, lo, hi) => (v) => { const R = ch.body.rest, x = Math.abs(R[v * 3]), y = R[v * 3 + 1], z = R[v * 3 + 2]; if (!TORSO.has(main(ch.body, v)) || y < 6.6 || y > 10) return null; const cut = y - (7.28 + .60 * x - .10 * step(.2, -.5, z)); return [waist(ch, z) - y - hi, cut - lo]; };
 
 const EYE = { x: .034, y: .0895 }; // what the sunglasses were drawn for

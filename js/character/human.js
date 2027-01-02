@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { bytes, clamp, step } from './mesh.js';
 import { B, buildSkeleton, setBind, shapeOf, softenJoints } from '../model/skeleton.js';
 import { fit } from '../model/imported.js';
+import { soften } from './jiggle.js';
 
 /** One size for everything that has no set length: how many game metres a decimetre of the model is. */
 export const GIRTH = .1085, HEAD = 1.0;
@@ -17,7 +18,7 @@ export class Human {
     this.eye = { r: d.eye.r, L: u16(d.eye.L), R: u16(d.eye.R) }; const mean = [0, 0, 0]; for (const v of this.eye.L) for (let c = 0; c < 3; c++) mean[c] += this.rest[v * 3 + c] / this.eye.L.length; this.eye.off = d.eye.c.map((v, c) => v - mean[c]);
     this.parts = Object.fromEntries(Object.entries(d.parts).map(([k, p]) => [k, { v: u16(p.v), uv: new Float32Array(bytes(p.uv)), tri: u16(p.tri) }]));
     // joints are softened once, on an average body
-    const f = this.build(.45, .35, {}), g = new THREE.BufferGeometry(), n = this.n; g.setAttribute('position', new THREE.BufferAttribute(f.pos.slice(0, n * 3), 3)); g.setAttribute('skinIndex', new THREE.BufferAttribute(this.bone.slice(), 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(this.weight.slice(), 4)); g.setIndex(new THREE.BufferAttribute(this.idx, 1)); softenJoints(g, f.shoulder, f.shape, 3); this.si = g.attributes.skinIndex.array; this.sw = g.attributes.skinWeight.array;
+    const f = this.build(.45, .35, {}), g = new THREE.BufferGeometry(), n = this.n; g.setAttribute('position', new THREE.BufferAttribute(f.pos.slice(0, n * 3), 3)); g.setAttribute('skinIndex', new THREE.BufferAttribute(this.bone.slice(), 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(this.weight.slice(), 4)); g.setIndex(new THREE.BufferAttribute(this.idx, 1)); softenJoints(g, f.shoulder, f.shape, 3); this.si = g.attributes.skinIndex.array; this.sw = g.attributes.skinWeight.array; soften(this);
   }
   /** Any body: its points and joints in the game's bind pose, and every face and hand move measured on it. */
   build(m, f, looks) {

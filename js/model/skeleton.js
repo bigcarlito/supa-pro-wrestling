@@ -105,9 +105,9 @@ class Joint {
 }
 export class JointSkeleton extends THREE.Skeleton {
   /** `bones` must be in the bind pose with up-to-date world matrices. */
-  constructor(bones) {
+  constructor(bones, soft = null) {
     const js = JOINTS.map(([c]) => { const s = c.endsWith('L') ? 1 : -1; return new Joint(bones[B[c]], c.startsWith('arm') ? new THREE.Vector3(s * .75, .35, .55) : c.startsWith('thigh') ? new THREE.Vector3(s * .15, -.35, .92) : null, { arm: s * 1.3, fore: -1.4, shin: 1.4 }[c.slice(0, -1)] ?? 0); });
-    for (const j of js) j.update(); super([...bones, ...js.map((j) => j.half[0]), ...TWIST.flatMap((n) => js.find((j) => j.bone.name === n).half.slice(1))]); this.joints = js;
+    for (const j of js) j.update(); super([...bones, ...js.map((j) => j.half[0]), ...TWIST.flatMap((n) => js.find((j) => j.bone.name === n).half.slice(1)), ...(soft ? soft.bones : [])]); this.joints = js; this.soft = soft;
   }
-  update() { if (this.joints) for (const j of this.joints) j.update(); super.update(); }
+  update() { if (this.joints) for (const j of this.joints) j.update(); this.soft?.place(this); super.update(); }
 }
